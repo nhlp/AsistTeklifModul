@@ -1,0 +1,5 @@
+# Bu dosya, Docker'ın build sırasında kopyalamaması gereken dosyaları belirtir.
+
+node_modules
+dist
+.env
