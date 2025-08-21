@@ -1,0 +1,4 @@
+# Bu dosya, Docker'ın build sırasında kopyalamaması gereken dosyaları belirtir.
+
+**/bin/
+**/obj/

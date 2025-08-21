@@ -1,0 +1,6 @@
+@Renev.Api_HostAddress = http://localhost:5183
+
+GET {{Renev.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
