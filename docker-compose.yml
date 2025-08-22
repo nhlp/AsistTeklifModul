@@ -1,10 +1,7 @@
-version: "3.9"
-
 services:
-  # Veritabanı Servisi (MS SQL Server)
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64 # M2 çip üzerinde çalışması için gerekli
+    platform: linux/amd64
     container_name: renev-mssql
     environment:
       - ACCEPT_EULA=Y
@@ -15,32 +12,35 @@ services:
     volumes:
       - mssql-data:/var/opt/mssql
 
-  # Backend Servisi (.NET 8 API)
   api:
-    build: ./backend # Dockerfile'ı backend klasöründe ara
+    build: ./backend
     container_name: renev-api
     depends_on:
-      - mssql # Başlamadan önce mssql servisinin başlamasını bekle
+      - mssql
     environment:
-      - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__Default=Server=mssql,1433;Database=RenevDb;User=sa;Password=YourStrong!Passw00rd123;TrustServerCertificate=True;
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__Default=Server=mssql;Database=RenevDb;User=sa;Password=YourStrong!Passw0rd123;TrustServerCertificate=True;
       - Jwt__Key=BU_COK_GIZLI_ANAHTARI_DAHA_SONRA_DEGISTIR_12345
       - Jwt__Issuer=renev-api
       - Jwt__Audience=renev-client
     ports:
       - "8080:8080"
 
-  # Frontend Servisi (React)
   web:
-    build: ./frontend # Dockerfile'ı frontend klasöründe ara
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: renev-web
-    depends_on:
-      - api # Başlamadan önce api servisinin başlamasını bekle
-    environment:
-      - VITE_API_BASE_URL=http://localhost:8080
+    depends_on: # <-- EKSİK KISIM EKLENDİ
+      - api
     ports:
       - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8080
+    command: npm run dev -- --host
 
 volumes:
-  # Veritabanı verilerinin kalıcı olarak saklanacağı alan
   mssql-data:
