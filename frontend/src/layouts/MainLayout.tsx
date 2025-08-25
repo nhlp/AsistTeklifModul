@@ -2,6 +2,10 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppBar, Box, Toolbar, Typography, Button, CssBaseline } from '@mui/material';
 import axios from 'axios';
+import {
+
+    Logout
+} from '@mui/icons-material';
 
 const api = axios.create({
     baseURL: 'http://localhost:8080',
@@ -34,7 +38,7 @@ export default function MainLayout({ onLogout, children }: MainLayoutProps) {
                     <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
                         Renev Yönetim Paneli
                     </Typography>
-                    <Button color="inherit" onClick={handleLogout}>
+                    <Button color="inherit" startIcon={<Logout />} onClick={handleLogout}>
                         Çıkış Yap
                     </Button>
                 </Toolbar>

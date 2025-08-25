@@ -11,7 +11,7 @@ import {
     ListAlt,
     Inventory,
     VerifiedUser,
-    Logout
+
 } from '@mui/icons-material';
 
 // Harmonik renk paleti - Material Design 3 inspired
@@ -46,12 +46,9 @@ const menuItems = [
     { text: 'Sayım', icon: <Inventory sx={{ fontSize: 40 }} /> },
     { text: 'Kullanıcı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} /> },
     { text: 'Yetki', icon: <VerifiedUser sx={{ fontSize: 40 }} /> },
-    { text: 'Çıkış', icon: <Logout sx={{ fontSize: 40 }} />, action: 'logout' },
 ];
 
-interface DashboardPageProps {
-    onLogout: () => void;
-}
+
 
 export default function DashboardPage() {
     return (
@@ -90,9 +87,6 @@ export default function DashboardPage() {
             >
                 {menuItems.map((item, index) => {
                     const colors = colorPalette[index % colorPalette.length];
-                    const handleClick = item.action === 'logout'
-                        ? Logout
-                        : () => console.log(`${item.text} tıklandı`);
 
                     return (
                         <Card
