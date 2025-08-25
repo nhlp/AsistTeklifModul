@@ -13,10 +13,20 @@ public class RenevDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<Customer> Customers { get; set; }
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+
+        modelBuilder.Entity<Customer>(entity =>
+         {
+             entity.HasKey(e => e.Id);
+             entity.Property(e => e.CompanyName).IsRequired().HasMaxLength(200);
+             entity.Property(e => e.Email).HasMaxLength(100);
+         });
 
         modelBuilder.Entity<User>(entity =>
         {

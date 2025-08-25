@@ -168,3 +168,5 @@
 /Users/glnhl/Desktop/renev/backend/Renev.Api/obj/Debug/net8.0/Renev.Api.pdb
 /Users/glnhl/Desktop/renev/backend/Renev.Api/obj/Debug/net8.0/Renev.Api.genruntimeconfig.cache
 /Users/glnhl/Desktop/renev/backend/Renev.Api/obj/Debug/net8.0/ref/Renev.Api.dll
+/Users/glnhl/Desktop/renev/backend/Renev.Api/bin/Debug/net8.0/BCrypt.Net-Next.dll
+/Users/glnhl/Desktop/renev/backend/Renev.Api/bin/Debug/net8.0/Microsoft.AspNetCore.Authentication.JwtBearer.dll
