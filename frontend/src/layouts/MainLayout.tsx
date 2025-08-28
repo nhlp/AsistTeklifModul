@@ -1,34 +1,25 @@
-// Dosya Yolu: src/layouts/MainLayout.tsx
-
+// src/layouts/MainLayout.tsx
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
     AppBar, Box, Toolbar, Typography, Button, CssBaseline, Drawer,
-    List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider
+    List, ListItem, ListItemButton, ListItemIcon, ListItemText
 } from '@mui/material';
 import { Logout, Dashboard, People, ShoppingCart } from '@mui/icons-material';
+// Update the import path below if your AuthContext is located elsewhere
+import { useAuth } from '../auth/AuthContext'; // YENİ
 
-const drawerWidth = 240; // Menü genişliği
+const drawerWidth = 240;
 
-
-import apiClient from '../api/apiClient';
-
-interface MainLayoutProps {
-    onLogout: () => void;
-    children: React.ReactNode;
-}
-
-export default function MainLayout({ onLogout, children }: MainLayoutProps) {
+export default function MainLayout({ children }: { children: React.ReactNode }) {
     const navigate = useNavigate();
-    const location = useLocation(); // Mevcut sayfanın yolunu almak için
+    const location = useLocation();
+    const { logout } = useAuth(); // YENİ
 
     const handleLogout = async () => {
         try {
-            await apiClient.post('api/v1/auth/logout');
-        } catch (error) {
-            console.error("Logout failed:", error);
+            await logout(); // context logout, cookie server’da silinir
         } finally {
-            onLogout();
             navigate('/login');
         }
     };
@@ -42,40 +33,29 @@ export default function MainLayout({ onLogout, children }: MainLayoutProps) {
     return (
         <Box sx={{ display: 'flex' }}>
             <CssBaseline />
-            <AppBar
-                position="fixed"
-                sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }} // Menünün üzerinde kalması için
-            >
+            <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
                 <Toolbar>
-                    <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-                        Renev Yönetim Paneli
-                    </Typography>
+                    <Typography variant="h6" sx={{ flexGrow: 1 }}>Renev Yönetim Paneli</Typography>
                     <Button color="inherit" startIcon={<Logout />} onClick={handleLogout}>
                         Çıkış Yap
                     </Button>
                 </Toolbar>
             </AppBar>
 
-            <Drawer
-                variant="permanent" // Her zaman görünür menü
-                sx={{
-                    width: drawerWidth,
-                    flexShrink: 0,
-                    [`& .MuiDrawer-paper`]: { width: drawerWidth, boxSizing: 'border-box' },
-                }}
-            >
+            <Drawer variant="permanent" sx={{
+                width: drawerWidth, flexShrink: 0,
+                [`& .MuiDrawer-paper`]: { width: drawerWidth, boxSizing: 'border-box' },
+            }}>
                 <Toolbar />
                 <Box sx={{ overflow: 'auto' }}>
                     <List>
                         {menuItems.map((item) => (
                             <ListItem key={item.text} disablePadding>
                                 <ListItemButton
-                                    selected={location.pathname === item.path} // Aktif sayfayı vurgula
+                                    selected={location.pathname === item.path}
                                     onClick={() => navigate(item.path)}
                                 >
-                                    <ListItemIcon>
-                                        {item.icon}
-                                    </ListItemIcon>
+                                    <ListItemIcon>{item.icon}</ListItemIcon>
                                     <ListItemText primary={item.text} />
                                 </ListItemButton>
                             </ListItem>

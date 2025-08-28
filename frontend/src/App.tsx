@@ -1,88 +1,59 @@
-// Dosya Yolu: src/App.tsx - DÜZELTİLMİŞ HALİ
-
-import { useState, useEffect } from 'react';
+// src/App.tsx
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthContext';
+import ProtectedRoute from './auth/ProtectedRoute';
 
+import MainLayout from './layouts/MainLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import MainLayout from './layouts/MainLayout';
-
 import CustomerListPage from './pages/Customers/CustomerListPage';
 import CustomerCreatePage from './pages/Customers/CustomerCreatePage';
 
-import { Box, CircularProgress, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
-
-// DÜZELTME 2: '../' yerine './' kullanıldı.
-import apiClient from './api/apiClient';
-
-// 'axios' importuna artık burada ihtiyacımız yok, çünkü apiClient kullanıyoruz.
-// import axios from 'axios'; 
-
-
-const theme = createTheme({
-  palette: {
-    background: { default: '#f4f6f8' },
-  },
-});
-
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-
-  const handleLoginSuccess = () => setIsAuthenticated(true);
-  const handleLogout = () => setIsAuthenticated(false);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        // App.tsx içinde /api/auth/me gibi tam yol yazmaya gerek yok,
-        // apiClient zaten baseURL'i biliyor.
-        await apiClient.get('/auth/me');
-        setIsAuthenticated(true);
-      } catch {
-        setIsAuthenticated(false);
-      }
-    };
-    checkAuth();
-  }, []);
-
-  if (isAuthenticated === null) {
-    return (
-      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <AuthProvider>
       <Routes>
-        <Route
-          path="/login"
-          element={
-            isAuthenticated ? <Navigate to="/" replace /> : <LoginPage onLoginSuccess={handleLoginSuccess} />
-          }
-        />
-        <Route
-          path="/*"
-          element={
-            isAuthenticated ? (
-              <MainLayout onLogout={handleLogout}>
-                <Routes>
-                  <Route path="/" element={<DashboardPage />} />
+        {/* Public */}
+        <Route path="/login" element={<LoginPage onLoginSuccess={function (): void {
+          throw new Error('Function not implemented.');
+        }} />} />
 
-                  <Route path="/customers" element={<CustomerListPage />} />
-                  <Route path="/customers/new" element={<CustomerCreatePage />} />
-
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+        {/* Protected */}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <DashboardPage />
               </MainLayout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
+            </ProtectedRoute>
           }
         />
+        <Route
+          path="/customers"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <CustomerListPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customers/create"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <CustomerCreatePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Fallbacks */}
+        <Route path="/" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </ThemeProvider>
+    </AuthProvider>
   );
 }

@@ -13,6 +13,8 @@ import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import LoginIcon from '@mui/icons-material/Login';
 import { createTheme } from '@mui/material/styles';
+import { useAuth } from '../auth/AuthContext';
+
 
 const api = axios.create({
   baseURL: 'http://localhost:8080',
@@ -109,6 +111,7 @@ interface LoginPageProps {
 
 export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -129,15 +132,11 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
     setLoading(true);
     try {
-      await api.post('/api/auth/login', { email: emailTrim, password: passwordTrim });
-      onLoginSuccess();
-    } catch (err) {
-      if (axios.isAxiosError(err)) {
-        const msg = extractErrorMessage(err.response?.data) || 'Geçersiz e-posta veya şifre.';
-        setError(msg);
-      } else {
-        setError('Giriş yapılamadı. Sunucuya ulaşılamıyor olabilir.');
-      }
+      await login(emailTrim, passwordTrim); // context login
+      navigate('/');
+    } catch (err: any) {
+      // apiClient interceptor kullanmadık; me failed vs. durumda mesaj yaz
+      setError('Giriş yapılamadı. Bilgileri kontrol edin.');
     } finally {
       setLoading(false);
     }

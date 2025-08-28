@@ -29,13 +29,17 @@ public class AuthController : ControllerBase
     [Authorize] // Bu endpoint'e sadece geçerli bir cookie ile erişilebilir
     public async Task<IActionResult> GetCurrentUser()
     {
-        var userId = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        var userIdStr =
+            User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            User.FindFirstValue(JwtRegisteredClaimNames.Sub);
 
-        var user = await _context.Users.FindAsync(Guid.Parse(userId));
+        if (string.IsNullOrWhiteSpace(userIdStr) || !Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+
+        var user = await _context.Users.FindAsync(userId);
         if (user == null) return NotFound();
 
-        return Ok(new { user.Id, user.Email });
+        return Ok(new { id = user.Id, email = user.Email });
     }
 
     [HttpPost("register")]
@@ -67,13 +71,17 @@ public class AuthController : ControllerBase
 
         var token = GenerateJwtToken(user);
 
+        var isDev = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
+
         Response.Cookies.Append("access_token", token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = !isDev,                     // Dev: http -> false, Prod: true
+            SameSite = isDev ? SameSiteMode.Lax  // Dev’de 5173↔8080 aynı "site"
+                             : SameSiteMode.Strict,
             Expires = DateTime.UtcNow.AddDays(7)
         });
+
 
         return Ok(new { Message = "Giriş başarılı." });
     }
@@ -91,6 +99,7 @@ public class AuthController : ControllerBase
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Email, user.Email),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };

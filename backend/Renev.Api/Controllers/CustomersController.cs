@@ -10,7 +10,7 @@ using Renev.Api.Infrastructure.Persistence;
 namespace Renev.Api.Controllers
 {
     [ApiController]
-    [Route("api/v1/[controller]")] // Versiyonlama eklendi
+    [Route("api/[controller]")] // Versiyonlama eklendi
     [Authorize]
     public class CustomersController : ControllerBase
     {
@@ -30,7 +30,7 @@ namespace Renev.Api.Controllers
             var customers = await _context.Customers
                 .Select(c => new CustomerDto(c.Id, c.CompanyName, c.ContactPerson, c.Email, c.PhoneNumber, c.Address))
                 .ToListAsync();
-            
+
             return Ok(customers);
         }
 
@@ -46,7 +46,7 @@ namespace Renev.Api.Controllers
             {
                 return BadRequest(ModelState);
             }
-            
+
             var newCustomer = new Customer
             {
                 CompanyName = dto.CompanyName,

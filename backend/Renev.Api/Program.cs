@@ -3,17 +3,21 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Renev.Api.Infrastructure.Persistence;
-using Renev.Api.Infrastructure.Services;
+using Renev.Api.Infrastructure.Services; // SeedService için
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- Servisleri Konteynera Ekleme ---
-
+// Controllers
 builder.Services.AddControllers();
 
-var connectionString = builder.Configuration.GetConnectionString("Default");
+// --- DbContext ---
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default bulunamadı.");
 builder.Services.AddDbContext<RenevDbContext>(options =>
     options.UseSqlServer(connectionString));
+
+// --- Auth (JWT) ---
+var isDev = builder.Environment.IsDevelopment();
 
 builder.Services.AddAuthentication(options =>
 {
@@ -22,32 +26,44 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    // YENİ: Cookie'den token okuma ayarı
     options.Events = new JwtBearerEvents
     {
-        OnMessageReceived = context =>
+        OnMessageReceived = ctx =>
         {
-            context.Token = context.Request.Cookies["access_token"];
+            if (ctx.Request.Cookies.TryGetValue("access_token", out var token))
+                ctx.Token = token; // JWT cookie’den
+            return Task.CompletedTask;
+        },
+        OnAuthenticationFailed = ctx =>
+        {
+            var logger = ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("JwtAuth");
+            logger.LogError(ctx.Exception, "JWT doğrulama hatası");
             return Task.CompletedTask;
         }
     };
+
     options.TokenValidationParameters = new TokenValidationParameters
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)
+        ),
+        // Dev’de toleranslı; Prod’da sıkı
+        ValidateIssuer = !isDev,
+        ValidateAudience = !isDev,
         ValidIssuer = builder.Configuration["Jwt:Issuer"],
         ValidAudience = builder.Configuration["Jwt:Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(2)
     };
 });
-builder.Services.AddAuthorization();
 
+builder.Services.AddAuthorization();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// CORS Politikasını güncelliyoruz
+// --- CORS ---
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowWebApp", policy =>
@@ -55,15 +71,14 @@ builder.Services.AddCors(options =>
         policy.WithOrigins("http://localhost:5173")
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials(); // <-- EKLENEN SİHİRLİ SATIR
+              .AllowCredentials();
     });
 });
 
+// --- Seed ---
 builder.Services.AddScoped<SeedService>();
 
 var app = builder.Build();
-
-// --- HTTP Request Pipeline'ını Konfigüre Etme ---
 
 if (app.Environment.IsDevelopment())
 {
@@ -71,16 +86,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// app.UseHttpsRedirection(); 
-
+// app.UseHttpsRedirection();
 app.UseCors("AllowWebApp");
-
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
 
-// --- Veritabanını tohumlama ---
+// --- DB seed ---
 await SeedDatabase();
 async Task SeedDatabase()
 {
@@ -88,13 +100,13 @@ async Task SeedDatabase()
     var services = scope.ServiceProvider;
     try
     {
-        var seedService = services.GetRequiredService<SeedService>();
-        await seedService.SeedInitialDataAsync();
+        var seeder = services.GetRequiredService<SeedService>();
+        await seeder.SeedInitialDataAsync();
     }
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Veritabanı tohumlama sırasında bir hata oluştu.");
+        logger.LogError(ex, "Veritabanı tohumlama hatası.");
     }
 }
 

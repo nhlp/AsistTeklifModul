@@ -1,25 +1,27 @@
+// src/api/apiClient.ts
 import axios from "axios";
 
-// .env dosyasından API'nin temel URL'ini alıyoruz.
-// Bu, geliştirme ve production ortamları arasında kolayca geçiş yapmamızı sağlar.
-const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  //
-  // Bu ayar, Axios'a kaynaklar arası (cross-origin) isteklere
-  // cookie gibi kimlik bilgilerini eklemesini söyler.
-  // Backend'deki CORS politikasında AllowCredentials() true olduğu için bu çalışacaktır.
   withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
 });
 
-// --- API Fonksiyonları ---
-// Müşteri verilerini çekmek için bir fonksiyon. Artık sayfa bileşenleri doğrudan
-// axios'u değil, bu daha anlamlı fonksiyonu çağıracak.
+// ---- Auth
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export const apiLogin = (dto: LoginDto) =>
+  apiClient.post("/api/auth/login", dto);
+
+export const apiLogout = () => apiClient.post("/api/auth/logout");
+
+export const apiMe = () => apiClient.get("/api/auth/me");
 
 export interface CustomerDto {
   id: string;
@@ -39,33 +41,28 @@ export interface CreateCustomerDto {
   taxOffice?: string;
   taxNumber?: string;
 }
-// Login ve Logout için DTO'ları tanımlıyoruz
-export interface LoginDto {
-  email: string;
-  password: string;
-}
 
-// Login işlemini apiClient üzerinden yöneten fonksiyon
-export const login = async (dto: LoginDto): Promise<void> => {
-  // Axios, backend'den gelen cookie'yi otomatik olarak depolayacaktır.
-  await apiClient.post("/api/v1/auth/login", dto);
-};
+// // Login işlemini apiClient üzerinden yöneten fonksiyon
+// export const login = async (dto: LoginDto): Promise<void> => {
+//   // Axios, backend'den gelen cookie'yi otomatik olarak depolayacaktır.
+//   await apiClient.post("/api/auth/login", dto);
+// };
 
-// Logout işlemini yöneten fonksiyon
-export const logout = async (): Promise<void> => {
-  await apiClient.post("/api/v1/auth/logout");
-};
+// // Logout işlemini yöneten fonksiyon
+// export const logout = async (): Promise<void> => {
+//   await apiClient.post("/api/auth/logout");
+// };
 
 export const getCustomers = async (): Promise<CustomerDto[]> => {
   // apiClient instance'ımız baseURL'i zaten bildiği için sadece endpoint'i yazarız.
-  const response = await apiClient.get("/api/v1/customers");
+  const response = await apiClient.get("/api/customers");
   return response.data;
 };
 
 export const createCustomer = async (
   customerData: CreateCustomerDto
-): Promise<CustomerDto> => {
-  const response = await apiClient.post("/api/v1/customers", customerData);
+): Promise<CreateCustomerDto> => {
+  const response = await apiClient.post("/api/customers", customerData);
   return response.data;
 };
 

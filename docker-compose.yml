@@ -19,6 +19,7 @@ services:
       - mssql
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
       - ConnectionStrings__Default=Server=mssql;Database=RenevDb;User=sa;Password=YourStrong!Passw0rd123;TrustServerCertificate=True;
       - Jwt__Key=BU_COK_GIZLI_ANAHTARI_DAHA_SONRA_DEGISTIR_12345
       - Jwt__Issuer=renev-api

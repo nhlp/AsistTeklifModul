@@ -33,7 +33,8 @@ const colorPalette = [
 ];
 
 const menuItems = [
-    { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/new' },
+
+    { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/create' },
     { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
     { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> },
     { text: 'Sipariş', icon: <AddShoppingCart sx={{ fontSize: 40 }} /> },
