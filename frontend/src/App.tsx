@@ -1,15 +1,23 @@
+// Dosya Yolu: src/App.tsx - DÜZELTİLMİŞ HALİ
+
 import { useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import MainLayout from './layouts/MainLayout';
-import { Box, CircularProgress, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
-import axios from 'axios';
 
-const api = axios.create({
-  baseURL: 'http://localhost:8080',
-  withCredentials: true,
-});
+import CustomerListPage from './pages/Customers/CustomerListPage';
+import CustomerCreatePage from './pages/Customers/CustomerCreatePage';
+
+import { Box, CircularProgress, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+
+// DÜZELTME 2: '../' yerine './' kullanıldı.
+import apiClient from './api/apiClient';
+
+// 'axios' importuna artık burada ihtiyacımız yok, çünkü apiClient kullanıyoruz.
+// import axios from 'axios'; 
+
 
 const theme = createTheme({
   palette: {
@@ -26,7 +34,9 @@ export default function App() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await api.get('/api/auth/me');
+        // App.tsx içinde /api/auth/me gibi tam yol yazmaya gerek yok,
+        // apiClient zaten baseURL'i biliyor.
+        await apiClient.get('/auth/me');
         setIsAuthenticated(true);
       } catch {
         setIsAuthenticated(false);
@@ -60,6 +70,10 @@ export default function App() {
               <MainLayout onLogout={handleLogout}>
                 <Routes>
                   <Route path="/" element={<DashboardPage />} />
+
+                  <Route path="/customers" element={<CustomerListPage />} />
+                  <Route path="/customers/new" element={<CustomerCreatePage />} />
+
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </MainLayout>

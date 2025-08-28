@@ -13,7 +13,7 @@ import {
     VerifiedUser,
 
 } from '@mui/icons-material';
-
+import { Link as RouterLink } from 'react-router-dom';
 // Harmonik renk paleti - Material Design 3 inspired
 const colorPalette = [
     { gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', shadow: '#6366f140' }, // İndigo-Violet
@@ -33,8 +33,8 @@ const colorPalette = [
 ];
 
 const menuItems = [
-    { text: 'Müşteri Adayı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} /> },
-    { text: 'Müşteri Oluştur', icon: <PeopleAlt sx={{ fontSize: 40 }} /> },
+    { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/new' },
+    { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
     { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> },
     { text: 'Sipariş', icon: <AddShoppingCart sx={{ fontSize: 40 }} /> },
     { text: 'Sipariş Onaylama', icon: <CheckCircle sx={{ fontSize: 40 }} /> },
@@ -87,7 +87,64 @@ export default function DashboardPage() {
             >
                 {menuItems.map((item, index) => {
                     const colors = colorPalette[index % colorPalette.length];
+                    // Kartın içeriğini bir değişkene alalım
+                    const cardContent = (<CardActionArea
+                        sx={{
+                            height: '100%',
+                            minHeight: '160px',
+                            position: 'relative',
+                            zIndex: 2,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            p: 2.5,
+                            color: 'white'
+                        }}
+                    >
+                        {/* İkon container */}
+                        <Box
+                            sx={{
+                                mb: 1.5,
+                                p: 1.5,
+                                borderRadius: '50%',
+                                background: 'rgba(255,255,255,0.2)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'transform 0.3s ease',
+                                '&:hover': {
+                                    transform: 'scale(1.1)'
+                                }
+                            }}
+                        >
+                            {item.icon}
+                        </Box>
 
+                        {/* Metin */}
+                        <Typography
+                            variant="subtitle1"
+                            sx={{
+                                fontWeight: 600,
+                                textAlign: 'center',
+                                fontSize: {
+                                    xs: '0.875rem',
+                                    sm: '0.9rem',
+                                    md: '1rem'
+                                },
+                                lineHeight: 1.2,
+                                textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                                // Uzun metinler için
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                                overflow: 'hidden'
+                            }}
+                        >
+                            {item.text}
+                        </Typography>
+                    </CardActionArea>
+                    );
                     return (
                         <Card
                             key={index}
@@ -118,62 +175,14 @@ export default function DashboardPage() {
                                 }
                             }}
                         >
-                            <CardActionArea
-                                sx={{
-                                    height: '100%',
-                                    minHeight: '160px',
-                                    position: 'relative',
-                                    zIndex: 2,
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    p: 2.5,
-                                    color: 'white'
-                                }}
-                            >
-                                {/* İkon container */}
-                                <Box
-                                    sx={{
-                                        mb: 1.5,
-                                        p: 1.5,
-                                        borderRadius: '50%',
-                                        background: 'rgba(255,255,255,0.2)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        transition: 'transform 0.3s ease',
-                                        '&:hover': {
-                                            transform: 'scale(1.1)'
-                                        }
-                                    }}
-                                >
-                                    {item.icon}
-                                </Box>
+                            {item.path ? (
+                                <RouterLink to={item.path} style={{ textDecoration: 'none', height: '100%' }}>
+                                    {cardContent}
+                                </RouterLink>
+                            ) : (
+                                cardContent
+                            )}
 
-                                {/* Metin */}
-                                <Typography
-                                    variant="subtitle1"
-                                    sx={{
-                                        fontWeight: 600,
-                                        textAlign: 'center',
-                                        fontSize: {
-                                            xs: '0.875rem',
-                                            sm: '0.9rem',
-                                            md: '1rem'
-                                        },
-                                        lineHeight: 1.2,
-                                        textShadow: '0 2px 4px rgba(0,0,0,0.3)',
-                                        // Uzun metinler için
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 2,
-                                        WebkitBoxOrient: 'vertical',
-                                        overflow: 'hidden'
-                                    }}
-                                >
-                                    {item.text}
-                                </Typography>
-                            </CardActionArea>
 
                             {/* Dekoratif elementler */}
                             <Box
