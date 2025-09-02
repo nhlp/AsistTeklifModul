@@ -48,6 +48,7 @@ public class SeedService
             var adminUser = new User
             {
                 Email = "admin@renev.local",
+                UserName = "admin_user",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"), // Test için basit bir şifre
                 IsActive = true
             };

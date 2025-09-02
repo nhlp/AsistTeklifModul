@@ -21,6 +21,7 @@ public record CreateCustomerDto(
     string? TaxNumber
 );
 public record UpdateCustomerDto(
+    Guid Id,
     [Required][MaxLength(200)] string CompanyName,
     string? ContactPerson,
     [EmailAddress] string? Email,

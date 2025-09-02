@@ -1,47 +1,67 @@
+# YEREL GELİŞTİRME (DEVELOPMENT) İÇİN KULLANILACAK DOSYA
+# Komut: docker-compose up --build
+version: "3.8"
+
 services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64
-    container_name: renev-mssql
+    container_name: renev-mssql-dev
     environment:
-      - ACCEPT_EULA=Y
-      - SA_PASSWORD=YourStrong!Passw0rd123
-      - MSSQL_PID=Developer
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${DB_SA_PASSWORD} # .env dosyasından okunacak
+      MSSQL_PID: "Developer"
     ports:
       - "1433:1433"
     volumes:
       - mssql-data:/var/opt/mssql
+    networks:
+      - renev-network
 
   api:
-    build: ./backend
-    container_name: renev-api
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: renev-api-dev
     depends_on:
       - mssql
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__Default=Server=mssql;Database=RenevDb;User=sa;Password=YourStrong!Passw0rd123;TrustServerCertificate=True;
-      - Jwt__Key=BU_COK_GIZLI_ANAHTARI_DAHA_SONRA_DEGISTIR_12345
-      - Jwt__Issuer=renev-api
-      - Jwt__Audience=renev-client
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_WATCH_HOTRELOAD: "true"
+      ConnectionStrings__Default: Server=mssql;Database=${DB_NAME};User=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
     ports:
       - "8080:8080"
+    volumes:
+      # Kod değişikliklerinin anında konteynere yansıması için kaynak kod klasörünü bağlıyoruz.
+      - ./backend/Renev.Api:/app
+    networks:
+      - renev-network
 
   web:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: renev-web
-    depends_on: # <-- EKSİK KISIM EKLENDİ
+    container_name: renev-web-dev
+    depends_on:
       - api
     ports:
       - "5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     environment:
-      - VITE_API_BASE_URL=http://localhost:8080
-    command: npm run dev -- --host
+      VITE_API_BASE_URL: http://localhost:8080
+    volumes:
+      # Kod değişikliklerinin anında yansıması için kaynak kod klasörünü bağlıyoruz.
+      - ./frontend:/app
+      - /app/node_modules # Bu satır önemlidir, yerel node_modules'ün ezilmesini önler.
+    networks:
+      - renev-network
+
+networks:
+  renev-network:
+    driver: bridge
 
 volumes:
   mssql-data:
+    driver: local

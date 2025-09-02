@@ -1,123 +1,169 @@
-// Dosya yolu: src/pages/Customers/CustomerCreatePage.tsx (veya benzeri bir yol)
-
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, FormEvent } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
-    Container, Typography, TextField, Button, Box, CircularProgress, Alert
+    Box, Typography, TextField, Button, CircularProgress,
+    Paper, Alert, Container
 } from '@mui/material';
-import { createCustomer, CreateCustomerDto } from '../../api/apiClient'; // apiClient'den fonksiyonu import ediyoruz
+import axios from 'axios';
 
-export default function CustomerCreatePage() {
-    const navigate = useNavigate(); // Başarılı kayıt sonrası yönlendirme için
-    const [formData, setFormData] = useState<CreateCustomerDto>({
+const api = axios.create({
+    baseURL: 'http://localhost:8080',
+    withCredentials: true,
+});
+
+interface CustomerFormData {
+    companyName: string;
+    contactPerson: string;
+    email: string;
+    phone: string;
+}
+
+export default function CustomerFormPage() {
+    const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate();
+    const isEditMode = Boolean(id);
+
+    const [formData, setFormData] = useState<CustomerFormData>({
         companyName: '',
         contactPerson: '',
         email: '',
-        phoneNumber: '',
-        address: ''
+        phone: '',
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Formdaki input değiştikçe state'i güncelleyen fonksiyon
+    useEffect(() => {
+        if (isEditMode && id) {
+            console.log('Edit mode detected, fetching customer with ID:', id); // Debug log
+            setLoading(true);
+            setError(null);
+
+            api.get(`/api/customers/${id}`)
+                .then(response => {
+                    console.log('Customer data received:', response.data); // Debug log
+                    const customer = response.data;
+
+                    // Backend'den gelen field'ları frontend field'larına map et
+                    setFormData({
+                        companyName: customer.companyName || '',
+                        contactPerson: customer.contactPerson || '',
+                        email: customer.email || '',
+                        phone: customer.phoneNumber || customer.phone || '', // Her iki field'ı da kontrol et
+                    });
+                })
+                .catch((err) => {
+                    console.error('Error fetching customer:', err); // Debug log
+                    setError('Müşteri bilgileri yüklenemedi.');
+                })
+                .finally(() => setLoading(false));
+        }
+    }, [id, isEditMode]);
+
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = event.target;
-        setFormData(prevData => ({
-            ...prevData,
-            [name]: value
-        }));
+        setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    // Form gönderildiğinde çalışacak fonksiyon
-    const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault(); // Sayfanın yeniden yüklenmesini engelle
-        if (!formData.companyName) {
-            setError('Firma adı zorunludur.');
-            return;
-        }
-
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
         setLoading(true);
         setError(null);
+
+        // Frontend field'ları backend field'larına map et
+        const backendData = {
+            companyName: formData.companyName,
+            contactPerson: formData.contactPerson || null,
+            email: formData.email || null,
+            phoneNumber: formData.phone || null, // phone -> phoneNumber
+        };
+
+        console.log('Submitting data:', backendData); // Debug log
+
+        const apiCall = isEditMode
+            ? api.put(`/api/customers/${id}`, { id, ...backendData })
+            : api.post('/api/customers', backendData);
+
         try {
-            await createCustomer(formData); // API'ye yeni müşteri verisini gönder
-            navigate('/customers'); // Başarılı olursa müşteri listesi sayfasına yönlendir
+            await apiCall;
+            navigate('/customers');
         } catch (err) {
-            setError('Müşteri oluşturulurken bir hata oluştu.');
-            console.error(err);
+            console.error('Error saving customer:', err); // Debug log
+            setError('Müşteri kaydedilirken bir hata oluştu.');
         } finally {
             setLoading(false);
         }
     };
 
+    if (loading && isEditMode) {
+        return (
+            <Container maxWidth="md">
+                <Box display="flex" justifyContent="center" mt={4}>
+                    <CircularProgress />
+                </Box>
+            </Container>
+        );
+    }
+
     return (
-        <Container maxWidth="sm" sx={{ mt: 4 }}>
-            <Typography variant="h4" component="h1" gutterBottom>
-                Yeni Müşteri Ekle
-            </Typography>
-            <Box component="form" onSubmit={handleSubmit} noValidate>
-                <TextField
-                    margin="normal"
-                    required
-                    fullWidth
-                    id="companyName"
-                    label="Firma Adı"
-                    name="companyName"
-                    autoFocus
-                    value={formData.companyName}
-                    onChange={handleChange}
-                />
-                <TextField
-                    margin="normal"
-                    fullWidth
-                    name="contactPerson"
-                    label="Yetkili Kişi"
-                    id="contactPerson"
-                    value={formData.contactPerson}
-                    onChange={handleChange}
-                />
-                <TextField
-                    margin="normal"
-                    fullWidth
-                    name="email"
-                    label="Email Adresi"
-                    type="email"
-                    id="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                />
-                <TextField
-                    margin="normal"
-                    fullWidth
-                    name="phoneNumber"
-                    label="Telefon Numarası"
-                    id="phoneNumber"
-                    value={formData.phoneNumber}
-                    onChange={handleChange}
-                />
-                <TextField
-                    margin="normal"
-                    fullWidth
-                    name="address"
-                    label="Adres"
-                    id="address"
-                    multiline
-                    rows={3}
-                    value={formData.address}
-                    onChange={handleChange}
-                />
+        <Container maxWidth="md">
+            <Paper sx={{ p: 3 }}>
+                <Typography variant="h4" component="h1" gutterBottom>
+                    {isEditMode ? 'Müşteri Düzenle' : 'Yeni Müşteri Oluştur'}
+                </Typography>
 
-                {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
-                <Button
-                    type="submit"
-                    fullWidth
-                    variant="contained"
-                    sx={{ mt: 3, mb: 2 }}
-                    disabled={loading}
-                >
-                    {loading ? <CircularProgress size={24} /> : 'Müşteriyi Kaydet'}
-                </Button>
-            </Box>
+                <Box component="form" onSubmit={handleSubmit}>
+                    <TextField
+                        name="companyName"
+                        label="Firma Adı"
+                        value={formData.companyName}
+                        onChange={handleChange}
+                        margin="normal"
+                        fullWidth
+                        required
+                    />
+                    <TextField
+                        name="contactPerson"
+                        label="Yetkili Kişi"
+                        value={formData.contactPerson}
+                        onChange={handleChange}
+                        margin="normal"
+                        fullWidth
+                    />
+                    <TextField
+                        name="email"
+                        label="Email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        margin="normal"
+                        fullWidth
+                    />
+                    <TextField
+                        name="phone"
+                        label="Telefon"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        margin="normal"
+                        fullWidth
+                    />
+
+                    {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+
+                    <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={loading}
+                        >
+                            {loading ? <CircularProgress size={24} /> : 'Kaydet'}
+                        </Button>
+                        <Button onClick={() => navigate('/customers')} variant="outlined">
+                            İptal
+                        </Button>
+                    </Box>
+                </Box>
+            </Paper>
         </Container>
     );
 }

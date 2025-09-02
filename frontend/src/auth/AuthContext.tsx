@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { apiLogin, apiLogout, apiMe } from '../api/apiClient';
 
-type User = { id: string; email: string; roles?: string[] };
+type User = { id: string; userName: string; email: string; roles?: string[] };
 
 type AuthCtx = {
     user: User | null;

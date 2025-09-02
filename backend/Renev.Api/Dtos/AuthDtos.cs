@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Renev.Api.Dtos;
 
 public record RegisterDto(
+    [Required] string UserName,
     [Required][EmailAddress] string Email,
     [Required][MinLength(6)] string Password
 );

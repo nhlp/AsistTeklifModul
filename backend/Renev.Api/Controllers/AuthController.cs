@@ -36,10 +36,22 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(userIdStr) || !Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
 
-        var user = await _context.Users.FindAsync(userId);
+        var user = await _context.Users
+             .Include(u => u.UserRoles)
+             .ThenInclude(ur => ur.Role)
+             .FirstOrDefaultAsync(u => u.Id == userId);
+
+
         if (user == null) return NotFound();
 
-        return Ok(new { id = user.Id, email = user.Email });
+        var roles = user.UserRoles.Select(ur => ur.Role.Name).ToList();
+        return Ok(new
+        {
+            id = user.Id,
+            userName = user.UserName,
+            email = user.Email,
+            roles = roles
+        });
     }
 
     [HttpPost("register")]
@@ -48,8 +60,12 @@ public class AuthController : ControllerBase
         var userExists = await _context.Users.AnyAsync(u => u.Email == dto.Email);
         if (userExists) return BadRequest("Bu email adresi zaten kullanılıyor.");
 
+        // Yeni: UserName'in daha önce alınıp alınmadığını kontrol et
+        var userNameExists = await _context.Users.AnyAsync(u => u.UserName == dto.UserName);
+        if (userNameExists) return BadRequest("Bu kullanıcı adı zaten kullanılıyor.");
+
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-        var newUser = new User { Email = dto.Email, PasswordHash = passwordHash };
+        var newUser = new User { Email = dto.Email, PasswordHash = passwordHash, UserName = dto.UserName };
 
         await _context.Users.AddAsync(newUser);
         await _context.SaveChangesAsync();
