@@ -1,12 +1,17 @@
-# YEREL GELİŞTİRME İÇİN BACKEND DOCKERFILE
 FROM mcr.microsoft.com/dotnet/sdk:8.0
 WORKDIR /app
 
-# Hot-reload (anlık değişiklik) özelliğini kullanabilmek için bu paketler gerekli.
+# Global tool path'i ekle
+ENV PATH="$PATH:/root/.dotnet/tools"
+
+# dotnet-watch tool'u yükle
 RUN dotnet tool install -g dotnet-watch
 
-# Proje dosyalarını kopyalamaya gerek yok, volume ile bağlayacağız.
+# .csproj'i kopyala ve restore et
+COPY *.csproj .
+RUN dotnet restore
 
-# Konteyner çalıştığında 'dotnet watch' komutunu tetikle.
-# Bu, kod değişikliklerinde uygulamayı otomatik olarak yeniden başlatır.
-ENTRYPOINT ["dotnet", "watch", "run", "--urls", "http://+:8080"]
+EXPOSE 8080
+
+# Development mode için watch komutunu varsayılan olarak çalıştır
+CMD ["dotnet", "watch", "run", "--urls", "http://0.0.0.0:8080", "--no-restore"]

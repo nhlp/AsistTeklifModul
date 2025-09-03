@@ -1,6 +1,3 @@
-# YEREL GELİŞTİRME (DEVELOPMENT) İÇİN KULLANILACAK DOSYA
-# Komut: docker compose up --build
-
 services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -37,9 +34,10 @@ services:
       - renev-network
     volumes:
       - mssql-data:/var/opt/mssql/data
+
   api:
     build:
-      context: ./backend
+      context: ./backend/Renev.Api
       dockerfile: Dockerfile
     container_name: renev-api-dev
     depends_on:
@@ -57,8 +55,11 @@ services:
       - "8080:8080"
     volumes:
       - ./backend/Renev.Api:/app
+      - /app/bin
+      - /app/obj
       - nuget-cache:/root/.nuget/packages
-    command: ["dotnet", "watch", "run", "--urls", "http://+:8080"]
+    command:
+      ["dotnet", "watch", "run", "--urls", "http://+:8080", "--no-restore"]
     networks:
       - renev-network
 
@@ -76,6 +77,20 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      - node-modules-cache:/app/node_modules
+    networks:
+      - renev-network
+
+  seq:
+    image: datalust/seq:latest
+    container_name: renev-seq-dev
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_NOAUTHENTICATION=true
+    ports:
+      - "5341:80"
+    volumes:
+      - seq-data:/data
     networks:
       - renev-network
 
@@ -87,4 +102,8 @@ volumes:
   mssql-data:
     driver: local
   nuget-cache:
+    driver: local
+  seq-data:
+    driver: local
+  node-modules-cache: # Yeni eklenen
     driver: local

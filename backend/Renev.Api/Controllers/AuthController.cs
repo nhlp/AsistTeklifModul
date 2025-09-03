@@ -114,10 +114,12 @@ public class AuthController : ControllerBase
     {
         var claims = new List<Claim>
         {
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, user.Email),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+        new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+        new(ClaimTypes.Name, user.UserName), // Bu satırı ekleyin
+        new(JwtRegisteredClaimNames.Email, user.Email),
+        new(ClaimTypes.Email, user.Email), // Bu da yararlı olabilir
+        new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
         foreach (var userRole in user.UserRoles)

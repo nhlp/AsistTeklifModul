@@ -1,8 +1,9 @@
-# YEREL GELİŞTİRME İÇİN FRONTEND DOCKERFILE
 FROM node:20-alpine
 WORKDIR /app
+
+# package.json'ı kopyala ve install et
 COPY package*.json ./
 RUN npm install
 
-# Geliştirme sunucusunu başlat.
-CMD ["npm", "run", "dev", "--", "--host"]
+EXPOSE 5173
+CMD ["npm", "run", "dev"]
