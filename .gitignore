@@ -1,0 +1,24 @@
+# --- Projeye Özel ---
+# Gizli bilgileri içeren .env dosyasını ASLA git'e gönderme!
+.env
+
+# --- .NET / C# ---
+# Derleme artıkları
+[Bb]in/
+[Oo]bj/
+
+# --- NodeJS / Frontend ---
+# İndirilen kütüphaneler (npm install ile geri yüklenebilir)
+/frontend/node_modules/
+.pnp
+.pnp.js
+
+# --- VS Code ---
+# Editör ayarları
+.vscode/
+
+# --- Rider / Resharper ---
+.idea/
+
+# --- macOS ---
+.DS_Store

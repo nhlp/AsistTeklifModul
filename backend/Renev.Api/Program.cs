@@ -93,13 +93,20 @@ app.UseAuthorization();
 app.MapControllers();
 
 // --- DB seed ---
+
 await SeedDatabase();
+
 async Task SeedDatabase()
 {
     using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
     try
     {
+        // ➊ Migration: DB yoksa oluşturur, şemayı günceller
+        var db = services.GetRequiredService<RenevDbContext>();
+        await db.Database.MigrateAsync();
+
+        // ➋ Seed: başlangıç verileri
         var seeder = services.GetRequiredService<SeedService>();
         await seeder.SeedInitialDataAsync();
     }
@@ -109,5 +116,7 @@ async Task SeedDatabase()
         logger.LogError(ex, "Veritabanı tohumlama hatası.");
     }
 }
+
+
 
 app.Run();

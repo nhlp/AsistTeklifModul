@@ -1,42 +1,64 @@
 # YEREL GELİŞTİRME (DEVELOPMENT) İÇİN KULLANILACAK DOSYA
-# Komut: docker-compose up --build
-version: "3.8"
+# Komut: docker compose up --build
 
 services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    user: root
+    platform: linux/amd64
     container_name: renev-mssql-dev
     environment:
       ACCEPT_EULA: "Y"
-      SA_PASSWORD: ${DB_SA_PASSWORD} # .env dosyasından okunacak
+      MSSQL_SA_PASSWORD: ${DB_SA_PASSWORD}
       MSSQL_PID: "Developer"
     ports:
       - "1433:1433"
-    volumes:
-      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/opt/mssql-tools18/bin/sqlcmd",
+          "-S",
+          "localhost,1433",
+          "-U",
+          "sa",
+          "-P",
+          "${DB_SA_PASSWORD}",
+          "-C",
+          "-Q",
+          "SELECT 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
     networks:
       - renev-network
-
+    volumes:
+      - mssql-data:/var/opt/mssql/data
   api:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: renev-api-dev
     depends_on:
-      - mssql
+      mssql:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_WATCH_HOTRELOAD: "true"
-      ConnectionStrings__Default: Server=mssql;Database=${DB_NAME};User=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;
+      ConnectionStrings__Default: "Server=mssql,1433;Database=${DB_NAME};User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
       Jwt__Key: ${JWT_KEY}
       Jwt__Issuer: ${JWT_ISSUER}
       Jwt__Audience: ${JWT_AUDIENCE}
     ports:
       - "8080:8080"
     volumes:
-      # Kod değişikliklerinin anında konteynere yansıması için kaynak kod klasörünü bağlıyoruz.
       - ./backend/Renev.Api:/app
+      - nuget-cache:/root/.nuget/packages
+    command: ["dotnet", "watch", "run", "--urls", "http://+:8080"]
     networks:
       - renev-network
 
@@ -52,9 +74,8 @@ services:
     environment:
       VITE_API_BASE_URL: http://localhost:8080
     volumes:
-      # Kod değişikliklerinin anında yansıması için kaynak kod klasörünü bağlıyoruz.
       - ./frontend:/app
-      - /app/node_modules # Bu satır önemlidir, yerel node_modules'ün ezilmesini önler.
+      - /app/node_modules
     networks:
       - renev-network
 
@@ -64,4 +85,6 @@ networks:
 
 volumes:
   mssql-data:
+    driver: local
+  nuget-cache:
     driver: local
