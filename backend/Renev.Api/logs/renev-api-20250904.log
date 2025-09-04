@@ -1,0 +1,653 @@
+2025-09-04 08:22:22.549 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 08:22:22.592 +00:00 [INF] [] Executed DbCommand (19ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 08:22:22.596 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 08:22:22.597 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 08:22:22.632 +00:00 [INF] [] Executed DbCommand (27ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 08:22:22.641 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 08:22:22.643 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 08:22:22.644 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 08:22:22.646 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 08:22:22.652 +00:00 [INF] [] Executed DbCommand (5ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 08:22:22.743 +00:00 [INF] [] Executed DbCommand (8ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Roles] AS [r]) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 08:22:22.761 +00:00 [INF] [] Executed DbCommand (5ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Users] AS [u]
+        WHERE [u].[Email] = N'admin@renev.local') THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 08:22:22.768 +00:00 [WRN] [] Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+2025-09-04 08:22:22.778 +00:00 [WRN] [] Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+2025-09-04 08:35:22.494 +00:00 [INF] [] Executed DbCommand (16ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 08:35:22.546 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 231.7688 ms
+2025-09-04 08:35:22.570 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 08:35:22.572 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 21.3786 ms
+2025-09-04 08:35:24.960 +00:00 [INF] [] HTTP POST /api/auth/logout responded 200 in 12.2748 ms
+2025-09-04 08:35:27.174 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 08:35:27.420 +00:00 [INF] [] HTTP POST /api/auth/login responded 200 in 301.7667 ms
+2025-09-04 08:35:27.429 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 08:35:27.430 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 3.4965 ms
+2025-09-04 09:01:03.139 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:01:03.174 +00:00 [INF] [] Executed DbCommand (16ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:01:03.178 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:01:03.180 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:01:03.229 +00:00 [INF] [] Executed DbCommand (42ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:01:03.240 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:01:03.242 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:01:03.244 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:01:03.245 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:01:03.259 +00:00 [INF] [] Executed DbCommand (12ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:01:03.360 +00:00 [INF] [] Executed DbCommand (7ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Roles] AS [r]) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:01:03.380 +00:00 [INF] [] Executed DbCommand (5ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Users] AS [u]
+        WHERE [u].[Email] = N'admin@renev.local') THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:01:03.386 +00:00 [WRN] [] Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+2025-09-04 09:01:03.394 +00:00 [WRN] [] No XML encryptor configured. Key {bdbb9945-a4e8-4f07-b24b-859187a764ed} may be persisted to storage in unencrypted form.
+2025-09-04 09:01:03.400 +00:00 [WRN] [] Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+2025-09-04 09:01:11.662 +00:00 [INF] [] Executed DbCommand (33ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:01:11.716 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 158.2984 ms
+2025-09-04 09:01:11.738 +00:00 [INF] [] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:01:11.740 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 21.2418 ms
+2025-09-04 09:01:13.881 +00:00 [INF] [] User logged out.
+2025-09-04 09:01:13.889 +00:00 [INF] [] HTTP POST /api/auth/logout responded 200 in 14.5420 ms
+2025-09-04 09:01:15.456 +00:00 [INF] [] Executed DbCommand (22ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:01:15.692 +00:00 [INF] [] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:01:15.697 +00:00 [INF] [] HTTP POST /api/auth/login responded 200 in 298.5514 ms
+2025-09-04 09:01:15.704 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:01:15.707 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 5.5507 ms
+2025-09-04 09:14:23.049 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:14:23.088 +00:00 [INF] [] Executed DbCommand (18ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:14:23.091 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:14:23.093 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:14:23.134 +00:00 [INF] [] Executed DbCommand (34ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:14:23.143 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:14:23.145 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:14:23.148 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:14:23.149 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:14:23.152 +00:00 [INF] [] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:14:23.258 +00:00 [INF] [] Executed DbCommand (8ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Roles] AS [r]) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:14:23.278 +00:00 [INF] [] Executed DbCommand (6ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Users] AS [u]
+        WHERE [u].[Email] = N'admin@renev.local') THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:14:23.284 +00:00 [WRN] [] Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+2025-09-04 09:14:23.290 +00:00 [WRN] [] No XML encryptor configured. Key {e915be10-d902-497e-bf61-deff75857d5a} may be persisted to storage in unencrypted form.
+2025-09-04 09:14:23.296 +00:00 [WRN] [] Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+2025-09-04 09:14:53.451 +00:00 [INF] [] Executed DbCommand (37ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:14:53.506 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 164.7740 ms
+2025-09-04 09:14:53.532 +00:00 [INF] [] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:14:53.534 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 24.4025 ms
+2025-09-04 09:14:54.956 +00:00 [INF] [] User logged out.
+2025-09-04 09:14:54.962 +00:00 [INF] [] HTTP POST /api/auth/logout responded 200 in 9.9917 ms
+2025-09-04 09:14:57.380 +00:00 [INF] [] Executed DbCommand (25ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:14:57.617 +00:00 [INF] [] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:14:57.625 +00:00 [INF] [] HTTP POST /api/auth/login responded 200 in 306.2639 ms
+2025-09-04 09:14:57.632 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:14:57.633 +00:00 [INF] [] HTTP GET /api/auth/me responded 200 in 3.3768 ms
+2025-09-04 09:16:42.339 +00:00 [INF] [] Executed DbCommand (39ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:16:42.366 +00:00 [INF] [] HTTP GET /api/customers responded 200 in 94.9234 ms
+2025-09-04 09:16:42.373 +00:00 [INF] [] Executed DbCommand (3ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:16:42.375 +00:00 [INF] [] HTTP GET /api/customers responded 200 in 5.7365 ms
+2025-09-04 09:16:51.268 +00:00 [INF] [] Executed DbCommand (13ms) [Parameters=[@__get_Item_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+WHERE [c].[Id] = @__get_Item_0
+2025-09-04 09:16:51.331 +00:00 [INF] [] Executed DbCommand (24ms) [Parameters=[@p0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+DELETE FROM [Customers]
+OUTPUT 1
+WHERE [Id] = @p0;
+2025-09-04 09:16:51.337 +00:00 [INF] [] Customer DELETED successfully. Company: Gülnihal Firma, CustomerId: "4db2bd33-13e1-4f2a-b6ea-9f3f0f1ec71d", DeletedBy: null
+2025-09-04 09:16:51.338 +00:00 [INF] [] HTTP DELETE /api/customers/4db2bd33-13e1-4f2a-b6ea-9f3f0f1ec71d responded 204 in 109.4163 ms
+2025-09-04 09:16:51.345 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:16:51.346 +00:00 [INF] [] HTTP GET /api/customers responded 200 in 3.0395 ms
+2025-09-04 09:31:05.308 +00:00 [INF] [] Executed DbCommand (14ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:31:05.342 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:31:05.345 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:31:05.346 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:31:05.379 +00:00 [INF] [] Executed DbCommand (26ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:31:05.396 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:31:05.399 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:31:05.401 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:31:05.402 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:31:05.405 +00:00 [INF] [] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:31:05.494 +00:00 [INF] [] Executed DbCommand (7ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Roles] AS [r]) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:31:05.514 +00:00 [INF] [] Executed DbCommand (5ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Users] AS [u]
+        WHERE [u].[Email] = N'admin@renev.local') THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:31:05.520 +00:00 [WRN] [] Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+2025-09-04 09:31:05.526 +00:00 [WRN] [] No XML encryptor configured. Key {2a3daf38-b8b6-4b24-973f-850448fd616f} may be persisted to storage in unencrypted form.
+2025-09-04 09:31:05.532 +00:00 [WRN] [] Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+2025-09-04 09:31:35.221 +00:00 [INF] [68282364-80f1-42b6-be20-9bf9abaebb94] Executed DbCommand (51ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:31:35.281 +00:00 [INF] [68282364-80f1-42b6-be20-9bf9abaebb94] HTTP GET /api/auth/me responded 200 in 213.1238 ms
+2025-09-04 09:31:35.304 +00:00 [INF] [11bce92d-e331-44f6-b88f-cb9b269b5bdb] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:31:35.306 +00:00 [INF] [11bce92d-e331-44f6-b88f-cb9b269b5bdb] HTTP GET /api/auth/me responded 200 in 23.2333 ms
+2025-09-04 09:31:35.343 +00:00 [INF] [7e4fc4f1-8f8c-46c2-bc77-57c8d9a35cac] Executed DbCommand (26ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:31:35.358 +00:00 [INF] [7e4fc4f1-8f8c-46c2-bc77-57c8d9a35cac] HTTP GET /api/customers responded 200 in 51.3195 ms
+2025-09-04 09:31:35.363 +00:00 [INF] [20d3a7ae-198c-4867-b603-ffa604f6bb30] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:31:35.364 +00:00 [INF] [20d3a7ae-198c-4867-b603-ffa604f6bb30] HTTP GET /api/customers responded 200 in 3.8659 ms
+2025-09-04 09:31:46.597 +00:00 [INF] [45083445-44ab-453d-ba0a-c0556ad1a9f2] User logged out.
+2025-09-04 09:31:46.605 +00:00 [INF] [45083445-44ab-453d-ba0a-c0556ad1a9f2] HTTP POST /api/auth/logout responded 200 in 17.2389 ms
+2025-09-04 09:31:48.905 +00:00 [INF] [81117617-b83b-41e7-a308-5512925865f5] HTTP OPTIONS /api/auth/login responded 204 in 1.4042 ms
+2025-09-04 09:31:48.970 +00:00 [INF] [3caea756-8c8e-4473-a59b-b6c6cefb9b67] Executed DbCommand (21ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:31:49.208 +00:00 [INF] [3caea756-8c8e-4473-a59b-b6c6cefb9b67] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:31:49.213 +00:00 [INF] [3caea756-8c8e-4473-a59b-b6c6cefb9b67] HTTP POST /api/auth/login responded 200 in 303.8511 ms
+2025-09-04 09:31:49.219 +00:00 [INF] [59e47b48-68fa-42aa-aef4-15b5d40d820c] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:31:49.221 +00:00 [INF] [59e47b48-68fa-42aa-aef4-15b5d40d820c] HTTP GET /api/auth/me responded 200 in 4.4395 ms
+2025-09-04 09:36:56.055 +00:00 [INF] [632c5695-65b1-4f28-aa75-31141436cbe4] User logged out.
+2025-09-04 09:36:56.066 +00:00 [INF] [632c5695-65b1-4f28-aa75-31141436cbe4] HTTP POST /api/auth/logout responded 200 in 22.4971 ms
+2025-09-04 09:36:57.895 +00:00 [INF] [7bbf1c37-7ef7-479c-84a3-15be641a309a] HTTP OPTIONS /api/auth/login responded 204 in 0.5068 ms
+2025-09-04 09:36:57.910 +00:00 [INF] [bb57ef2f-db16-4d12-a534-3805ad4fe4d3] Executed DbCommand (4ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:36:58.152 +00:00 [INF] [bb57ef2f-db16-4d12-a534-3805ad4fe4d3] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:36:58.153 +00:00 [INF] [bb57ef2f-db16-4d12-a534-3805ad4fe4d3] HTTP POST /api/auth/login responded 200 in 254.3087 ms
+2025-09-04 09:36:58.160 +00:00 [INF] [25d83ce8-6f83-4d37-9d4b-9bcfee71d362] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:36:58.162 +00:00 [INF] [25d83ce8-6f83-4d37-9d4b-9bcfee71d362] HTTP GET /api/auth/me responded 200 in 4.0357 ms
+2025-09-04 09:38:00.049 +00:00 [INF] [3afe4a1c-9aa4-4246-964e-068f91bffe85] User logged out.
+2025-09-04 09:38:00.055 +00:00 [INF] [3afe4a1c-9aa4-4246-964e-068f91bffe85] HTTP POST /api/auth/logout responded 200 in 27.8838 ms
+2025-09-04 09:38:02.578 +00:00 [INF] [9ea2b840-55ab-459a-a8d0-4c930647f15f] HTTP OPTIONS /api/auth/login responded 204 in 0.2403 ms
+2025-09-04 09:38:02.601 +00:00 [INF] [c8921ef4-59af-4201-8a11-6c965e6d6b8b] Executed DbCommand (4ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:38:02.751 +00:00 [INF] [c8921ef4-59af-4201-8a11-6c965e6d6b8b] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:38:02.753 +00:00 [INF] [c8921ef4-59af-4201-8a11-6c965e6d6b8b] HTTP POST /api/auth/login responded 200 in 171.5874 ms
+2025-09-04 09:38:02.761 +00:00 [INF] [0d390ee3-f39b-4cd0-956b-779db518f8ac] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:38:02.762 +00:00 [INF] [0d390ee3-f39b-4cd0-956b-779db518f8ac] HTTP GET /api/auth/me responded 200 in 4.1768 ms
+2025-09-04 09:38:54.929 +00:00 [INF] [7812a614-e718-4029-9a1c-62cab3b55196] HTTP OPTIONS /api/customers responded 204 in 0.1231 ms
+2025-09-04 09:38:55.011 +00:00 [INF] [ad87e768-6167-43d0-8a63-249f3c7354a2] Executed DbCommand (12ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?' (Size = 4000), @p2='?' (Size = 200), @p3='?' (Size = 4000), @p4='?' (DbType = DateTime2), @p5='?' (Size = 100), @p6='?' (DbType = Boolean), @p7='?' (Size = 4000), @p8='?' (Size = 4000), @p9='?' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [Customers] ([Id], [Address], [CompanyName], [ContactPerson], [CreatedAt], [Email], [IsActive], [PhoneNumber], [TaxNumber], [TaxOffice])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9);
+2025-09-04 09:38:55.016 +00:00 [INF] [ad87e768-6167-43d0-8a63-249f3c7354a2] Customer created successfully. Company: 888 555, CustomerId: "ad477acb-5ee8-4163-9992-647da8be3d02", CreatedBy: null
+2025-09-04 09:38:55.025 +00:00 [INF] [ad87e768-6167-43d0-8a63-249f3c7354a2] HTTP POST /api/customers responded 201 in 90.6790 ms
+2025-09-04 09:38:55.054 +00:00 [INF] [f3c7f8d3-e4c5-4ca9-bebb-c24b0dd66cfc] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:38:55.056 +00:00 [INF] [f3c7f8d3-e4c5-4ca9-bebb-c24b0dd66cfc] HTTP GET /api/customers responded 200 in 5.1509 ms
+2025-09-04 09:38:55.060 +00:00 [INF] [ee4159e0-48a8-4cea-b9fb-30eab7cff35c] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [c].[Id], [c].[Address], [c].[CompanyName], [c].[ContactPerson], [c].[CreatedAt], [c].[Email], [c].[IsActive], [c].[PhoneNumber], [c].[TaxNumber], [c].[TaxOffice]
+FROM [Customers] AS [c]
+ORDER BY [c].[CompanyName]
+2025-09-04 09:38:55.060 +00:00 [INF] [ee4159e0-48a8-4cea-b9fb-30eab7cff35c] HTTP GET /api/customers responded 200 in 2.8760 ms
+2025-09-04 09:56:01.563 +00:00 [INF] [] Executed DbCommand (15ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:56:01.596 +00:00 [INF] [] Executed DbCommand (16ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:56:01.599 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:56:01.600 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:56:01.633 +00:00 [INF] [] Executed DbCommand (26ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:56:01.642 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:56:01.644 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:56:01.646 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2025-09-04 09:56:01.648 +00:00 [INF] [] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2025-09-04 09:56:01.652 +00:00 [INF] [] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2025-09-04 09:56:01.743 +00:00 [INF] [] Executed DbCommand (8ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Roles] AS [r]) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:56:01.760 +00:00 [INF] [] Executed DbCommand (5ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Users] AS [u]
+        WHERE [u].[Email] = N'admin@renev.local') THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2025-09-04 09:56:01.766 +00:00 [WRN] [] Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+2025-09-04 09:56:01.773 +00:00 [WRN] [] No XML encryptor configured. Key {6d8a7762-552e-4247-9ba3-6b924319aafc} may be persisted to storage in unencrypted form.
+2025-09-04 09:56:01.778 +00:00 [WRN] [] Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+2025-09-04 09:56:06.064 +00:00 [INF] [664fecdc-9e96-447a-9f8a-974fe0c1fdcb] Executed DbCommand (58ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:06.064 +00:00 [INF] [9dc575b5-18fd-433b-81da-62abc2fe0176] Executed DbCommand (70ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:06.131 +00:00 [INF] [9dc575b5-18fd-433b-81da-62abc2fe0176] HTTP GET /api/auth/me responded 200 in 245.9124 ms
+2025-09-04 09:56:06.131 +00:00 [INF] [664fecdc-9e96-447a-9f8a-974fe0c1fdcb] HTTP GET /api/auth/me responded 200 in 245.9317 ms
+2025-09-04 09:56:08.733 +00:00 [INF] [26b1f357-0b0a-43c1-a43a-6e7e705d4c3f] HTTP OPTIONS /api/auth/login responded 204 in 0.8215 ms
+2025-09-04 09:56:08.816 +00:00 [INF] [99d27ede-ab69-4ad3-bbca-702cd7655428] Executed DbCommand (21ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:09.052 +00:00 [INF] [99d27ede-ab69-4ad3-bbca-702cd7655428] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:56:09.059 +00:00 [INF] [99d27ede-ab69-4ad3-bbca-702cd7655428] HTTP POST /api/auth/login responded 200 in 322.4018 ms
+2025-09-04 09:56:09.071 +00:00 [INF] [0ce2a536-5b38-45f7-bec0-47254cdade7d] Executed DbCommand (2ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:09.073 +00:00 [INF] [0ce2a536-5b38-45f7-bec0-47254cdade7d] HTTP GET /api/auth/me responded 200 in 6.1083 ms
+2025-09-04 09:56:32.980 +00:00 [INF] [54bee839-5850-4fc4-89d3-b7329e0cf3e2] User logged out.
+2025-09-04 09:56:32.984 +00:00 [INF] [54bee839-5850-4fc4-89d3-b7329e0cf3e2] HTTP POST /api/auth/logout responded 200 in 10.8352 ms
+2025-09-04 09:56:34.731 +00:00 [INF] [8b0cc6e8-7213-4997-9144-ff9af3b440a0] HTTP OPTIONS /api/auth/login responded 204 in 0.1596 ms
+2025-09-04 09:56:34.747 +00:00 [INF] [838a0316-c679-4af4-8b24-97a2c10b7746] Executed DbCommand (4ms) [Parameters=[@__dto_Email_0='?' (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Email] = @__dto_Email_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:34.979 +00:00 [INF] [838a0316-c679-4af4-8b24-97a2c10b7746] User admin@renev.local logged in successfully. UserId: "106c7085-800c-4a1f-98c4-ccbf3c9bdbc8"
+2025-09-04 09:56:34.981 +00:00 [INF] [838a0316-c679-4af4-8b24-97a2c10b7746] HTTP POST /api/auth/login responded 200 in 244.9608 ms
+2025-09-04 09:56:34.989 +00:00 [INF] [4da1582b-d000-4329-ac80-131c77418633] Executed DbCommand (1ms) [Parameters=[@__userId_0='?' (DbType = Guid)], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId]
+2025-09-04 09:56:34.990 +00:00 [INF] [4da1582b-d000-4329-ac80-131c77418633] HTTP GET /api/auth/me responded 200 in 3.6992 ms

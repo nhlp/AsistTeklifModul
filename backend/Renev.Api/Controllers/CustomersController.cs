@@ -4,102 +4,111 @@ using Microsoft.EntityFrameworkCore;
 using Renev.Api.Domain.Entities;
 using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
+using System.Security.Claims;
 
 namespace Renev.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize] // Bu controller'a sadece giriş yapmış kullanıcılar erişebilir.
+[Authorize]
 public class CustomersController : ControllerBase
 {
     private readonly RenevDbContext _context;
+    private readonly ILogger<CustomersController> _logger; // YENİ: Logger eklendi
 
-    public CustomersController(RenevDbContext context)
+    // YENİ: Constructor'a ILogger<CustomersController> logger parametresi eklendi.
+    public CustomersController(RenevDbContext context, ILogger<CustomersController> logger)
     {
         _context = context;
+        _logger = logger; // YENİ: Logger enjekte edildi.
     }
 
-    // GET: api/customers
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Customer>>> GetCustomers()
     {
         return await _context.Customers.OrderBy(c => c.CompanyName).ToListAsync();
     }
 
-    // YENİ EKLENDİ - GET: api/customers/{id}
     [HttpGet("{id}")]
     public async Task<ActionResult<Customer>> GetCustomer(Guid id)
     {
         var customer = await _context.Customers.FindAsync(id);
-
         if (customer == null)
         {
+            _logger.LogWarning("Customer search failed: No customer found with ID {CustomerId}", id);
             return NotFound();
         }
-
         return customer;
     }
 
-    // POST: api/customers
     [HttpPost]
     public async Task<ActionResult<Customer>> CreateCustomer(CreateCustomerDto dto)
     {
+        var userId = User.FindFirstValue("sub"); // Eylemi yapan kullanıcıyı al
         var customer = new Customer
         {
+            Id = Guid.NewGuid(),
             CompanyName = dto.CompanyName,
             ContactPerson = dto.ContactPerson,
             Email = dto.Email,
-            PhoneNumber = dto.PhoneNumber
+            PhoneNumber = dto.PhoneNumber,
+            Address = dto.Address,
+            TaxOffice = dto.TaxOffice,
+            TaxNumber = dto.TaxNumber,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
 
-        _context.Customers.Add(customer);
-        await _context.SaveChangesAsync();
+        try
+        {
+            _context.Customers.Add(customer);
+            await _context.SaveChangesAsync();
 
-        // Oluşturulan müşteriyi, ID'si ile birlikte geri döndürür.
-        return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, customer);
+            _logger.LogInformation(
+                "Customer created successfully. Company: {CompanyName}, CustomerId: {CustomerId}, CreatedBy: {UserId}",
+                customer.CompanyName, customer.Id, userId);
+
+            return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, customer);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Error creating customer. Company: {CompanyName}, CreatedBy: {UserId}",
+                dto.CompanyName, userId);
+
+            return StatusCode(500, "An internal error occurred while creating the customer.");
+        }
     }
 
-    // YENİ EKLENDİ - PUT: api/customers/{id}
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateCustomer(Guid id, UpdateCustomerDto dto)
     {
-        if (id != dto.Id)
-        {
-            return BadRequest("ID uyuşmazlığı.");
-        }
+        if (id != dto.Id) return BadRequest("ID mismatch.");
 
         var customer = await _context.Customers.FindAsync(id);
-
         if (customer == null)
         {
+            _logger.LogWarning("Update failed: No customer found with ID {CustomerId}", id);
             return NotFound();
         }
+
+        var userId = User.FindFirstValue("sub");
 
         customer.CompanyName = dto.CompanyName;
         customer.ContactPerson = dto.ContactPerson;
         customer.Email = dto.Email;
         customer.PhoneNumber = dto.PhoneNumber;
+        customer.Address = dto.Address;
+        customer.TaxOffice = dto.TaxOffice;
+        customer.TaxNumber = dto.TaxNumber;
+        customer.IsActive = dto.IsActive;
 
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!_context.Customers.Any(e => e.Id == id))
-            {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
-        }
+        await _context.SaveChangesAsync();
 
-        return NoContent(); // Başarılı güncelleme sonrası içerik döndürmeye gerek yok.
+        _logger.LogInformation("Customer updated successfully. CustomerId: {CustomerId}, UpdatedBy: {UserId}", id, userId);
+        return NoContent();
     }
 
-    // YENİ EKLENDİ - DELETE: api/customers/{id}
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCustomer(Guid id)
     {
@@ -109,9 +118,15 @@ public class CustomersController : ControllerBase
             return NotFound();
         }
 
+        var userId = User.FindFirstValue("sub");
         _context.Customers.Remove(customer);
         await _context.SaveChangesAsync();
 
-        return NoContent(); // Başarılı silme sonrası içerik döndürmeye gerek yok.
+        _logger.LogInformation(
+            "Customer DELETED successfully. Company: {CompanyName}, CustomerId: {CustomerId}, DeletedBy: {UserId}",
+            customer.CompanyName, customer.Id, userId);
+
+        return NoContent();
     }
 }
+
