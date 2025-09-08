@@ -1,0 +1,42 @@
+// Dosya: Integration/NebimV3/Models/NebimResponseModels.cs
+
+using System.Text.Json.Serialization;
+
+// GÜNCELLENDİ: Namespace, dosyanın konumuyla uyumlu hale getirildi.
+namespace Renev.Api.Integration.NebimV3.Models;
+
+// Nebim'den gelen tüm yanıtların genel yapısını temsil eder.
+public class NebimApiResponse<T>
+{
+    [JsonPropertyName("success")]
+    public bool Success { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+
+    [JsonPropertyName("data")]
+    public T? Data { get; set; }
+
+    [JsonPropertyName("errors")]
+    public List<string>? Errors { get; set; }
+}
+
+// Müşteri oluşturma/güncelleme yanıtı için data modeli
+public class CustomerActionResponse
+{
+    [JsonPropertyName("currAccCode")]
+    public string? CurrAccCode { get; set; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; set; }
+}
+
+// Hata yanıtları için model (NebimApiException tarafından kullanılır)
+public class NebimError
+{
+    [JsonPropertyName("errorCode")]
+    public string? ErrorCode { get; set; }
+
+    [JsonPropertyName("errorMessage")]
+    public string? ErrorMessage { get; set; }
+}

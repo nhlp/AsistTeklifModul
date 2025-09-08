@@ -1,3 +1,5 @@
+// Dosya: src/pages/CustomersListPage.tsx
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -9,18 +11,35 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import axios from 'axios';
 
+// ... arayüzler ve api nesnesi aynı ...
+interface CustomerCommunication {
+    communicationType: number;
+    commAddress: string;
+}
+
+interface Customer {
+    id: string;
+    currAccCode: string | null;
+    currAccDescription: string;
+    customerType: number;
+    firstName: string | null;
+    lastName: string | null;
+    communications: CustomerCommunication[];
+}
+
 const api = axios.create({
     baseURL: 'http://localhost:8080',
     withCredentials: true,
 });
 
-interface Customer {
-    id: string;
-    companyName: string;
-    contactPerson: string | null;
-    email: string | null;
-    phoneNumber: string | null;
-}
+const getCustomerTypeName = (typeCode: number) => {
+    switch (typeCode) {
+        case 0: return 'Toptan Müşteri';
+        case 1: return 'Bayi';
+        case 100: return 'Perakende Müşteri';
+        default: return 'Bilinmeyen';
+    }
+};
 
 export default function CustomersPage() {
     const [customers, setCustomers] = useState<Customer[]>([]);
@@ -31,12 +50,10 @@ export default function CustomersPage() {
     const fetchCustomers = async () => {
         try {
             setLoading(true);
-            setError(null);
             const response = await api.get<Customer[]>('/api/customers');
             setCustomers(response.data);
         } catch (err) {
-            setError('Müşteriler yüklenirken bir hata oluştu.');
-            console.error(err);
+            setError('Müşteriler yüklenemedi.');
         } finally {
             setLoading(false);
         }
@@ -46,24 +63,25 @@ export default function CustomersPage() {
         fetchCustomers();
     }, []);
 
+    // YENİ: handleEdit ve handleDelete fonksiyonları eklendi
+    const handleEdit = (id: string) => {
+        navigate(`/customers/edit/${id}`);
+    };
+
     const handleDelete = async (id: string) => {
         if (window.confirm('Bu müşteriyi silmek istediğinizden emin misiniz?')) {
             try {
                 await api.delete(`/api/customers/${id}`);
-                fetchCustomers();
+                // Silme işleminden sonra listeyi yenile
+                setCustomers(prevCustomers => prevCustomers.filter(c => c.id !== id));
             } catch (err) {
                 setError('Müşteri silinirken bir hata oluştu.');
             }
         }
     };
 
-    const handleEdit = (id: string) => {
-        // DÜZELTME: App.tsx'deki rota ile uyumlu olacak şekilde
-        navigate(`/customers/edit/${id}`);
-    };
-
-    const handleCreate = () => {
-        navigate('/customers/create');
+    const getEmail = (communications: CustomerCommunication[]) => {
+        return communications.find(c => c.communicationType === 3)?.commAddress || '-';
     };
 
     if (loading) return <CircularProgress />;
@@ -71,56 +89,37 @@ export default function CustomersPage() {
     return (
         <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h4" component="h1">
-                    Müşteri Listesi
-                </Typography>
-                <Button
-                    variant="contained"
-                    startIcon={<AddIcon />}
-                    onClick={handleCreate}
-                >
-                    Yeni Müşteri Ekle
-                </Button>
+                <Typography variant="h4" component="h1">Müşteri Listesi</Typography>
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/customers/create')}>Yeni Müşteri Ekle</Button>
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
             <TableContainer component={Paper}>
-                <Table sx={{ minWidth: 650 }} aria-label="simple table">
+                <Table>
                     <TableHead>
                         <TableRow>
-                            <TableCell>Firma Adı</TableCell>
-                            <TableCell>Yetkili Kişi</TableCell>
+                            <TableCell>Nebim Kodu</TableCell>
+                            <TableCell>Firma / Müşteri Adı</TableCell>
+                            <TableCell>Müşteri Tipi</TableCell>
                             <TableCell>Email</TableCell>
-                            <TableCell>Telefon</TableCell>
                             <TableCell align="right">İşlemler</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {customers.length > 0 ? (
-                            customers.map((customer) => (
-                                <TableRow key={customer.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
-                                    <TableCell component="th" scope="row">{customer.companyName}</TableCell>
-                                    <TableCell>{customer.contactPerson || '-'}</TableCell>
-                                    <TableCell>{customer.email || '-'}</TableCell>
-                                    <TableCell>{customer.phoneNumber || '-'}</TableCell>
-                                    <TableCell align="right">
-                                        <IconButton onClick={() => handleEdit(customer.id)} color="primary">
-                                            <EditIcon />
-                                        </IconButton>
-                                        <IconButton onClick={() => handleDelete(customer.id)} color="error">
-                                            <DeleteIcon />
-                                        </IconButton>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={5} align="center">
-                                    Henüz kayıtlı müşteri bulunmamaktadır.
+                        {customers.map((customer) => (
+                            <TableRow key={customer.id}>
+                                <TableCell>{customer.currAccCode || 'Bekleniyor'}</TableCell>
+                                <TableCell>{customer.customerType === 100 ? `${customer.firstName} ${customer.lastName}` : customer.currAccDescription}</TableCell>
+                                <TableCell>{getCustomerTypeName(customer.customerType)}</TableCell>
+                                <TableCell>{getEmail(customer.communications)}</TableCell>
+                                <TableCell align="right">
+                                    {/* DÜZELTME: onClick olayları butonlara eklendi */}
+                                    <IconButton onClick={() => handleEdit(customer.id)} color="primary"><EditIcon /></IconButton>
+                                    <IconButton onClick={() => handleDelete(customer.id)} color="error"><DeleteIcon /></IconButton>
                                 </TableCell>
                             </TableRow>
-                        )}
+                        ))}
                     </TableBody>
                 </Table>
             </TableContainer>

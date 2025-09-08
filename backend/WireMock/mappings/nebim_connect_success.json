@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/IntegratorService/Connect"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Location": "/(S(mock-session-id-from-wiremock))/"
+    },
+    "jsonBody": {
+      "ModelType": 0,
+      "SessionID": "mock-session-id-from-wiremock",
+      "Status": "Connection Created Successfully"
+    }
+  }
+}

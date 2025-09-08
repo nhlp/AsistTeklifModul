@@ -4,8 +4,10 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Renev.Api.Configuration;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 
 namespace Renev.Api.App_Start;
 
@@ -17,7 +19,25 @@ public static class Startup
             ?? throw new InvalidOperationException("ConnectionStrings:Default bulunamadı.");
         services.AddDbContext<RenevDbContext>(options =>
             options.UseSqlServer(connectionString));
+
+        // NebimV3 settings validation
+        services.Configure<NebimV3Settings>(config.GetSection(NebimV3Settings.SectionName));
+        services.AddOptions<NebimV3Settings>()
+                .Bind(config.GetSection(NebimV3Settings.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+        // Outbox processing settings validation
+        services.Configure<OutboxProcessingSettings>(config.GetSection(OutboxProcessingSettings.SectionName));
+        services.AddOptions<OutboxProcessingSettings>()
+                .Bind(config.GetSection(OutboxProcessingSettings.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+
         return services;
+
+
     }
 
     public static IServiceCollection AddAuth(this IServiceCollection services, IConfiguration config)
@@ -51,6 +71,7 @@ public static class Startup
             };
         });
         services.AddAuthorization();
+        services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
         return services;
     }
 

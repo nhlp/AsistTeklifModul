@@ -1,7 +1,8 @@
 // Program.cs (Final Version)
 using Serilog;
 using System.Security.Claims;
-using Renev.Api.App_Start; // YENİ: Bu using eklendi.
+using Renev.Api.App_Start;
+using Renev.Api.Services; // YENİ: Bu using eklendi.
 
 // Bu log, uygulamanın en başında, henüz host bile kurulmadan çalışır.
 // appsettings.json'dan OKUNMAZ. Sadece başlangıç hatalarını yakalamak içindir.
@@ -20,7 +21,18 @@ try
     // Bu satır, Serilog'a tüm ayarlarını appsettings.json dosyasından okumasını söyler.
     builder.Host.UseSerilog((context, configuration) =>
         configuration.ReadFrom.Configuration(context.Configuration));
+    // Nebim V3 için HttpClient'ı yapılandır
+    builder.Services.AddHttpClient("NebimV3Client", client =>
+    {
+        var baseUrl = builder.Configuration["NebimV3:BaseUrl"];
+        client.BaseAddress = new Uri(baseUrl!);
+    });
 
+    // Nebim Servisini kaydet
+    builder.Services.AddScoped<INebimV3Service, NebimV3Service>();
+
+    // Arka plan servisini kaydet (Outbox Pattern için)
+    builder.Services.AddHostedService<ProcessOutboxMessagesService>();
     // --- Servislerin Eklenmesi ---
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();

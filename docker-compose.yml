@@ -43,6 +43,8 @@ services:
     depends_on:
       mssql:
         condition: service_healthy
+      wiremock:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
@@ -93,6 +95,22 @@ services:
       - seq-data:/data
     networks:
       - renev-network
+
+  # YENİ: Nebim V3 API'sini taklit edecek WireMock servisi
+  wiremock:
+    image: wiremock/wiremock:latest
+    container_name: renev-wiremock-dev
+    command: ["--verbose"] # Logları daha detaylı görmek için
+    environment:
+      WIREMOCK_options_extensions_response_template_transformer_global: "true"
+    ports:
+      - "1515:8080" # Lokalimizdeki 1515 portunu WireMock container'ının 8080 portuna bağlıyoruz
+    volumes:
+      # WireMock'a sahte yanıtları öğreteceğimiz JSON dosyalarının yolu
+      - ./backend/WireMock/mappings:/home/wiremock/mappings
+    networks:
+      - renev-network
+    restart: always
 
 networks:
   renev-network:

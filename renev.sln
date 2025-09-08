@@ -1,10 +1,12 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Renev.Api", "backend\Renev.Api\Renev.Api.csproj", "{7960E829-4E30-2611-E90E-EBB52964F894}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Renev.Api.Tests", "backend\Renev.Api.Tests\Renev.Api.Tests.csproj", "{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -16,12 +18,17 @@ Global
 		{7960E829-4E30-2611-E90E-EBB52964F894}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7960E829-4E30-2611-E90E-EBB52964F894}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7960E829-4E30-2611-E90E-EBB52964F894}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{7960E829-4E30-2611-E90E-EBB52964F894} = {1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}
+		{9BA3C0FB-BDF0-4E7C-ABA0-551A4E67B43E} = {1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5967ED8A-75DE-43C5-B584-BE755A55B522}
