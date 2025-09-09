@@ -49,11 +49,22 @@ try
 
     // --- Middleware Pipeline ---
     // Geliştirme ortamı ayarları
-    if (app.Environment.IsDevelopment())
+    // if (app.Environment.IsDevelopment())
+    // {
+    //     app.UseSwagger();
+    //     app.UseSwaggerUI();
+    // }
+
+    // Production ortamında da Swagger'ı her zaman aktif et
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
     {
-        app.UseSwagger();
-        app.UseSwaggerUI();
-    }
+        // Swagger UI'ın hangi JSON dosyasını kullanacağını belirtiyoruz.
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Renev API V1");
+        // Swagger sayfasını ana dizinde açmak için
+        c.RoutePrefix = string.Empty;
+    });
+
 
     // Bu, her HTTP isteğini otomatik olarak zenginleştirilmiş bilgilerle loglar.
     app.UseSerilogRequestLogging();
