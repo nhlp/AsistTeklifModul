@@ -96,15 +96,19 @@ public class AuthController : ControllerBase
         var token = GenerateJwtToken(user);
         var isDev = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
 
-        Response.Cookies.Append("access_token", token, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = !isDev,
-            SameSite = isDev ? SameSiteMode.Lax : SameSiteMode.Strict,
-            Expires = DateTime.UtcNow.AddDays(7)
-        });
+        // Response.Cookies.Append("access_token", token, new CookieOptions
+        // {
+        //     HttpOnly = true,
+        //     Secure = !isDev,
+        //     SameSite = isDev ? SameSiteMode.Lax : SameSiteMode.Strict,
+        //     Expires = DateTime.UtcNow.AddDays(7)
+        // });
 
-        return Ok(new { Message = "Giriş başarılı." });
+        return Ok(new
+        {
+            Message = "Giriş başarılı.",
+            Token = token // Token'ı doğrudan cevapta dönüyoruz.
+        });
     }
 
     [HttpPost("logout")]
