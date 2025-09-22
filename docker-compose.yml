@@ -1,127 +1,50 @@
-services:
-  mssql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    user: root
-    platform: linux/amd64
-    container_name: renev-mssql-dev
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${DB_SA_PASSWORD}
-      MSSQL_PID: "Developer"
-    ports:
-      - "1433:1433"
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "/opt/mssql-tools18/bin/sqlcmd",
-          "-S",
-          "localhost,1433",
-          "-U",
-          "sa",
-          "-P",
-          "${DB_SA_PASSWORD}",
-          "-C",
-          "-Q",
-          "SELECT 1",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    restart: unless-stopped
-    networks:
-      - renev-network
-    volumes:
-      - mssql-data:/var/opt/mssql/data
+version: '3.8'
 
+services:
   api:
     build:
       context: ./backend/Renev.Api
-      dockerfile: Dockerfile
-    container_name: renev-api-dev
-    depends_on:
-      mssql:
-        condition: service_healthy
-      wiremock:
-        condition: service_started
+      dockerfile: Dockerfile.windows 
+      target: final
+    container_name: renev-api-prod
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      # --- BURASI DEĞİŞTİ ---
+      ASPNETCORE_ENVIRONMENT: Development # Swagger'ı test için aktif ediyoruz
       ASPNETCORE_URLS: http://+:8080
-      ASPNETCORE_WATCH_HOTRELOAD: "true"
-      ConnectionStrings__Default: "Server=mssql,1433;Database=${DB_NAME};User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      ConnectionStrings__Default: "Server=host.docker.internal,1433;Database=${DB_NAME};User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
       Jwt__Key: ${JWT_KEY}
       Jwt__Issuer: ${JWT_ISSUER}
       Jwt__Audience: ${JWT_AUDIENCE}
+      # Log seviyelerini Development için daha detaylı hale getirebiliriz
+      Logging__LogLevel__Default: "Information"
+      Logging__LogLevel__Microsoft.AspNetCore: "Warning"
     ports:
       - "8080:8080"
-    volumes:
-      - ./backend/Renev.Api:/app
-      - /app/bin
-      - /app/obj
-      - nuget-cache:/root/.nuget/packages
-    command:
-      ["dotnet", "watch", "run", "--urls", "http://+:8080", "--no-restore"]
     networks:
       - renev-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   web:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: renev-web-dev
+      dockerfile: Dockerfile.windows
+      target: final # Production stage with IIS
+    container_name: renev-web-prod
     depends_on:
       - api
     ports:
-      - "5173:5173"
-    environment:
-      VITE_API_BASE_URL: http://localhost:8080
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - node-modules-cache:/app/node_modules
+      - "80:80"
+      # - "443:443" # HTTPS şimdilik devre dışı
     networks:
       - renev-network
-
-  seq:
-    image: datalust/seq:latest
-    container_name: renev-seq-dev
-    environment:
-      - ACCEPT_EULA=Y
-      - SEQ_FIRSTRUN_NOAUTHENTICATION=true
-    ports:
-      - "5341:80"
-    volumes:
-      - seq-data:/data
-    networks:
-      - renev-network
-
-  # YENİ: Nebim V3 API'sini taklit edecek WireMock servisi
-  wiremock:
-    image: wiremock/wiremock:latest
-    container_name: renev-wiremock-dev
-    command: ["--verbose"] # Logları daha detaylı görmek için
-    environment:
-      WIREMOCK_options_extensions_response_template_transformer_global: "true"
-    ports:
-      - "1515:8080" # Lokalimizdeki 1515 portunu WireMock container'ının 8080 portuna bağlıyoruz
-    volumes:
-      # WireMock'a sahte yanıtları öğreteceğimiz JSON dosyalarının yolu
-      - ./backend/WireMock/mappings:/home/wiremock/mappings
-    networks:
-      - renev-network
-    restart: always
+    restart: unless-stopped
 
 networks:
   renev-network:
     driver: bridge
 
-volumes:
-  mssql-data:
-    driver: local
-  nuget-cache:
-    driver: local
-  seq-data:
-    driver: local
-  node-modules-cache: # Yeni eklenen
-    driver: local

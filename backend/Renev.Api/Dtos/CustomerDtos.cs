@@ -53,7 +53,7 @@ public record CreateCustomerDto(
 // Müşteri güncellemek için kullanılacak ana DTO (henüz kullanılmıyor ama hazır olsun)
 public record UpdateCustomerDto(
     Guid Id,
-    [MaxLength(100)] string CurrAccDescription,
+    [MaxLength(100)] string? CurrAccDescription,
    CustomerTypeCode CustomerType,
     string? FirstName,
     string? LastName,

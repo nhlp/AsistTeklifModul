@@ -75,40 +75,50 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginDto dto)
+    public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        var user = await _context.Users
-            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Email == dto.Email);
-
-        if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        try
         {
-            _logger.LogWarning("Login attempt failed for email {Email}", dto.Email);
-            return Unauthorized("Geçersiz email veya şifre.");
+            _logger.LogInformation("Login attempt for: {Email}", dto.Email);
+
+            // UserRoles olmadan basit sorgu
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.Email == dto.Email);
+
+            if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+            {
+                return Unauthorized("Invalid credentials");
+            }
+
+            // Basit JWT token (roller olmadan)
+            var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.UserName),
+            new(ClaimTypes.Email, user.Email)
+        };
+
+            var jwtKey = _configuration["Jwt:Key"]!;
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _configuration["Jwt:Issuer"],
+                audience: _configuration["Jwt:Audience"],
+                claims: claims,
+                expires: DateTime.UtcNow.AddDays(7),
+                signingCredentials: creds
+            );
+
+            var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
+
+            return Ok(new { Message = "Login successful", Token = tokenString });
         }
-
-        _logger.LogInformation(
-          "User {UserName} ({Email}) logged in successfully. UserId: {UserId}",
-          user.UserName,
-          user.Email,
-          user.Id);
-
-        var token = GenerateJwtToken(user);
-        var isDev = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
-
-        // Response.Cookies.Append("access_token", token, new CookieOptions
-        // {
-        //     HttpOnly = true,
-        //     Secure = !isDev,
-        //     SameSite = isDev ? SameSiteMode.Lax : SameSiteMode.Strict,
-        //     Expires = DateTime.UtcNow.AddDays(7)
-        // });
-
-        return Ok(new
+        catch (Exception ex)
         {
-            Message = "Giriş başarılı.",
-            Token = token // Token'ı doğrudan cevapta dönüyoruz.
-        });
+            _logger.LogError(ex, "Login error: {Error}", ex.Message);
+            return StatusCode(500, new { error = ex.Message });
+        }
     }
 
     [HttpPost("logout")]

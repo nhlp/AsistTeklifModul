@@ -1,106 +1,343 @@
-// Program.cs (Final Version)
+// Program.cs - CORS Düzeltmesi
+using System.Text;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Microsoft.Extensions.Options;
 using Serilog;
-using System.Security.Claims;
-using Renev.Api.App_Start;
-using Renev.Api.Services; // YENİ: Bu using eklendi.
 
-// Bu log, uygulamanın en başında, henüz host bile kurulmadan çalışır.
-// appsettings.json'dan OKUNMAZ. Sadece başlangıç hatalarını yakalamak içindir.
+// Proje ad alanları
+using Renev.Api.Configuration;
+using Renev.Api.Infrastructure.Persistence;
+using Renev.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ================= Serilog Yapılandırması =================
 Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
     .WriteTo.Console()
-    .CreateBootstrapLogger(); // <- Önemli: Bu bir "geçici" logger.
+    .WriteTo.File(
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "renev-api-.txt"),
+        rollingInterval: RollingInterval.Day,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+    .CreateBootstrapLogger();
 
-Log.Information("Uygulama başlatılıyor...");
+builder.Host.UseSerilog();
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    Log.Information("Starting Renev API application...");
+    Log.Information("Environment: {Environment}", builder.Environment.EnvironmentName);
+    Log.Information("Base Directory: {BaseDir}", AppDomain.CurrentDomain.BaseDirectory);
 
-    // --- SERILOG YAPILANDIRMASI (TEK DOĞRU YER) ---
-    // Bu satır, Serilog'a tüm ayarlarını appsettings.json dosyasından okumasını söyler.
-    builder.Host.UseSerilog((context, configuration) =>
-        configuration.ReadFrom.Configuration(context.Configuration));
-    // Nebim V3 için HttpClient'ı yapılandır
-    builder.Services.AddHttpClient("NebimV3Client", client =>
+    // ================== Services ==================
+    
+    // CORS - ÖNEMLİ: AddControllers'dan ÖNCE olmalı
+    builder.Services.AddCors(options =>
     {
-        var baseUrl = builder.Configuration["NebimV3:BaseUrl"];
-        client.BaseAddress = new Uri(baseUrl!);
+		options.AddPolicy("AllowReactApp", policy =>
+		{
+			policy.WithOrigins(
+					"http://localhost:3000",
+					"http://localhost:3001",
+					"http://localhost:5173", // React/Vite dev server
+					"http://localhost:4173"  // React/Vite preview server
+					)
+					// İzin verilen metotları AÇIKÇA belirtiyoruz
+					.WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+					// Authorization başlığı dahil olmak üzere izin verilen başlıkları AÇIKÇA belirtiyoruz
+					.WithHeaders("Authorization", "Content-Type", "Accept")
+					.AllowCredentials();
+		});
     });
-
-    // Nebim Servisini kaydet
-    builder.Services.AddScoped<INebimV3Service, NebimV3Service>();
-
-    // Arka plan servisini kaydet (Outbox Pattern için)
-    builder.Services.AddHostedService<ProcessOutboxMessagesService>();
-    // --- Servislerin Eklenmesi ---
+    
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen();
-    builder.Services.AddHttpContextAccessor(); // UserId/UserName'i her yerden alabilmek için eklendi.
 
-    // Proje servislerini ve ayarlarını ayrı bir dosyadan çağırıyoruz. (Kod temizliği için)
-    builder.Services.AddDatabase(builder.Configuration);
-    builder.Services.AddAuth(builder.Configuration);
-    builder.Services.AddCustomServices();
-    builder.Services.AddCorsPolicies();
+    // Swagger + Bearer güvenliği
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.SwaggerDoc("v1", new OpenApiInfo { Title = "Renev API", Version = "v1" });
+
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            In = ParameterLocation.Header,
+            Description = "Bearer {token} formatında erişim anahtarını girin.",
+            Name = "Authorization",
+            Type = SecuritySchemeType.ApiKey,
+            Scheme = "Bearer"
+        });
+
+        options.AddSecurityRequirement(new OpenApiSecurityRequirement
+        {
+            {
+                new OpenApiSecurityScheme
+                {
+                    Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" },
+                    In = ParameterLocation.Header,
+                    Name = "Authorization"
+                },
+                new List<string>()
+            }
+        });
+    });
+
+    // Veritabanı yapılandırması
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    if (string.IsNullOrWhiteSpace(connectionString))
+        throw new InvalidOperationException("ConnectionStrings:DefaultConnection ayarlanmalı.");
+
+    Log.Information("Configuring EF Core with SQL Server");
+
+    builder.Services.AddDbContext<RenevDbContext>(options =>
+    {
+        options.UseSqlServer(connectionString);
+        options.EnableSensitiveDataLogging();
+        options.EnableDetailedErrors();
+        options.LogTo(message => Log.Debug(message), Microsoft.Extensions.Logging.LogLevel.Information);
+    });
+
+    // JWT yapılandırması
+    var jwtKey = builder.Configuration["Jwt:Key"];
+    var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+    var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+    Log.Information("JWT Configuration - Issuer: {Issuer}, Audience: {Audience}, Key Length: {KeyLength}",
+        jwtIssuer, jwtAudience, jwtKey?.Length ?? 0);
+
+    if (string.IsNullOrWhiteSpace(jwtKey))
+        throw new InvalidOperationException("JWT:Key appsettings'te tanımlı olmalı.");
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtIssuer,
+                ValidAudience = jwtAudience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                ClockSkew = TimeSpan.FromMinutes(5)
+            };
+
+            options.Events = new JwtBearerEvents
+            {
+                OnAuthenticationFailed = context =>
+                {
+                    Log.Error("Authentication failed: {Error}", context.Exception?.Message);
+                    return Task.CompletedTask;
+                },
+                OnTokenValidated = context =>
+                {
+                    Log.Information("Token validated for user: {User}", context.Principal?.Identity?.Name);
+                    return Task.CompletedTask;
+                }
+            };
+        });
+
+    builder.Services.AddAuthorization();
+
+    // Uygulama ayarları + Outbox
+    builder.Services.Configure<NebimV3Settings>(builder.Configuration.GetSection(NebimV3Settings.SectionName));
+    builder.Services.Configure<OutboxProcessingSettings>(builder.Configuration.GetSection(OutboxProcessingSettings.SectionName));
+    builder.Services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
+    builder.Services.AddHostedService<ProcessOutboxMessagesService>();
+
+    // HttpClient & Nebim servis
+    builder.Services.AddHttpClient("NebimV3Client", client =>
+    {
+        var nebimSettings = builder.Configuration.GetSection("NebimV3").Get<NebimV3Settings>();
+        if (nebimSettings is null || string.IsNullOrWhiteSpace(nebimSettings.BaseUrl))
+            throw new InvalidOperationException("NebimV3:BaseUrl appsettings'te tanımlı olmalı.");
+
+        client.BaseAddress = new Uri(nebimSettings.BaseUrl);
+        client.DefaultRequestHeaders.Add("Accept", "application/json");
+        client.Timeout = TimeSpan.FromSeconds(120);
+    });
+    
+    builder.Services.AddScoped<INebimV3Service, NebimV3Service>();
 
     var app = builder.Build();
 
-    // --- Middleware Pipeline ---
-    // Geliştirme ortamı ayarları
-    // if (app.Environment.IsDevelopment())
-    // {
-    //     app.UseSwagger();
-    //     app.UseSwaggerUI();
-    // }
-
-    // Production ortamında da Swagger'ı her zaman aktif et
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        // Swagger UI'ın hangi JSON dosyasını kullanacağını belirtiyoruz.
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Renev API V1");
-        // Swagger sayfasını ana dizinde açmak için
-        c.RoutePrefix = string.Empty;
-    });
-
-
-    // Bu, her HTTP isteğini otomatik olarak zenginleştirilmiş bilgilerle loglar.
-    app.UseSerilogRequestLogging();
-
-    app.UseCors("AllowWebApp");
-
-    app.UseAuthentication();
-    app.UseAuthorization();
-
-    // Her isteğe UserId ve UserName gibi bilgileri ekleyen özel middleware.
+    // ================== Global exception handler ==================
     app.Use(async (context, next) =>
     {
-        var userId = context.User.FindFirstValue("sub");
-        var userName = context.User.FindFirstValue(ClaimTypes.Name);
-        var clientIp = context.Connection.RemoteIpAddress?.ToString();
-
-        using (Serilog.Context.LogContext.PushProperty("UserId", userId ?? "Anonymous"))
-        using (Serilog.Context.LogContext.PushProperty("UserName", userName ?? "Anonymous"))
-        using (Serilog.Context.LogContext.PushProperty("ClientIP", clientIp))
+        try
         {
-            await next(context);
+            await next();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception. Path: {Path}, Method: {Method}",
+                context.Request.Path, context.Request.Method);
+
+            context.Response.StatusCode = 500;
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                error = "Internal Server Error",
+                message = app.Environment.IsDevelopment() ? ex.Message : "An error occurred",
+                detail = app.Environment.IsDevelopment() ? ex.StackTrace : null,
+                path = context.Request.Path.Value,
+                timestamp = DateTime.UtcNow
+            };
+
+            await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(response));
         }
     });
 
+    // ================== Request logging middleware ==================
+    app.Use(async (context, next) =>
+    {
+        Log.Information("Request {Method} {Path} from {IP}",
+            context.Request.Method,
+            context.Request.Path,
+            context.Connection.RemoteIpAddress);
+
+        await next();
+
+        Log.Information("Response {StatusCode} for {Method} {Path}",
+            context.Response.StatusCode,
+            context.Request.Method,
+            context.Request.Path);
+    });
+
+    // ================== Pipeline - SIRA ÇOK ÖNEMLİ! ==================
+    
+    // Swagger (Development'ta)
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI();
+    }
+
+    // 1. CORS - Authentication'dan ÖNCE olmalı!
+    app.UseCors("AllowReactApp");
+    
+    // 2. Authentication
+    app.UseAuthentication();
+    
+    // 3. Authorization  
+    app.UseAuthorization();
+    
+    // 4. Controllers
     app.MapControllers();
 
-    // Uygulama başlangıcında veritabanını migrate et ve seed'le.
-    await app.SeedDatabase();
+    // Health check endpoints
+    app.MapGet("/", () => new
+    {
+        message = "Renev API v1.0 - RUNNING",
+        timestamp = DateTime.UtcNow,
+        environment = app.Environment.EnvironmentName,
+        swagger = app.Environment.IsDevelopment() ? "/swagger/index.html" : null,
+        status = "operational"
+    });
 
+    app.MapGet("/api/health/db", async (RenevDbContext context) =>
+    {
+        try
+        {
+            var canConnect = await context.Database.CanConnectAsync();
+            var userCount = await context.Users.CountAsync();
+
+            return Results.Ok(new
+            {
+                database = canConnect ? "connected" : "disconnected",
+                canConnect,
+                userCount,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Database connection test failed");
+            return Results.Problem(
+                detail: ex.Message,
+                statusCode: 500,
+                title: "Database Connection Failed"
+            );
+        }
+    });
+
+    // ================== Database initialization ==================
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RenevDbContext>();
+            Log.Information("Testing database connection...");
+
+            if (await db.Database.CanConnectAsync())
+            {
+                Log.Information("Database connection successful");
+
+                var pending = await db.Database.GetPendingMigrationsAsync();
+                if (pending.Any())
+                {
+                    Log.Information("Applying {Count} pending migrations...", pending.Count());
+                    await db.Database.MigrateAsync();
+                    Log.Information("Migrations applied successfully");
+                }
+
+                await SeedDatabase(db);
+            }
+            else
+            {
+                Log.Error("Cannot connect to database!");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Database initialization failed");
+        }
+    }
+
+    Log.Information("Renev API started successfully on ports: {Urls}", builder.Configuration["Urls"] ?? "Default ports");
     app.Run();
 }
 catch (Exception ex)
 {
-    Log.Fatal(ex, "Uygulama başlatılamadı.");
+    Log.Fatal(ex, "Application terminated unexpectedly");
 }
 finally
 {
     Log.CloseAndFlush();
+}
+
+// ================== Seed method ==================
+static async Task SeedDatabase(RenevDbContext context)
+{
+    try
+    {
+        if (!await context.Users.AnyAsync(u => u.Email == "admin@renev.local"))
+        {
+            var adminUser = new Renev.Api.Domain.Entities.User
+            {
+                Id = Guid.NewGuid(),
+                UserName = "admin",
+                Email = "admin@renev.local",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await context.Users.AddAsync(adminUser);
+            await context.SaveChangesAsync();
+            Log.Information("Admin user seeded successfully");
+        }
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "Error seeding database");
+    }
 }

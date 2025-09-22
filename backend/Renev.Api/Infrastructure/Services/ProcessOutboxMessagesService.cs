@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Renev.Api.Configuration;
 using Renev.Api.Domain.Entities;
 using Renev.Api.Infrastructure.Persistence;
+using Renev.Api.Integration.NebimV3.Models;
 using System.Text.Json;
 
 namespace Renev.Api.Services;
@@ -50,7 +51,7 @@ public class ProcessOutboxMessagesService : BackgroundService
         var nebimService = scope.ServiceProvider.GetRequiredService<INebimV3Service>();
 
         var messagesToProcess = await dbContext.OutboxMessages
-            .Where(m => m.ProcessedOnUtc == null && m.RetryCount < m.MaxRetryCount && (!m.NextRetryAt.HasValue || m.NextRetryAt <= DateTime.UtcNow))
+            .Where(m => m.ProcessedOnUtc == null && m.RetryCount < _settings.MaxRetryCount && (!m.NextRetryAt.HasValue || m.NextRetryAt <= DateTime.UtcNow))
             .OrderBy(m => m.OccurredOnUtc)
             .Take(_settings.BatchSize)
             .ToListAsync(stoppingToken);
@@ -76,24 +77,25 @@ public class ProcessOutboxMessagesService : BackgroundService
             {
                 message.ProcessedOnUtc = DateTime.UtcNow;
                 message.Error = null;
-                message.RetryCount = 0;
             }
             else
             {
                 message.RetryCount++;
-                if (message.RetryCount >= message.MaxRetryCount)
+                if (message.RetryCount >= _settings.MaxRetryCount)
                 {
                     _logger.LogWarning("Message {MessageId} has reached max retry count and will be marked as failed.", message.Id);
                     if (string.IsNullOrEmpty(message.Error)) message.Error = "Max retry count reached.";
+                    message.ProcessedOnUtc = DateTime.UtcNow; // Max denemeye ulaşan mesajı artık deneme.
                 }
                 else
                 {
-                    var delayInSeconds = Math.Pow(2, message.RetryCount) * _settings.RetryDelaySeconds;
+                    var delayInSeconds = _settings.EnableRetryBackoff
+                        ? Math.Pow(2, message.RetryCount) * _settings.RetryDelaySeconds
+                        : _settings.RetryDelaySeconds;
                     message.NextRetryAt = DateTime.UtcNow.AddSeconds(delayInSeconds);
                     _logger.LogWarning("Message {MessageId} failed. Will retry at {NextRetryTime}.", message.Id, message.NextRetryAt);
                 }
             }
-
             await dbContext.SaveChangesAsync(stoppingToken);
         }
     }
@@ -106,37 +108,42 @@ public class ProcessOutboxMessagesService : BackgroundService
                 return await ProcessCustomerCreated(message, nebimService, dbContext, stoppingToken);
             case "CustomerUpdated":
                 return await ProcessCustomerUpdated(message, nebimService, dbContext, stoppingToken);
+            case "CustomerDeactivated":
+                return await ProcessCustomerDeactivated(message, nebimService, dbContext, stoppingToken);
             default:
                 _logger.LogWarning("Unknown message type: {MessageType}. Message will be marked as failed.", message.Type);
                 message.Error = $"Unknown message type '{message.Type}'.";
-                return false;
+                return true; // Bilinmeyen mesaj tipini tekrar denemenin anlamı yok, başarılı sayıp geçiyoruz.
         }
     }
 
     private async Task<bool> ProcessCustomerCreated(OutboxMessage message, INebimV3Service nebimService, RenevDbContext dbContext, CancellationToken stoppingToken)
     {
-        var content = JsonSerializer.Deserialize<JsonElement>(message.Content);
-        var customerId = Guid.Parse(content.GetProperty("Id").GetString()!);
+        var content = JsonDocument.Parse(message.Content);
+        if (!content.RootElement.TryGetProperty("Id", out var idElement) || !idElement.TryGetGuid(out var customerId))
+        {
+            message.Error = $"Outbox message {message.Id} content does not contain a valid 'Id'.";
+            _logger.LogError(message.Error);
+            return true; // Mesaj bozuk, tekrar deneme.
+        }
 
         var customer = await dbContext.Customers.Include(c => c.Addresses).Include(c => c.Communications).FirstOrDefaultAsync(c => c.Id == customerId, stoppingToken);
         if (customer == null)
         {
             message.Error = $"İlgili müşteri (ID: {customerId}) veritabanında bulunamadı.";
             _logger.LogWarning(message.Error);
-            return false;
+            return true; // Müşteri yok, tekrar deneme.
         }
 
-        // GÜNCELLENDİ: Yeni NebimApiResponse<T> tipini doğru şekilde işliyoruz.
         var result = await nebimService.CreateCustomerAsync(customer);
 
-        if (result != null && result.Success && !string.IsNullOrEmpty(result.Data?.CurrAccCode))
+        if (result is { Success: true, Data.CurrAccCode: not null })
         {
-            var nebimCurrAccCode = result.Data.CurrAccCode;
-            _logger.LogInformation("Customer {CustomerId} created in Nebim. New CurrAccCode: {NebimCode}", customerId, nebimCurrAccCode);
-            customer.CurrAccCode = nebimCurrAccCode;
+            customer.CurrAccCode = result.Data.CurrAccCode;
             customer.IsSyncedWithNebim = true;
             customer.LastNebimSyncAt = DateTime.UtcNow;
             customer.LastNebimSyncError = null;
+            _logger.LogInformation("Customer {CustomerId} created in Nebim. New CurrAccCode: {NebimCode}", customerId, result.Data.CurrAccCode);
             return true;
         }
         else
@@ -151,25 +158,30 @@ public class ProcessOutboxMessagesService : BackgroundService
 
     private async Task<bool> ProcessCustomerUpdated(OutboxMessage message, INebimV3Service nebimService, RenevDbContext dbContext, CancellationToken stoppingToken)
     {
-        var content = JsonSerializer.Deserialize<JsonElement>(message.Content);
-        var customerId = Guid.Parse(content.GetProperty("Id").GetString()!);
+        var content = JsonDocument.Parse(message.Content);
+        if (!content.RootElement.TryGetProperty("Id", out var idElement) || !idElement.TryGetGuid(out var customerId))
+        {
+            message.Error = $"Outbox message {message.Id} content does not contain a valid 'Id'.";
+            _logger.LogError(message.Error);
+            return true; // Mesaj bozuk, tekrar deneme.
+        }
+        
         var customer = await dbContext.Customers.Include(c => c.Addresses).Include(c => c.Communications).FirstOrDefaultAsync(c => c.Id == customerId, stoppingToken);
-
         if (customer == null)
         {
             message.Error = $"İlgili müşteri (ID: {customerId}) veritabanında bulunamadı.";
             _logger.LogWarning(message.Error);
-            return false;
+            return true; // Müşteri yok, tekrar deneme.
         }
 
         var result = await nebimService.UpdateCustomerAsync(customer);
 
-        if (result != null && result.Success)
+        if (result is { Success: true })
         {
-            _logger.LogInformation("Customer {CustomerId} with CurrAccCode {CurrAccCode} updated successfully in Nebim.", customer.Id, customer.CurrAccCode);
             customer.IsSyncedWithNebim = true;
             customer.LastNebimSyncAt = DateTime.UtcNow;
             customer.LastNebimSyncError = null;
+            _logger.LogInformation("Customer {CustomerId} with CurrAccCode {CurrAccCode} updated successfully in Nebim.", customer.Id, customer.CurrAccCode);
             return true;
         }
         else
@@ -178,6 +190,44 @@ public class ProcessOutboxMessagesService : BackgroundService
             message.Error = errorMessage;
             customer.LastNebimSyncError = errorMessage;
             _logger.LogError("Failed to update customer {CustomerId} in Nebim: {Error}", customerId, errorMessage);
+            return false;
+        }
+    }
+
+    private async Task<bool> ProcessCustomerDeactivated(OutboxMessage message, INebimV3Service nebimService, RenevDbContext dbContext, CancellationToken stoppingToken)
+    {
+        var json = JsonDocument.Parse(message.Content);
+        if (!json.RootElement.TryGetProperty("Id", out var idElement) || !idElement.TryGetGuid(out var customerId))
+        {
+            message.Error = $"Outbox message {message.Id} content does not contain a valid 'Id'.";
+            _logger.LogError(message.Error);
+            return true; // Mesaj bozuk, tekrar deneme.
+        }
+
+        var customer = await dbContext.Customers
+            .Include(c => c.Addresses)
+            .Include(c => c.Communications)
+            .FirstOrDefaultAsync(c => c.Id == customerId, stoppingToken);
+
+        if (customer == null)
+        {
+            _logger.LogWarning("Customer with ID {CustomerId} not found for deactivation. Message will be marked as processed.", customerId);
+            return true; // Müşteri zaten yok, tekrar denemenin anlamı yok.
+        }
+
+        _logger.LogInformation("Deactivating customer {CustomerId} in Nebim V3.", customerId);
+        var result = await nebimService.DeactivateCustomerAsync(customer);
+
+        if (result is { Success: true })
+        {
+             _logger.LogInformation("Successfully deactivated customer {CustomerId} in Nebim V3.", customerId);
+             return true;
+        }
+        else
+        {
+            var errorMessage = result?.Message ?? "Nebim'den pasifleştirme yanıtı alınamadı.";
+            message.Error = errorMessage;
+            _logger.LogError("Failed to deactivate customer {CustomerId} in Nebim V3: {ErrorMessage}", customerId, errorMessage);
             return false;
         }
     }

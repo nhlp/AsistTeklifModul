@@ -1,72 +1,120 @@
-// src/api/apiClient.ts
-import axios from "axios";
+// src/services/apiClient.ts - Profesyonel Token Yönetimi
+import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+// Environment'tan base URL al, yoksa default kullan
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
 
+// Ana API client instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
-  headers: { "Content-Type": "application/json" },
+  timeout: 30000, // 30 saniye timeout
+  headers: { 
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  withCredentials: false // JWT kullanıyoruz, cookie değil
 });
 
-// ---- Auth
-export interface LoginDto {
-  email: string;
-  password: string;
-}
+// Token yönetim fonksiyonları
+const TokenManager = {
+  getToken: (): string | null => localStorage.getItem('access_token'),
+  setToken: (token: string): void => localStorage.setItem('access_token', token),
+  removeToken: (): void => localStorage.removeItem('access_token'),
+  isTokenPresent: (): boolean => !!localStorage.getItem('access_token')
+};
 
-export const apiLogin = (dto: LoginDto) =>
-  apiClient.post("/api/auth/login", dto);
+// Request Interceptor - Her isteğe token ekle
+apiClient.interceptors.request.use(
+  (config: AxiosRequestConfig): AxiosRequestConfig => {
+    const token = TokenManager.getToken();
+    
+    if (token) {
+      config.headers = {
+        ...config.headers,
+        Authorization: `Bearer ${token}`
+      };
+    }
 
-export const apiLogout = () => apiClient.post("/api/auth/logout");
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-export const apiMe = () => apiClient.get("/api/auth/me");
+// Response Interceptor - Hata yönetimi
+apiClient.interceptors.response.use(
+  (response: AxiosResponse): AxiosResponse => response,
+  (error: AxiosError) => {
+    if (error.response?.status === 401) {
+      TokenManager.removeToken();
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
+// Tip tanımları
 export interface CustomerDto {
   id: string;
-  companyName: string;
-  contactPerson: string | null;
-  email: string | null;
-  phoneNumber: string | null;
-  address: string | null;
+  currAccCode?: string | null;
+  currAccDescription: string;
+  customerType: number;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  communications: CustomerCommunicationDto[];
+}
+
+export interface CustomerCommunicationDto {
+  commAddress: string;
+  communicationType: number;
 }
 
 export interface CreateCustomerDto {
-  companyName: string;
-  contactPerson?: string;
-  email?: string;
-  phoneNumber?: string;
-  address?: string;
+  currAccDescription: string;
+  customerType: number;
+  firstName?: string;
+  lastName?: string;
+  identityNum?: string;
   taxOffice?: string;
   taxNumber?: string;
+  mersisNum?: string;
+  creditLimit: number;
+  addresses: AddressDto[];
+  communications: CustomerCommunicationDto[];
 }
 
-// // Login işlemini apiClient üzerinden yöneten fonksiyon
-// export const login = async (dto: LoginDto): Promise<void> => {
-//   // Axios, backend'den gelen cookie'yi otomatik olarak depolayacaktır.
-//   await apiClient.post("/api/auth/login", dto);
-// };
+export interface AddressDto {
+  address: string;
+  addressTypeCode?: string;
+  cityCode?: string;
+  countryCode?: string;
+  stateCode?: string;
+  districtCode?: string;
+}
 
-// // Logout işlemini yöneten fonksiyon
-// export const logout = async (): Promise<void> => {
-//   await apiClient.post("/api/auth/logout");
-// };
-
-export const getCustomers = async (): Promise<CustomerDto[]> => {
-  // apiClient instance'ımız baseURL'i zaten bildiği için sadece endpoint'i yazarız.
-  const response = await apiClient.get("/api/customers");
-  return response.data;
+// Auth endpoint'leri
+export const authService = {
+  login: async (email: string, password: string) => {
+    const response = await apiClient.post("/api/auth/login", { email, password });
+    if (response.data.token) {
+      TokenManager.setToken(response.data.token);
+    }
+    return response.data;
+  },
+  logout: async () => {
+    try {
+      await apiClient.post("/api/auth/logout");
+    } finally {
+      TokenManager.removeToken();
+    }
+  },
+  me: async () => {
+    const response = await apiClient.get("/api/auth/me");
+    return response.data;
+  }
 };
 
-export const createCustomer = async (
-  customerData: CreateCustomerDto
-): Promise<CreateCustomerDto> => {
-  const response = await apiClient.post("/api/customers", customerData);
-  return response.data;
-};
-
-// Diğer tüm API çağrıları için fonksiyonları buraya ekleyeceğiz.
-// Örnek: login, logout vb.
-
+// ✅ Default export
 export default apiClient;

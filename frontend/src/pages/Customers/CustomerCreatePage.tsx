@@ -1,5 +1,4 @@
-// Dosya: src/pages/CustomerCreatePage.tsx
-
+// src/pages/CustomerCreatePage.tsx
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -24,10 +23,31 @@ const CommunicationType = {
     OzelMobilTelefonu: 7,
 } as const;
 
-const api = axios.create({
-    baseURL: 'http://localhost:8080',
-    withCredentials: true,
-});
+// ✅ Token ile API client
+import api from '../../api/apiClient';
+
+// Token interceptor
+api.interceptors.request.use(
+    (config) => {
+        const token = localStorage.getItem('access_token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    (error) => Promise.reject(error)
+);
+
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401) {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+        return Promise.reject(error);
+    }
+);
 
 interface FormCommunication {
     commAddress: string;
@@ -43,12 +63,13 @@ interface FormAddress {
     districtCode?: string;
 }
 
+// ✅ Backend DTO'ya uygun form yapısı
 interface CustomerFormData {
-    currAccDescription: string;
+    currAccDescription: string; // Firma unvanı
     customerType: number;
     firstName: string;
     lastName: string;
-    identityNum: string;
+    identityNum: string; // TC Kimlik/PIB
     taxOffice: string;
     taxNumber: string;
     mersisNum: string;
@@ -62,7 +83,6 @@ export default function CustomerFormPage() {
     const navigate = useNavigate();
     const isEditMode = Boolean(id);
 
-    // 1) initialForm sabiti
     const initialForm: CustomerFormData = {
         currAccDescription: '',
         customerType: CustomerType.ToptanMusteri,
@@ -73,74 +93,65 @@ export default function CustomerFormPage() {
         taxNumber: '',
         mersisNum: '',
         creditLimit: 0,
-        communications: [{ commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu }],
+        communications: [{ commAddress: '', communicationType: CommunicationType.EPosta }],
         addresses: [{ address: '', addressTypeCode: '2', cityCode: '' }],
     };
 
-    // 2) useState başlangıcı initialForm ile
     const [formData, setFormData] = useState<CustomerFormData>(initialForm);
     const [loading, setLoading] = useState(false);
     const [pageLoading, setPageLoading] = useState(isEditMode);
     const [error, setError] = useState<string | null>(null);
 
-    const isRetail = formData.customerType === CustomerType.PerakendeMusteri;
+    const isRealPerson = formData.customerType === CustomerType.PerakendeMusteri;
 
-    // 3) Create sayfasına geçince formu resetle
     useEffect(() => {
         if (!isEditMode) {
             setFormData(initialForm);
             setError(null);
             setPageLoading(false);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isEditMode, id]);
 
     // Edit modunda müşteri verisini çek
     useEffect(() => {
         if (!isEditMode || !id) return;
 
-        setError(null);
-        setPageLoading(true);
+        const fetchCustomer = async () => {
+            try {
+                setError(null);
+                setPageLoading(true);
+                
+                const response = await api.get(`/api/customers/${id}`);
+                const customer = response.data;
 
-        api.get(`/api/customers/${id}`)
-            .then((response) => {
-                // Burada backend'in döndürdüğü CustomerDetailDto alan adları camelCase olmalı:
-                // {
-                //   id, currAccCode, currAccDescription, customerType, firstName, lastName,
-                //   email, identityNum, taxOffice, taxNumber, mersisNum, creditLimit,
-                //   communications: [{ commAddress, communicationType }],
-                //   addresses: [{ address, addressTypeCode, cityCode, countryCode, stateCode, districtCode }]
-                // }
-                const c = response.data as Partial<CustomerFormData> & {
-                    customerType?: number;
-                    creditLimit?: number;
-                    communications?: FormCommunication[];
-                    addresses?: FormAddress[];
-                };
-
-                setFormData(prev => ({
-                    currAccDescription: c.currAccDescription ?? '',
-                    customerType: typeof c.customerType === 'number' ? c.customerType : prev.customerType,
-                    firstName: c.firstName ?? '',
-                    lastName: c.lastName ?? '',
-                    identityNum: c.identityNum ?? '',
-                    taxOffice: c.taxOffice ?? '',
-                    taxNumber: c.taxNumber ?? '',
-                    mersisNum: c.mersisNum ?? '',
-                    creditLimit: typeof c.creditLimit === 'number' ? c.creditLimit : 0,
-                    communications: (c.communications && c.communications.length > 0)
-                        ? c.communications
-                        : [{ commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu }],
-                    addresses: (c.addresses && c.addresses.length > 0)
-                        ? c.addresses
+                setFormData({
+                    currAccDescription: customer.currAccDescription || '',
+                    customerType: customer.customerType || CustomerType.ToptanMusteri,
+                    firstName: customer.firstName || '',
+                    lastName: customer.lastName || '',
+                    identityNum: customer.identityNum || '',
+                    taxOffice: customer.taxOffice || '',
+                    taxNumber: customer.taxNumber || '',
+                    mersisNum: customer.mersisNum || '',
+                    creditLimit: customer.creditLimit || 0,
+                    communications: customer.communications?.length > 0 
+                        ? customer.communications 
+                        : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
+                    addresses: customer.addresses?.length > 0 
+                        ? customer.addresses 
                         : [{ address: '', addressTypeCode: '2', cityCode: '' }],
-                }));
-            })
-            .catch(() => setError('Müşteri bilgileri yüklenemedi.'))
-            .finally(() => setPageLoading(false));
+                });
+            } catch (err: any) {
+                console.error('Müşteri yükleme hatası:', err);
+                setError('Müşteri bilgileri yüklenemedi.');
+            } finally {
+                setPageLoading(false);
+            }
+        };
+
+        fetchCustomer();
     }, [id, isEditMode]);
 
-    // TextField değişiklikleri
     const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = event.target;
 
@@ -152,7 +163,6 @@ export default function CustomerFormPage() {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    // Select değişiklikleri
     const handleSelectChange = (event: SelectChangeEvent<string | number>) => {
         const { name, value } = event.target;
 
@@ -165,7 +175,7 @@ export default function CustomerFormPage() {
         setFormData(prev => ({ ...prev, [name as string]: value }));
     };
 
-    // İletişim alanları
+    // İletişim işlemleri
     const handleCommunicationChange = (index: number, field: keyof FormCommunication, value: string | number) => {
         const updated = [...formData.communications];
         updated[index] = { ...updated[index], [field]: value };
@@ -177,34 +187,84 @@ export default function CustomerFormPage() {
             ...prev,
             communications: [
                 ...prev.communications,
-                { commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu },
+                { commAddress: '', communicationType: CommunicationType.Telefon },
             ]
         }));
     };
 
     const handleRemoveCommunication = (index: number) => {
+        if (formData.communications.length === 1) return;
+        
         setFormData(prev => ({
             ...prev,
             communications: prev.communications.filter((_, i) => i !== index),
         }));
     };
 
+    const validateForm = () => {
+        // Firma/kişi adı kontrolü
+        if (isRealPerson) {
+            if (!formData.firstName.trim() || !formData.lastName.trim()) {
+                setError('Gerçek kişi için ad ve soyad zorunludur.');
+                return false;
+            }
+        } else {
+            if (!formData.currAccDescription.trim()) {
+                setError('Firma unvanı zorunludur.');
+                return false;
+            }
+        }
+
+        // En az bir iletişim bilgisi
+        const hasValidCommunication = formData.communications.some(c => c.commAddress.trim());
+        if (!hasValidCommunication) {
+            setError('En az bir iletişim bilgisi girilmelidir.');
+            return false;
+        }
+
+        return true;
+    };
+
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        
+        if (!validateForm()) return;
+
         setLoading(true);
         setError(null);
 
         try {
+            console.log('Form verisi gönderiliyor:', formData);
+
             if (isEditMode && id) {
-                await api.put(`/api/customers/${id}`, { id, ...formData });
+                 await api.post(`/api/customers/update/${id}`, { id, ...formData });
             } else {
-                await api.post('/api/customers', formData);
+                const response = await api.post('/api/customers', formData);
+                console.log('Müşteri oluşturuldu:', response.data);
             }
+            
             navigate('/customers');
         } catch (err: any) {
-            const errorMsg = err?.response?.data?.title || 'Müşteri kaydedilirken bir hata oluştu.';
+            console.error('Submit hatası:', err);
+            console.error('Backend yanıtı:', err.response?.data);
+            
+            let errorMsg = 'Müşteri kaydedilirken bir hata oluştu.';
+            
+            if (err.response?.status === 400) {
+                // Validation hataları
+                if (err.response.data?.errors) {
+                    const errors = Object.values(err.response.data.errors).flat();
+                    errorMsg = errors.join(', ');
+                } else if (err.response.data?.title) {
+                    errorMsg = err.response.data.title;
+                }
+            } else if (err.response?.status === 401) {
+                errorMsg = 'Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.';
+            } else if (err.code === 'ERR_NETWORK') {
+                errorMsg = 'Backend sunucusuna bağlanılamıyor.';
+            }
+            
             setError(errorMsg);
-            console.error(err);
         } finally {
             setLoading(false);
         }
@@ -214,6 +274,7 @@ export default function CustomerFormPage() {
         return (
             <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '40vh' }}>
                 <CircularProgress />
+                <Typography sx={{ mt: 2 }}>Müşteri bilgileri yükleniyor...</Typography>
             </Box>
         );
     }
@@ -222,30 +283,32 @@ export default function CustomerFormPage() {
         <Container maxWidth="md">
             <Paper sx={{ p: 3, mt: 4 }}>
                 <Typography variant="h4" component="h1" gutterBottom>
-                    {isEditMode ? 'Müşteri Düzenle' : 'Yeni Müşteri Oluştur'}
+                    {isEditMode ? 'Müşteri Düzenle' : 'Yeni Müşteri'}
                 </Typography>
 
                 <Box component="form" onSubmit={handleSubmit} noValidate>
+                    {/* Müşteri Tipi */}
                     <FormControl fullWidth margin="normal">
-                        <InputLabel id="customerTypeLabel">Müşteri Tipi</InputLabel>
+                        <InputLabel id="customerTypeLabel">Real Person (Person)*</InputLabel>
                         <Select
                             labelId="customerTypeLabel"
                             name="customerType"
                             value={formData.customerType}
-                            label="Müşteri Tipi"
+                            label="Real Person (Person)*"
                             onChange={handleSelectChange}
                         >
-                            <MenuItem value={CustomerType.ToptanMusteri}>Toptan Müşteri</MenuItem>
-                            <MenuItem value={CustomerType.PerakendeMusteri}>Perakende Müşteri</MenuItem>
+                            <MenuItem value={CustomerType.ToptanMusteri}>Tüzel Kişi (Firma)</MenuItem>
+                            <MenuItem value={CustomerType.PerakendeMusteri}>Gerçek Kişi (Birey)</MenuItem>
                             <MenuItem value={CustomerType.Bayi}>Bayi</MenuItem>
                         </Select>
                     </FormControl>
 
-                    {isRetail ? (
+                    {/* Kişi adı veya Firma unvanı */}
+                    {isRealPerson ? (
                         <>
                             <TextField
                                 name="firstName"
-                                label="Ad"
+                                label="Ad*"
                                 value={formData.firstName}
                                 onChange={handleInputChange}
                                 margin="normal"
@@ -254,7 +317,7 @@ export default function CustomerFormPage() {
                             />
                             <TextField
                                 name="lastName"
-                                label="Soyad"
+                                label="Soyad*"
                                 value={formData.lastName}
                                 onChange={handleInputChange}
                                 margin="normal"
@@ -265,7 +328,7 @@ export default function CustomerFormPage() {
                     ) : (
                         <TextField
                             name="currAccDescription"
-                            label="Firma Unvanı"
+                            label="Customer (Firma Unvanı)*"
                             value={formData.currAccDescription}
                             onChange={handleInputChange}
                             margin="normal"
@@ -274,20 +337,52 @@ export default function CustomerFormPage() {
                         />
                     )}
 
-                    <TextField name="identityNum" label="TC Kimlik No" value={formData.identityNum} onChange={handleInputChange} margin="normal" fullWidth />
-                    <TextField name="taxOffice" label="Vergi Dairesi" value={formData.taxOffice} onChange={handleInputChange} margin="normal" fullWidth />
-                    <TextField name="taxNumber" label="Vergi Numarası" value={formData.taxNumber} onChange={handleInputChange} margin="normal" fullWidth />
-                    <TextField name="mersisNum" label="Mersis Numarası" value={formData.mersisNum} onChange={handleInputChange} margin="normal" fullWidth />
-                    <TextField name="creditLimit" label="Kredi Limiti" type="number" value={formData.creditLimit} onChange={handleInputChange} margin="normal" fullWidth />
+                    {/* Kimlik Bilgileri */}
+                    <TextField 
+                        name="identityNum" 
+                        label="PIB (TC Kimlik No / Vergi No)"
+                        value={formData.identityNum} 
+                        onChange={handleInputChange} 
+                        margin="normal" 
+                        fullWidth 
+                    />
+                    
+                    <TextField 
+                        name="taxOffice" 
+                        label="Vergi Dairesi"
+                        value={formData.taxOffice} 
+                        onChange={handleInputChange} 
+                        margin="normal" 
+                        fullWidth 
+                    />
+                    
+                    <TextField 
+                        name="taxNumber" 
+                        label="Vergi Numarası"
+                        value={formData.taxNumber} 
+                        onChange={handleInputChange} 
+                        margin="normal" 
+                        fullWidth 
+                    />
 
+                    <TextField 
+                        name="creditLimit" 
+                        label="Kredi Limiti"
+                        type="number" 
+                        value={formData.creditLimit} 
+                        onChange={handleInputChange} 
+                        margin="normal" 
+                        fullWidth 
+                    />
+
+                    {/* İletişim Bilgileri */}
                     <Typography variant="h6" sx={{ mt: 3, mb: 1 }}>İletişim Bilgileri</Typography>
 
                     {formData.communications.map((comm, index) => (
                         <Stack direction="row" spacing={2} key={index} sx={{ mb: 2 }} alignItems="center">
                             <FormControl sx={{ minWidth: 150 }}>
-                                <InputLabel id={`commTypeLabel-${index}`}>Tipi</InputLabel>
+                                <InputLabel>Tipi</InputLabel>
                                 <Select
-                                    labelId={`commTypeLabel-${index}`}
                                     value={comm.communicationType}
                                     label="Tipi"
                                     onChange={(e: SelectChangeEvent<number | string>) => {
@@ -295,35 +390,56 @@ export default function CustomerFormPage() {
                                         handleCommunicationChange(index, 'communicationType', v);
                                     }}
                                 >
-                                    <MenuItem value={CommunicationType.EPosta}>E-Posta</MenuItem>
-                                    <MenuItem value={CommunicationType.OzelMobilTelefonu}>Mobil Telefon</MenuItem>
+                                    <MenuItem value={CommunicationType.EPosta}>E-Mail*</MenuItem>
+                                    <MenuItem value={CommunicationType.OzelMobilTelefonu}>Phone*</MenuItem>
                                     <MenuItem value={CommunicationType.Telefon}>Telefon</MenuItem>
                                 </Select>
                             </FormControl>
 
                             <TextField
-                                label="Değer"
+                                label={comm.communicationType === CommunicationType.EPosta ? "E-Mail*" : "Phone*"}
                                 value={comm.commAddress}
                                 onChange={(e) => handleCommunicationChange(index, 'commAddress', e.target.value)}
                                 fullWidth
                                 required
+                                type={comm.communicationType === CommunicationType.EPosta ? "email" : "tel"}
                             />
 
-                            <IconButton onClick={() => handleRemoveCommunication(index)} color="error">
-                                <RemoveCircleOutlineIcon />
-                            </IconButton>
+                            {formData.communications.length > 1 && (
+                                <IconButton onClick={() => handleRemoveCommunication(index)} color="error">
+                                    <RemoveCircleOutlineIcon />
+                                </IconButton>
+                            )}
                         </Stack>
                     ))}
 
-                    <Button startIcon={<AddCircleOutlineIcon />} onClick={handleAddCommunication}>
+                    <Button 
+                        startIcon={<AddCircleOutlineIcon />} 
+                        onClick={handleAddCommunication}
+                        sx={{ mb: 2 }}
+                    >
                         İletişim Ekle
                     </Button>
 
+                    {/* Hata Mesajı */}
                     {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
-                    <Box sx={{ mt: 3 }}>
-                        <Button type="submit" variant="contained" disabled={loading}>
-                            {loading ? <CircularProgress size={24} /> : 'Kaydet'}
+                    {/* Butonlar */}
+                    <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
+                        <Button 
+                            type="submit" 
+                            variant="contained" 
+                            disabled={loading}
+                        >
+                            {loading ? <CircularProgress size={24} /> : (isEditMode ? 'Güncelle' : 'Kaydet')}
+                        </Button>
+                        
+                        <Button 
+                            variant="outlined" 
+                            onClick={() => navigate('/customers')}
+                            disabled={loading}
+                        >
+                            İptal
                         </Button>
                     </Box>
                 </Box>

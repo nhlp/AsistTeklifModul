@@ -1,0 +1,18 @@
+﻿# Stage 1: Build
+FROM mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2019 AS build
+WORKDIR /src
+
+# Windows'ta uzun dosya yolu desteğini aktif et
+RUN reg add HKLM\SYSTEM\CurrentControl-S-e-t\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+
+# Önce tüm dosyaları kopyala
+COPY . .
+
+# Restore ve Publish işlemlerini tek komutta birleştir
+RUN dotnet publish -c Release -o C:\app\publish
+
+# Stage 2: Final
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-windowsservercore-ltsc2019 AS final
+WORKDIR /app
+COPY --from=build C:/app/publish .
+ENTRYPOINT ["dotnet", "Renev.Api.dll"]

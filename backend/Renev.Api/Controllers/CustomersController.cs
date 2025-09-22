@@ -1,3 +1,5 @@
+// Controllers/CustomersController.cs - TAM DÜZELTİLMİŞ VERSİYON
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +8,7 @@ using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
 using System.Security.Claims;
 using Renev.Api.Services;
-using Renev.Api.Domain.Enums; // YENİ: Enum'larımızı kullanmak için ekledik.
+using Renev.Api.Domain.Enums;
 
 namespace Renev.Api.Controllers;
 
@@ -18,66 +20,74 @@ public class CustomersController : ControllerBase
     private readonly RenevDbContext _context;
     private readonly ILogger<CustomersController> _logger;
 
-    // Not: INebimV3Service artık doğrudan kullanılmadığı için constructor'dan kaldırıldı.
-    // Tüm Nebim iletişimi Outbox pattern üzerinden asenkron yürüyecek.
     public CustomersController(RenevDbContext context, ILogger<CustomersController> logger)
     {
         _context = context;
         _logger = logger;
     }
 
-    // DEĞİŞTİ: Artık entity yerine DTO dönüyoruz. Bu, frontend'e sadece gerekli veriyi göndermemizi sağlar.
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CustomerDto>>> GetCustomers()
     {
         return await _context.Customers
-            .OrderBy(c => c.CurrAccDescription)
-            .Select(c => new CustomerDto( // Entity'den DTO'ya dönüşüm
+            .Where(c => !c.IsDeleted) // Soft delete kontrolü
+            .OrderByDescending(c => c.CreatedAt) // En yeni en üstte
+            .Select(c => new CustomerDto(
                 c.Id,
                 c.CurrAccCode,
-                c.CurrAccDescription,
+                c.CurrAccDescription ?? string.Empty,
                 c.CustomerType,
                 c.FirstName,
                 c.LastName,
                 c.Email,
-                c.Communications.Select(comm => new CustomerCommunicationDto(comm.CommAddress, comm.CommunicationType)).ToList()
-             ))
+                c.Communications.Select(comm => new CustomerCommunicationDto(
+                    comm.CommAddress,
+                    comm.CommunicationType
+                )).ToList()
+            ))
             .ToListAsync();
     }
 
-    // DEĞİŞTİ: Artık entity yerine DTO dönüyoruz.
     [HttpGet("{id}")]
     public async Task<ActionResult<CustomerDetailDto>> GetCustomer(Guid id)
     {
         var customer = await _context.Customers
             .Include(c => c.Communications)
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .Include(c => c.Addresses)
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted); // Soft delete kontrolü eklendi
 
         if (customer == null)
         {
-            _logger.LogWarning("Customer search failed: No customer found with ID {CustomerId}", id);
-            return NotFound();
+            _logger.LogWarning("Customer not found or deleted: {CustomerId}", id);
+            return NotFound("Müşteri bulunamadı veya silinmiş.");
         }
 
-        // Entity'den DTO'ya dönüşüm
         var dto = new CustomerDetailDto(
-               customer.Id,
-               customer.CurrAccCode,
-               customer.CurrAccDescription,
-               customer.CustomerType,
-               customer.FirstName,
-               customer.LastName,
-               customer.Email,
-               customer.IdentityNum,
-               customer.TaxOffice,
-               customer.TaxNumber,
-               customer.MersisNum,
-               customer.CreditLimit,
-               customer.Communications
-                   .Select(comm => new CustomerCommunicationDto(comm.CommAddress, comm.CommunicationType)).ToList(),
-               customer.Addresses
-                   .Select(a => new CustomerAddressDto(a.Address, a.AddressTypeCode, a.CityCode, a.CountryCode, a.StateCode, a.DistrictCode)).ToList()
-           );
+            customer.Id,
+            customer.CurrAccCode,
+            customer.CurrAccDescription ?? string.Empty,
+            customer.CustomerType,
+            customer.FirstName,
+            customer.LastName,
+            customer.Email,
+            customer.IdentityNum,
+            customer.TaxOffice,
+            customer.TaxNumber,
+            customer.MersisNum,
+            customer.CreditLimit,
+            customer.Communications.Select(comm => new CustomerCommunicationDto(
+                comm.CommAddress,
+                comm.CommunicationType
+            )).ToList(),
+            customer.Addresses.Select(a => new CustomerAddressDto(
+                a.Address,
+                a.AddressTypeCode,
+                a.CityCode,
+                a.CountryCode,
+                a.StateCode,
+                a.DistrictCode
+            )).ToList()
+        );
 
         return dto;
     }
@@ -85,71 +95,94 @@ public class CustomersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<CustomerDto>> CreateCustomer(CreateCustomerDto dto)
     {
-        // GÜNCELLENDİ: Eşleştirme (mapping) yeni DTO ve entity yapısına göre güncellendi.
-        var customer = new Customer
+        try
         {
-            // YENİ MANTIK: Eğer perakende ise Ad+Soyad'dan bir açıklama oluştur, değilse DTO'dan geleni kullan.
-            CurrAccDescription = dto.CustomerType == CustomerTypeCode.PerakendeMusteri
-              ? $"{dto.FirstName} {dto.LastName}"
-                 : dto.CurrAccDescription,
-            CustomerType = dto.CustomerType,
-            FirstName = dto.FirstName,
-            LastName = dto.LastName,
-            IdentityNum = dto.IdentityNum,
-            TaxOffice = dto.TaxOffice,
-            TaxNumber = dto.TaxNumber,
-            MersisNum = dto.MersisNum,
-            CreditLimit = dto.CreditLimit,
-            Addresses = dto.Addresses.Select(a => new CustomerAddress
+            if (!ModelState.IsValid)
             {
-                Address = a.Address,
-                AddressTypeCode = a.AddressTypeCode ?? "2",
-                CityCode = a.CityCode,
-                CountryCode = a.CountryCode ?? "TR",
-                StateCode = a.StateCode,
-                DistrictCode = a.DistrictCode
-            }).ToList(),
-            Communications = dto.Communications.Select(c => new CustomerCommunication
+                var errors = ModelState
+                    .Where(x => x.Value.Errors.Count > 0)
+                    .ToDictionary(
+                        kvp => kvp.Key,
+                        kvp => kvp.Value.Errors.Select(e => e.ErrorMessage).ToArray()
+                    );
+
+                _logger.LogWarning("Invalid ModelState for CreateCustomer. Errors: {ValidationErrors}",
+                    System.Text.Json.JsonSerializer.Serialize(errors));
+
+                return BadRequest(ModelState);
+            }
+
+            var customer = new Customer
             {
-                CommAddress = c.CommAddress,
-                CommunicationType = c.CommunicationType // Artık enum olarak atanıyor
-            }).ToList()
-        };
+                CurrAccDescription = dto.CustomerType == CustomerTypeCode.PerakendeMusteri
+                    ? $"{dto.FirstName?.Trim()} {dto.LastName?.Trim()}"
+                    : dto.CurrAccDescription?.Trim(),
+                CustomerType = dto.CustomerType,
+                FirstName = dto.FirstName?.Trim(),
+                LastName = dto.LastName?.Trim(),
+                IdentityNum = dto.IdentityNum?.Trim(),
+                TaxOffice = dto.TaxOffice?.Trim(),
+                TaxNumber = dto.TaxNumber?.Trim(),
+                MersisNum = dto.MersisNum?.Trim(),
+                CreditLimit = dto.CreditLimit,
+                Addresses = dto.Addresses?.Select(a => new CustomerAddress
+                {
+                    Address = a.Address?.Trim(),
+                    AddressTypeCode = a.AddressTypeCode ?? "2",
+                    CityCode = a.CityCode?.Trim(),
+                    CountryCode = a.CountryCode ?? "TR",
+                    StateCode = a.StateCode?.Trim(),
+                    DistrictCode = a.DistrictCode?.Trim()
+                }).ToList() ?? new List<CustomerAddress>(),
+                Communications = dto.Communications?.Select(c => new CustomerCommunication
+                {
+                    CommAddress = c.CommAddress?.Trim(),
+                    CommunicationType = c.CommunicationType
+                }).ToList() ?? new List<CustomerCommunication>(),
+                // Soft delete için başlangıç değerleri
+                IsDeleted = false
+            };
 
-        // E-posta iletişimini ana Customer entity'sindeki Email alanına da kopyalayalım
-        customer.Email = dto.Communications
-            .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
+            customer.Email = customer.Communications
+                .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
 
-        var outboxMessage = new OutboxMessage
+            var outboxMessage = new OutboxMessage
+            {
+                Type = "CustomerCreated",
+                Content = System.Text.Json.JsonSerializer.Serialize(new { customer.Id })
+            };
+
+            await _context.Customers.AddAsync(customer);
+            await _context.OutboxMessages.AddAsync(outboxMessage);
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation("Customer '{CurrAccDescription}' created successfully with ID {CustomerId}",
+                customer.CurrAccDescription, customer.Id);
+
+            var customerDto = new CustomerDto(
+                customer.Id,
+                customer.CurrAccCode,
+                customer.CurrAccDescription ?? string.Empty,
+                customer.CustomerType,
+                customer.FirstName,
+                customer.LastName,
+                customer.Email,
+                customer.Communications.Select(comm => new CustomerCommunicationDto(
+                    comm.CommAddress,
+                    comm.CommunicationType
+                )).ToList()
+            );
+
+            return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, customerDto);
+        }
+        catch (Exception ex)
         {
-            Type = "CustomerCreated",
-            Content = System.Text.Json.JsonSerializer.Serialize(new { customer.Id })
-        };
-
-        await _context.Customers.AddAsync(customer);
-        await _context.OutboxMessages.AddAsync(outboxMessage);
-
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Customer '{CurrAccDescription}' and Outbox message created.", customer.CurrAccDescription);
-        var customerDto = new CustomerDto(
-            customer.Id,
-            customer.CurrAccCode,
-            customer.CurrAccDescription,
-            customer.CustomerType,
-            customer.FirstName,
-            customer.LastName,
-            customer.Email,
-            customer.Communications.Select(comm => new CustomerCommunicationDto(comm.CommAddress, comm.CommunicationType)).ToList()
-        );
-        return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, customerDto);
+            _logger.LogError(ex, "Error creating customer");
+            return StatusCode(500, "Müşteri oluşturulurken hata oluştu.");
+        }
     }
 
-    // ÖNEMLİ DEĞİŞİKLİK: Update işlemi de artık Outbox Pattern kullanıyor.
-    // ...
-    // Dosya: Controllers/CustomersController.cs
-
-    [HttpPut("{id}")]
+ [HttpPost("update/{id}")]
     public async Task<IActionResult> UpdateCustomer(Guid id, UpdateCustomerDto dto)
     {
         if (id != dto.Id)
@@ -160,88 +193,137 @@ public class CustomersController : ControllerBase
         var customerInDb = await _context.Customers
             .Include(c => c.Addresses)
             .Include(c => c.Communications)
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted); // Soft delete kontrolü
 
         if (customerInDb == null)
         {
-            _logger.LogWarning("Update failed: No customer found with ID {CustomerId}", id);
-            return NotFound();
+            _logger.LogWarning("Update failed: Customer not found or deleted: {CustomerId}", id);
+            return NotFound("Müşteri bulunamadı veya silinmiş.");
         }
 
-        // 1. Ana müşteri bilgilerini DTO'dan entity'e aktar
-        customerInDb.CurrAccDescription = dto.CustomerType == CustomerTypeCode.PerakendeMusteri
-            ? $"{dto.FirstName} {dto.LastName}"
-            : dto.CurrAccDescription;
-        customerInDb.CustomerType = dto.CustomerType;
-        customerInDb.FirstName = dto.FirstName;
-        customerInDb.LastName = dto.LastName;
-        customerInDb.IdentityNum = dto.IdentityNum;
-        customerInDb.TaxOffice = dto.TaxOffice;
-        customerInDb.TaxNumber = dto.TaxNumber;
-        customerInDb.MersisNum = dto.MersisNum;
-        customerInDb.CreditLimit = dto.CreditLimit;
-        customerInDb.IsActive = dto.IsActive;
-        customerInDb.UpdatedAt = DateTime.UtcNow;
-        customerInDb.Email = dto.Communications
-            .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
-
-        // 2. Mevcut ilişkili kayıtları sil
-        _context.CustomerAddresses.RemoveRange(customerInDb.Addresses);
-        _context.CustomerCommunications.RemoveRange(customerInDb.Communications);
-
-        // 3. DTO'dan gelen yeni kayıtları oluştur
-        // DÜZELTİLMİŞ SATIRLAR:
-        var newAddresses = dto.Addresses.Select(a => new CustomerAddress
+        try
         {
-            CustomerId = id, // Foreign key'i bağlıyoruz
-            Address = a.Address,
-            AddressTypeCode = a.AddressTypeCode ?? "2",
-            CityCode = a.CityCode,
-            CountryCode = a.CountryCode ?? "TR",
-            StateCode = a.StateCode,
-            DistrictCode = a.DistrictCode
-        }).ToList();
+            // 1. Ana müşteri bilgilerini güncelle
+            customerInDb.CurrAccDescription = dto.CustomerType == CustomerTypeCode.PerakendeMusteri
+                ? $"{dto.FirstName?.Trim()} {dto.LastName?.Trim()}"
+                : dto.CurrAccDescription?.Trim();
 
-        var newCommunications = dto.Communications.Select(c => new CustomerCommunication
+            customerInDb.CustomerType = dto.CustomerType;
+            customerInDb.FirstName = dto.FirstName?.Trim();
+            customerInDb.LastName = dto.LastName?.Trim();
+            customerInDb.IdentityNum = dto.IdentityNum?.Trim();
+            customerInDb.TaxOffice = dto.TaxOffice?.Trim();
+            customerInDb.TaxNumber = dto.TaxNumber?.Trim();
+            customerInDb.MersisNum = dto.MersisNum?.Trim();
+            customerInDb.CreditLimit = dto.CreditLimit;
+            customerInDb.UpdatedAt = DateTime.UtcNow;
+
+            customerInDb.Email = dto.Communications
+                .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
+
+            // 2. İletişim ve adres bilgilerini güncelle
+            _context.CustomerAddresses.RemoveRange(customerInDb.Addresses);
+            _context.CustomerCommunications.RemoveRange(customerInDb.Communications);
+
+            var newAddresses = dto.Addresses.Select(a => new CustomerAddress
+            {
+                CustomerId = id,
+                Address = a.Address?.Trim(),
+                AddressTypeCode = a.AddressTypeCode ?? "2",
+                CityCode = a.CityCode?.Trim(),
+                CountryCode = a.CountryCode ?? "TR",
+                StateCode = a.StateCode?.Trim(),
+                DistrictCode = a.DistrictCode?.Trim()
+            }).ToList();
+
+            var newCommunications = dto.Communications.Select(c => new CustomerCommunication
+            {
+                CustomerId = id,
+                CommAddress = c.CommAddress?.Trim(),
+                CommunicationType = c.CommunicationType
+            }).ToList();
+
+            await _context.CustomerAddresses.AddRangeAsync(newAddresses);
+            await _context.CustomerCommunications.AddRangeAsync(newCommunications);
+
+            // 3. Nebim'de güncelleme için outbox mesajı
+            if (!string.IsNullOrEmpty(customerInDb.CurrAccCode))
+            {
+                var outboxMessage = new OutboxMessage
+                {
+                    Type = "CustomerUpdated",
+                    Content = System.Text.Json.JsonSerializer.Serialize(new { Id = customerInDb.Id })
+                };
+                await _context.OutboxMessages.AddAsync(outboxMessage);
+            }
+
+            // 4. Tüm değişiklikleri kaydet
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation("Customer {CustomerId} updated successfully. CurrAccCode: {CurrAccCode}",
+                id, customerInDb.CurrAccCode ?? "None");
+
+            return Ok(new
+            {
+                message = "Müşteri başarıyla güncellendi.",
+                id = customerInDb.Id,
+                currAccCode = customerInDb.CurrAccCode
+            });
+        }
+        catch (Exception ex)
         {
-            CustomerId = id, // Foreign key'i bağlıyoruz
-            CommAddress = c.CommAddress,
-            CommunicationType = c.CommunicationType
-        }).ToList();
-
-        await _context.CustomerAddresses.AddRangeAsync(newAddresses);
-        await _context.CustomerCommunications.AddRangeAsync(newCommunications);
-
-        // 4. Outbox Mesajı Oluştur
-        var outboxMessage = new OutboxMessage
-        {
-            Type = "CustomerUpdated",
-            Content = System.Text.Json.JsonSerializer.Serialize(new { customerInDb.Id })
-        };
-        await _context.OutboxMessages.AddAsync(outboxMessage);
-
-        // 5. Tüm değişiklikleri kaydet
-        await _context.SaveChangesAsync();
-        _logger.LogInformation("Customer {CustomerId} updated locally. Outbox message for sync created.", id);
-
-        return NoContent();
+            _logger.LogError(ex, "Error updating customer {CustomerId}", id);
+            return StatusCode(500, new
+            {
+                message = "Müşteri güncellenirken hata oluştu.",
+                detail = ex.Message
+            });
+        }
     }
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteCustomer(Guid id)
+      [HttpPost("deactivate/{id}")]
+    public async Task<IActionResult> DeactivateCustomer(Guid id)
     {
-        // ... Delete metodu aynı kalabilir, sadece logdaki alan adı değişir ...
-        var customer = await _context.Customers.FindAsync(id);
+        var customer = await _context.Customers
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+
         if (customer == null)
         {
-            return NotFound();
+            return NotFound("Müşteri bulunamadı veya zaten silinmiş.");
         }
-        var userId = User.FindFirstValue("sub");
-        _context.Customers.Remove(customer);
-        await _context.SaveChangesAsync();
-        _logger.LogInformation(
-            "Customer DELETED successfully. Description: {CurrAccDescription}, CustomerId: {CustomerId}, DeletedBy: {UserId}",
-            customer.CurrAccDescription, customer.Id, userId);
-        return NoContent();
+
+        try
+        {
+            var userId = User.FindFirstValue("sub") ?? "system";
+            
+            // Soft delete (Veritabanında pasife çekme)
+            customer.IsDeleted = true;
+            customer.DeletedAt = DateTime.UtcNow;
+            customer.DeletedBy = userId;
+
+            // Eğer Nebim'de kayıtlı ise, Nebim'de de pasif yapmak için outbox mesajı
+            if (!string.IsNullOrEmpty(customer.CurrAccCode))
+            {
+                var outboxMessage = new OutboxMessage
+                {
+                    // Bu mesaj tipi Nebim'de pasifleştirme (yani özel bir güncelleme) tetikleyecek
+                    Type = "CustomerDeactivated", 
+                    Content = System.Text.Json.JsonSerializer.Serialize(new { CustomerId = customer.Id })
+                };
+                await _context.OutboxMessages.AddAsync(outboxMessage);
+            }
+
+            await _context.SaveChangesAsync();
+            
+            _logger.LogInformation("Customer soft-deleted: {CustomerId}", id);
+            
+            // Başarılı silme işleminden sonra 204 No Content dönmek best practice'dir.
+            return NoContent(); 
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deactivating customer {CustomerId}", id);
+            return StatusCode(500, new { message = "Müşteri pasifleştirilirken hata oluştu.", detail = ex.Message });
+        }
     }
 }

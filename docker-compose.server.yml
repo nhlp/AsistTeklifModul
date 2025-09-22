@@ -1,0 +1,43 @@
+﻿version: '3.8'
+
+services:
+  api:
+    build:
+      context: ./backend/Renev.Api
+      dockerfile: Dockerfile.windows
+    container_name: renev-api-dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Server=10.101.70.12,1433;Database=RenevDev;User Id=sa;Password=;TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=true"
+      Jwt__Key: 
+      Jwt__Issuer: 
+      Jwt__Audience: 
+      # Nebim V3 ayarını sunucunun gerçek adresine yönlendiriyoruz
+      NebimV3__BaseUrl: "http://10.101.70.12:1865"
+      NebimV3__DatabaseName: "NebimV3Uretim"
+      NebimV3__UserGroupCode: "MGZ"
+      NebimV3__UserName: "B2C"
+      NebimV3__Password: "your-password"
+    ports:
+      - "8080:8080"
+    networks:
+      - renev-network
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.windows
+    container_name: renev-web-dev
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: "http://"
+    networks:
+      - renev-network
+
+networks:
+  renev-network:
+    driver: nat

@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: renev-mssql-prod
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_SA_PASSWORD}
+      MSSQL_PID: "Express"  # Production için Express edition
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-prod-data:/var/opt/mssql/data
+      - ./database/backup:/backup  # Backup klasörü
+    networks:
+      - renev-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost,1433", "-U", "sa", "-P", "${DB_SA_PASSWORD}", "-C", "-Q", "SELECT 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  api:
+    build:
+      context: ./backend/Renev.Api
+      dockerfile: Dockerfile
+      target: runtime  # Production stage
+    container_name: renev-api-prod
+    depends_on:
+      mssql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Server=mssql,1433;Database=${DB_NAME};User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
+      Logging__LogLevel__Default: "Warning"
+      Logging__LogLevel__Microsoft: "Warning"
+    ports:
+      - "8080:8080"
+    networks:
+      - renev-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production  # Production stage with nginx
+    container_name: renev-web-prod
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"  # HTTPS için hazırlık
+    environment:
+      VITE_API_BASE_URL: https://yourdomain.com/api  # Production domain
+    networks:
+      - renev-network
+    restart: unless-stopped
+    # SSL sertifikaları için volume (isteğe bağlı)
+    # volumes:
+    #   - ./ssl:/etc/nginx/ssl:ro
+
+  seq:
+    image: datalust/seq:latest
+    container_name: renev-seq-prod
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_ADMINPASSWORDHASH=${SEQ_ADMIN_PASSWORD_HASH}  # Production için şifre
+    ports:
+      - "5341:80"
+    volumes:
+      - seq-prod-data:/data
+    networks:
+      - renev-network
+    restart: unless-stopped
+
+networks:
+  renev-network:
+    driver: bridge
+
+volumes:
+  mssql-prod-data:
+    driver: local
+  seq-prod-data:
+    driver: local

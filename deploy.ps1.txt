@@ -1,0 +1,61 @@
+param(
+    [string]$Environment = "production",
+    [switch]$Build = $false,
+    [switch]$Stop = $false,
+    [switch]$Clean = $false
+)
+
+Write-Host "🚀 Renev Deployment Script" -ForegroundColor Green
+Write-Host "Environment: $Environment" -ForegroundColor Yellow
+
+$composeFile = if ($Environment -eq "production") { "docker-compose.prod.yml" } else { "docker-compose.yml" }
+$envFile = ".env.$Environment"
+
+# Environment dosyasını kontrol et
+if (-not (Test-Path $envFile)) {
+    Write-Error "Environment dosyası bulunamadı: $envFile"
+    exit 1
+}
+
+# Servisleri durdur
+if ($Stop -or $Build) {
+    Write-Host "🛑 Servisleri durduruluyor..." -ForegroundColor Yellow
+    docker-compose -f $composeFile --env-file $envFile down
+}
+
+# Temizlik
+if ($Clean) {
+    Write-Host "🧹 Docker temizliği yapılıyor..." -ForegroundColor Yellow
+    docker system prune -f
+    docker volume prune -f
+}
+
+# Build
+if ($Build) {
+    Write-Host "🔨 Docker image'ları build ediliyor..." -ForegroundColor Yellow
+    docker-compose -f $composeFile --env-file $envFile build --no-cache
+}
+
+# Servisleri başlat
+Write-Host "▶️ Servisler başlatılıyor..." -ForegroundColor Yellow
+docker-compose -f $composeFile --env-file $envFile up -d
+
+# Health check
+Write-Host "🏥 Servis durumu kontrol ediliyor..." -ForegroundColor Yellow
+Start-Sleep -Seconds 10
+
+$services = docker-compose -f $composeFile --env-file $envFile ps --services
+foreach ($service in $services) {
+    $status = docker-compose -f $composeFile --env-file $envFile ps $service
+    Write-Host "Service: $service" -ForegroundColor Cyan
+    Write-Host $status -ForegroundColor Gray
+}
+
+# Logları göster
+Write-Host "📋 Son loglar:" -ForegroundColor Green
+docker-compose -f $composeFile --env-file $envFile logs --tail=50
+
+Write-Host "✅ Deployment tamamlandı!" -ForegroundColor Green
+Write-Host "🌐 Frontend: http://localhost" -ForegroundColor Cyan
+Write-Host "🔧 API: http://localhost:8080" -ForegroundColor Cyan
+Write-Host "📊 Seq: http://localhost:5341" -ForegroundColor Cyan

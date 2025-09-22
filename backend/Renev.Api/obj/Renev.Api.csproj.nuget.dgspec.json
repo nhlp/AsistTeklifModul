@@ -1,26 +1,25 @@
 {
   "format": 1,
   "restore": {
-    "/Users/glnhl/Desktop/renev/backend/Renev.Api/Renev.Api.csproj": {}
+    "C:\\Projects\\renev-project\\backend\\Renev.Api\\Renev.Api.csproj": {}
   },
   "projects": {
-    "/Users/glnhl/Desktop/renev/backend/Renev.Api/Renev.Api.csproj": {
+    "C:\\Projects\\renev-project\\backend\\Renev.Api\\Renev.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/glnhl/Desktop/renev/backend/Renev.Api/Renev.Api.csproj",
+        "projectUniqueName": "C:\\Projects\\renev-project\\backend\\Renev.Api\\Renev.Api.csproj",
         "projectName": "Renev.Api",
-        "projectPath": "/Users/glnhl/Desktop/renev/backend/Renev.Api/Renev.Api.csproj",
-        "packagesPath": "/Users/glnhl/.nuget/packages/",
-        "outputPath": "/Users/glnhl/Desktop/renev/backend/Renev.Api/obj/",
+        "projectPath": "C:\\Projects\\renev-project\\backend\\Renev.Api\\Renev.Api.csproj",
+        "packagesPath": "C:\\Users\\GulNihal\\.nuget\\packages\\",
+        "outputPath": "C:\\Projects\\renev-project\\backend\\Renev.Api\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "/Users/glnhl/.nuget/NuGet/NuGet.Config"
+          "C:\\Users\\GulNihal\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
         ],
         "sources": {
-          "/usr/local/share/dotnet/library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -124,7 +123,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/8.0.404/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.414/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

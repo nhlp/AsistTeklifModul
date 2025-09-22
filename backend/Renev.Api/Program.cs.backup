@@ -1,0 +1,56 @@
+// Program.cs - Minimal Test Version
+using Serilog;
+
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .WriteTo.File("logs/test-.txt", rollingInterval: RollingInterval.Day)
+    .CreateBootstrapLogger();
+
+try
+{
+    Log.Information("=== MINIMAL TEST STARTED ===");
+    
+    var builder = WebApplication.CreateBuilder(args);
+    Log.Information("Builder created successfully");
+    
+    // Sadece temel servisler
+    builder.Services.AddControllers();
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen();
+    
+    // Serilog
+    builder.Host.UseSerilog((context, configuration) =>
+        configuration.ReadFrom.Configuration(context.Configuration));
+    
+    Log.Information("Services registered successfully");
+    
+    var app = builder.Build();
+    Log.Information("App built successfully");
+    
+    // Minimal middleware
+    app.UseSwagger();
+    app.UseSwaggerUI();
+    
+    // Test endpoint
+    app.MapGet("/", () => new { message = "API is working!", timestamp = DateTime.Now });
+    app.MapGet("/health", () => "Healthy");
+    
+    app.MapControllers();
+    
+    Log.Information("Middleware configured successfully");
+    Log.Information("Starting application...");
+    
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application failed to start: {Message}", ex.Message);
+    Log.Fatal("Stack trace: {StackTrace}", ex.StackTrace);
+    Log.Fatal("Inner exception: {InnerException}", ex.InnerException?.Message);
+    throw;
+}
+finally
+{
+    Log.Information("=== APPLICATION SHUTDOWN ===");
+    Log.CloseAndFlush();
+}

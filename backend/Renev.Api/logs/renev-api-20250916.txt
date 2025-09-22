@@ -1,0 +1,54 @@
+2025-09-16 22:08:00.511 +03:00 [INF] --- UYGULAMA ÇALIŞTIRILDI ---
+2025-09-16 22:08:00.571 +03:00 [INF] Environment: Development
+2025-09-16 22:08:00.575 +03:00 [INF] Content Root: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:08:00.577 +03:00 [INF] Adım 1: WebApplication.CreateBuilder başlatılıyor...
+2025-09-16 22:08:00.642 +03:00 [INF] Content Root Path: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:08:00.643 +03:00 [INF] Environment Name: Development
+2025-09-16 22:08:00.644 +03:00 [INF] Adım 1: Tamamlandı.
+2025-09-16 22:08:00.646 +03:00 [INF] Adım 2: Serilog yapılandırması yükleniyor...
+2025-09-16 22:08:00.650 +03:00 [INF] Adım 2: Tamamlandı.
+2025-09-16 22:08:00.651 +03:00 [INF] Adım 3: Servisler (HttpClient, Scoped, Hosted) ekleniyor...
+2025-09-16 22:08:00.675 +03:00 [INF] Adım 3: Tamamlandı.
+2025-09-16 22:08:00.676 +03:00 [INF] Adım 4: Harici servisler (Database, Auth, Custom) ekleniyor...
+2025-09-16 22:08:00.684 +03:00 [INF] Database servisleri başarıyla eklendi.
+2025-09-16 22:08:00.694 +03:00 [INF] Auth servisleri başarıyla eklendi.
+2025-09-16 22:08:00.695 +03:00 [INF] Custom servisler başarıyla eklendi.
+2025-09-16 22:08:00.697 +03:00 [INF] CORS politikaları başarıyla eklendi.
+2025-09-16 22:08:00.698 +03:00 [INF] Adım 4: Tamamlandı.
+2025-09-16 22:08:00.699 +03:00 [INF] Adım 5: builder.Build() çağrılıyor (Uygulama 'host'u oluşturuluyor)...
+2025-09-16 22:14:42.006 +03:00 [INF] --- UYGULAMA ÇALIŞTIRILDI ---
+2025-09-16 22:14:42.077 +03:00 [INF] Environment: Development
+2025-09-16 22:14:42.080 +03:00 [INF] Content Root: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:14:42.081 +03:00 [INF] Adım 1: WebApplication.CreateBuilder başlatılıyor...
+2025-09-16 22:14:42.163 +03:00 [INF] Content Root Path: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:14:42.164 +03:00 [INF] Environment Name: Development
+2025-09-16 22:14:42.165 +03:00 [INF] Adım 1: Tamamlandı.
+2025-09-16 22:14:42.165 +03:00 [INF] Adım 2: Serilog yapılandırması yükleniyor...
+2025-09-16 22:14:42.168 +03:00 [INF] Adım 2: Tamamlandı.
+2025-09-16 22:14:42.169 +03:00 [INF] Adım 3: Servisler (HttpClient, Scoped, Hosted) ekleniyor...
+2025-09-16 22:14:42.182 +03:00 [INF] Adım 3: Tamamlandı.
+2025-09-16 22:14:42.183 +03:00 [INF] Adım 4: Harici servisler (Database, Auth, Custom) ekleniyor...
+2025-09-16 22:14:42.189 +03:00 [INF] Database servisleri başarıyla eklendi.
+2025-09-16 22:14:42.196 +03:00 [INF] Auth servisleri başarıyla eklendi.
+2025-09-16 22:14:42.197 +03:00 [INF] Custom servisler başarıyla eklendi.
+2025-09-16 22:14:42.198 +03:00 [INF] CORS politikaları başarıyla eklendi.
+2025-09-16 22:14:42.198 +03:00 [INF] Adım 4: Tamamlandı.
+2025-09-16 22:14:42.199 +03:00 [INF] Adım 5: builder.Build() çağrılıyor (Uygulama 'host'u oluşturuluyor)...
+2025-09-16 22:15:28.894 +03:00 [INF] --- UYGULAMA ÇALIŞTIRILDI ---
+2025-09-16 22:15:28.968 +03:00 [INF] Environment: Development
+2025-09-16 22:15:28.972 +03:00 [INF] Content Root: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:15:28.973 +03:00 [INF] Adım 1: WebApplication.CreateBuilder başlatılıyor...
+2025-09-16 22:15:29.037 +03:00 [INF] Content Root Path: C:\Projects\renev-project\backend\Renev.Api
+2025-09-16 22:15:29.039 +03:00 [INF] Environment Name: Development
+2025-09-16 22:15:29.040 +03:00 [INF] Adım 1: Tamamlandı.
+2025-09-16 22:15:29.041 +03:00 [INF] Adım 2: Serilog yapılandırması yükleniyor...
+2025-09-16 22:15:29.045 +03:00 [INF] Adım 2: Tamamlandı.
+2025-09-16 22:15:29.046 +03:00 [INF] Adım 3: Servisler (HttpClient, Scoped, Hosted) ekleniyor...
+2025-09-16 22:15:29.061 +03:00 [INF] Adım 3: Tamamlandı.
+2025-09-16 22:15:29.062 +03:00 [INF] Adım 4: Harici servisler (Database, Auth, Custom) ekleniyor...
+2025-09-16 22:15:29.066 +03:00 [INF] Database servisleri başarıyla eklendi.
+2025-09-16 22:15:29.076 +03:00 [INF] Auth servisleri başarıyla eklendi.
+2025-09-16 22:15:29.079 +03:00 [INF] Custom servisler başarıyla eklendi.
+2025-09-16 22:15:29.080 +03:00 [INF] CORS politikaları başarıyla eklendi.
+2025-09-16 22:15:29.082 +03:00 [INF] Adım 4: Tamamlandı.
+2025-09-16 22:15:29.083 +03:00 [INF] Adım 5: builder.Build() çağrılıyor (Uygulama 'host'u oluşturuluyor)...

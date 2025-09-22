@@ -1,5 +1,29 @@
-bin/
-obj/
-.vs/
-.git/
-*.log
+# ./backend/Renev.Api/.dockerignore
+**/.dockerignore
+**/.env
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/*.*proj.user
+**/bin
+**/obj
+**/out
+Dockerfile*
+docker-compose*
+README.md
+
+# ./frontend/.dockerignore
+**/.dockerignore
+**/.env
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/node_modules
+**/npm-debug.log*
+**/dist
+**/build
+Dockerfile*
+docker-compose*
+README.md

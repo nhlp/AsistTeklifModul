@@ -1,5 +1,5 @@
 // Bu dosya, Program.cs dosyasını temiz ve okunabilir tutmak için
-// servis yapılandırmalarını gruplar.
+// servis yapılandırmalarını gruplar. App_start.cs
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -15,89 +15,122 @@ public static class Startup
 {
     public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration config)
     {
-        var connectionString = config.GetConnectionString("Default")
-            ?? throw new InvalidOperationException("ConnectionStrings:Default bulunamadı.");
-        services.AddDbContext<RenevDbContext>(options =>
-            options.UseSqlServer(connectionString));
+        try
+        {
+            var connectionString = config.GetConnectionString("Default");
+            if (string.IsNullOrEmpty(connectionString))
+            {
+                throw new InvalidOperationException("ConnectionStrings:Default bulunamadı veya boş.");
+            }
 
-        // NebimV3 settings validation
-        services.Configure<NebimV3Settings>(config.GetSection(NebimV3Settings.SectionName));
-        services.AddOptions<NebimV3Settings>()
-                .Bind(config.GetSection(NebimV3Settings.SectionName))
-                .ValidateDataAnnotations()
-                .ValidateOnStart();
+            services.AddDbContext<RenevDbContext>(options =>
+                options.UseSqlServer(connectionString));
 
-        // Outbox processing settings validation
-        services.Configure<OutboxProcessingSettings>(config.GetSection(OutboxProcessingSettings.SectionName));
-        services.AddOptions<OutboxProcessingSettings>()
-                .Bind(config.GetSection(OutboxProcessingSettings.SectionName))
-                .ValidateDataAnnotations()
-                .ValidateOnStart();
-
-
-        return services;
-
-
+            return services;
+        }
+        catch (Exception ex)
+        {
+            // Log the exception details
+            Console.WriteLine($"AddDatabase Error: {ex.Message}");
+            Console.WriteLine($"Stack: {ex.StackTrace}");
+            throw;
+        }
     }
 
     public static IServiceCollection AddAuth(this IServiceCollection services, IConfiguration config)
     {
-        services.AddAuthentication(options =>
+        try
         {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        })
-        .AddJwtBearer(options =>
-        {
-            options.Events = new JwtBearerEvents
+            var jwtKey = config["Jwt:Key"];
+            var jwtIssuer = config["Jwt:Issuer"];
+            var jwtAudience = config["Jwt:Audience"];
+
+            if (string.IsNullOrEmpty(jwtKey))
+                throw new InvalidOperationException("Jwt:Key configuration missing");
+            if (string.IsNullOrEmpty(jwtIssuer))
+                throw new InvalidOperationException("Jwt:Issuer configuration missing");
+            if (string.IsNullOrEmpty(jwtAudience))
+                throw new InvalidOperationException("Jwt:Audience configuration missing");
+
+            services.AddAuthentication(options =>
             {
-                OnMessageReceived = ctx =>
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    if (ctx.Request.Cookies.TryGetValue("access_token", out var token))
-                        ctx.Token = token;
-                    return Task.CompletedTask;
-                }
-            };
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)),
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidIssuer = config["Jwt:Issuer"],
-                ValidAudience = config["Jwt:Audience"],
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.FromMinutes(2)
-            };
-        });
-        services.AddAuthorization();
-        services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
-        return services;
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidIssuer = jwtIssuer,
+                    ValidAudience = jwtAudience,
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromMinutes(2)
+                };
+            });
+            
+            services.AddAuthorization();
+            return services;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"AddAuth Error: {ex.Message}");
+            Console.WriteLine($"Stack: {ex.StackTrace}");
+            throw;
+        }
     }
 
     public static IServiceCollection AddCustomServices(this IServiceCollection services)
     {
-        services.AddScoped<SeedService>();
-        return services;
+        try
+        {
+            // SeedService'i geçici olarak kapat - bu service muhtemelen sorunlu
+            // services.AddScoped<SeedService>();
+            Console.WriteLine("AddCustomServices: SeedService temporarily disabled");
+            return services;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"AddCustomServices Error: {ex.Message}");
+            Console.WriteLine($"Stack: {ex.StackTrace}");
+            throw;
+        }
     }
 
     public static IServiceCollection AddCorsPolicies(this IServiceCollection services)
     {
-        services.AddCors(options =>
+        try
         {
-            options.AddPolicy("AllowWebApp", policy =>
+            services.AddCors(options =>
             {
-                policy.WithOrigins("http://localhost:5173")
-                      .AllowAnyHeader()
-                      .AllowAnyMethod()
-                      .AllowCredentials();
+                options.AddPolicy("AllowWebApp", policy =>
+                {
+                    policy.WithOrigins("http://localhost:5173")
+                          .AllowAnyHeader()
+                          .AllowAnyMethod()
+                          .AllowCredentials();
+                });
             });
-        });
-        return services;
+            return services;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"AddCorsPolicies Error: {ex.Message}");
+            Console.WriteLine($"Stack: {ex.StackTrace}");
+            throw;
+        }
     }
 
     public static async Task SeedDatabase(this WebApplication app)
     {
+        // Bu method'u geçici olarak devre dışı bırak
+        Console.WriteLine("SeedDatabase: Temporarily disabled");
+        return;
+        
+        /* 
         using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         try
@@ -113,5 +146,6 @@ public static class Startup
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "Veritabanı tohumlama sırasında bir hata oluştu.");
         }
+        */
     }
 }

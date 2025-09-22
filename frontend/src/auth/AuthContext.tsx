@@ -1,10 +1,8 @@
-// src/auth/AuthContext.tsx DOSYASININ YENİ İÇERİĞİ
-
+// src/auth/AuthContext.tsx
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { apiLogin, apiLogout, apiMe } from '../api/apiClient';
-import apiClient from '../api/apiClient'; // apiClient'ı default olarak import et
+import apiClient, { authService } from '../api/apiClient';
 
-// User tipi aynı kalabilir
+// User tipi
 type User = { id: string; userName: string; email: string; roles?: string[] };
 
 type AuthCtx = {
@@ -17,9 +15,7 @@ type AuthCtx = {
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
 
-// --- YARDIMCI FONKSİYON ---
-// Bu fonksiyon, tarayıcı her yenilendiğinde veya uygulama ilk açıldığında çalışır.
-// localStorage'daki token'ı kontrol eder ve varsa, apiClient'ın default header'ına ekler.
+// Token'ı API client'a uygula
 const applyToken = (): string | null => {
     const token = localStorage.getItem('access_token');
     if (token) {
@@ -30,7 +26,6 @@ const applyToken = (): string | null => {
     return token;
 };
 
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
@@ -38,7 +33,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Uygulama ilk açıldığında token'ı kontrol et ve kullanıcıyı çek
     useEffect(() => {
         const token = applyToken();
-
         if (!token) {
             setLoading(false);
             return;
@@ -46,45 +40,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         (async () => {
             try {
-                const res = await apiMe();
-                setUser(res.data as User);
+                const me = await authService.me();
+                setUser(me as User);
             } catch {
                 setUser(null);
-                localStorage.removeItem('access_token'); // Geçersiz token'ı temizle
+                localStorage.removeItem('access_token');
             } finally {
                 setLoading(false);
             }
         })();
     }, []);
 
-    // --- DEĞİŞEN LOGIN MANTIĞI ---
     const login = async (email: string, password: string) => {
-        // API'den token'ı alıyoruz (artık cookie setlenmiyor)
-        const response = await apiLogin({ email, password });
-        const token = response.data.token;
+        const response = await authService.login(email, password);
+        const token = response.token;
 
         if (!token) {
             throw new Error("Login yanıtında token bulunamadı.");
         }
 
-        // Token'ı localStorage'a kaydet
         localStorage.setItem('access_token', token);
-
-        // API client'ın bundan sonraki tüm isteklerde bu token'ı kullanmasını sağla
         applyToken();
 
-        // Token'ı aldıktan sonra kullanıcı bilgilerini çek
-        const res = await apiMe();
-        setUser(res.data as User);
+        const me = await authService.me();
+        setUser(me as User);
     };
 
-    // --- DEĞİŞEN LOGOUT MANTIĞI ---
     const logout = async () => {
-        await apiLogout(); // Sunucuda logout işlemleri (isteğe bağlı)
-
-        // Lokaldeki token'ı ve kullanıcı bilgisini temizle
+        await authService.logout();
         localStorage.removeItem('access_token');
-        applyToken(); // Header'ı temizle
+        applyToken();
         setUser(null);
     };
 

@@ -16,9 +16,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           {/* Public */}
-          <Route path="/login" element={<LoginPage onLoginSuccess={function (): void {
-            throw new Error('Function not implemented.');
-          }} />} />
+          <Route path="/login" element={<LoginPage/>} />
 
           {/* Protected */}
           <Route

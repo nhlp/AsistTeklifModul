@@ -1,0 +1,23 @@
+﻿version: '3.8'
+
+services:
+  api:
+    build:
+      context: ./backend/Renev.Api
+      dockerfile: Dockerfile.windows
+    container_name: renev-api-dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Server=host.docker.internal;Database=${DB_NAME};User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
+    ports:
+      - "8080:8080"
+    networks:
+      - renev-network
+
+networks:
+  renev-network:
+    driver: nat

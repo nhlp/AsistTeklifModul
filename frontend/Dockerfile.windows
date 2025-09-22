@@ -1,0 +1,31 @@
+﻿# Adım 1: Projeyi Build etme
+# Node.js'in kurulu olduğu bir Windows imajı kullanıyoruz.
+FROM mcr.microsoft.com/windows/servercore:ltsc2019 AS build
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+
+# Node.js'i indirip kuralım
+ENV NODE_VERSION 18.17.1
+RUN Invoke-WebRequest ('https://nodejs.org/dist/v{0}/node-v{0}-win-x64.zip' -f $env:NODE_VERSION) -OutFile 'node.zip' -UseBasicParsing; \
+    Expand-Archive node.zip -DestinationPath C:\; \
+    Rename-Item ('C:\node-v{0}-win-x64' -f $env:NODE_VERSION) -NewName 'C:\nodejs'; \
+    $env:PATH = 'C:\nodejs;{0}' -f $env:PATH; \
+    [Environment]::SetEnvironmentVariable('PATH', $env:PATH, [EnvironmentVariableTarget]::Machine);
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+# Projeyi build edip /app/dist klasörüne çıktı alıyoruz
+RUN npm run build
+
+
+# Adım 2: Build edilen dosyaları IIS ile sunma
+# IIS'in kurulu olduğu resmi Windows imajını kullanıyoruz.
+FROM mcr.microsoft.com/windows/servercore/iis:windowsservercore-ltsc2019 AS final
+WORKDIR /inetpub/wwwroot
+
+# IIS'in varsayılan içeriğini temizle
+RUN powershell -NoProfile -Command Remove-Item -Recurse C:\inetpub\wwwroot\*
+
+# Build aşamasında oluşturulan /app/dist klasörünün içindeki dosyaları kopyala
+COPY --from=build /app/dist/ .

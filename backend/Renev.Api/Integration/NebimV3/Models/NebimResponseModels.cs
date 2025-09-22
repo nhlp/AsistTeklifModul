@@ -19,6 +19,9 @@ public class NebimApiResponse<T>
 
     [JsonPropertyName("errors")]
     public List<string>? Errors { get; set; }
+	
+	   [JsonPropertyName("ExceptionMessage")]
+    public string? ExceptionMessage { get; set; }
 }
 
 // Müşteri oluşturma/güncelleme yanıtı için data modeli
@@ -39,4 +42,17 @@ public class NebimError
 
     [JsonPropertyName("errorMessage")]
     public string? ErrorMessage { get; set; }
+}
+
+// Bu sınıfı NebimResponseModels.cs dosyasının içine ekleyin
+public class NebimConnectResponse
+{
+    [JsonPropertyName("Status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("StatusCode")]
+    public int StatusCode { get; set; }
+
+    [JsonPropertyName("SessionID")]
+    public string? SessionID { get; set; }
 }
