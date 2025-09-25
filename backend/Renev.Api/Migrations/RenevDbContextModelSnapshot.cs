@@ -70,6 +70,9 @@ namespace Renev.Api.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsProspect")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSyncedWithNebim")
                         .HasColumnType("bit");
 
@@ -84,6 +87,10 @@ namespace Renev.Api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("MersisNum")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ProspectCode")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 

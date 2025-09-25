@@ -1,11 +1,1 @@
-{
-  "Version": 1,
-  "Hash": "TeyZ1q78KQaLF6GNoYTpMT0wztimjjkjiPWwZ7h3rpg=",
-  "Source": "Renev.Api",
-  "BasePath": "_content/Renev.Api",
-  "Mode": "Default",
-  "ManifestType": "Build",
-  "ReferencedProjectsConfiguration": [],
-  "DiscoveryPatterns": [],
-  "Assets": []
-}
+{"Version":1,"Hash":"hPOff6MalGLUUPpKp1TUAhUQFQUl8UUgY9Y/D4FoZds=","Source":"Renev.Api","BasePath":"_content/Renev.Api","Mode":"Default","ManifestType":"Build","ReferencedProjectsConfiguration":[],"DiscoveryPatterns":[],"Assets":[],"Endpoints":[]}

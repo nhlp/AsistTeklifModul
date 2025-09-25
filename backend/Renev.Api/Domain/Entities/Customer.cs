@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Renev.Api.Domain.Enums; // Yeni enum'ı ekliyoruz
+using Renev.Api.Domain.Enums; 
 
 namespace Renev.Api.Domain.Entities;
 
@@ -12,7 +12,7 @@ public class Customer
     public string? CurrAccCode { get; set; }
 
     [MaxLength(100)]
-    public string? CurrAccDescription { get; set; } // DEĞİŞTİ: CompanyName -> CurrAccDescription 
+    public string? CurrAccDescription { get; set; } 
 
     [MaxLength(60)]
     public string? FirstName { get; set; } // Perakende müşteriler için 
@@ -21,7 +21,7 @@ public class Customer
     public string? LastName { get; set; } // Perakende müşteriler için 
 
     [MaxLength(20)]
-    public string? IdentityNum { get; set; } // DEĞİŞTİ: IdentityNumber -> IdentityNum 
+    public string? IdentityNum { get; set; } 
 
     [MaxLength(100)]
     public string? TaxOffice { get; set; }
@@ -30,17 +30,23 @@ public class Customer
     public string? TaxNumber { get; set; }
 
     [MaxLength(20)]
-    public string? MersisNum { get; set; } // DEĞİŞTİ: MersisNumber -> MersisNum 
+    public string? MersisNum { get; set; } 
 
     public decimal CreditLimit { get; set; } = 0;
 
     // YENİ: Müşteri tipini Nebim'deki gibi tutacağız.
-    public CustomerTypeCode CustomerType { get; set; } // DEĞİŞTİ: IsRetail (bool) kaldırıldı.
+    public CustomerTypeCode CustomerType { get; set; } 
 
     // --- UYGULAMAYA ÖZEL ALANLAR (Nebim'e Gönderilmeyecek) ---
     [EmailAddress]
     [MaxLength(100)]
     public string Email { get; set; } = string.Empty; // Nebim'de Communications altında, biz kolay erişim için burada da tutabiliriz.
+    // YENİ: Müşteri Adayı mı yoksa müşteri mi?
+    public bool IsProspect { get; set; } = false;
+    // YENİ: Müşteri adayı için özel kod (PC-XXXXX formatında)
+    [MaxLength(20)]
+    public string? ProspectCode { get; set; }
+
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }

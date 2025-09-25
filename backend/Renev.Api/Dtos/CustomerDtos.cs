@@ -1,11 +1,10 @@
 // Dtos/CustomerDtos.cs
 using System.ComponentModel.DataAnnotations;
-using Renev.Api.Domain.Enums; // Enum'ları kullanmak için ekliyoruz
+using Renev.Api.Domain.Enums;
 
 namespace Renev.Api.Dtos;
 
-// Adres ve İletişim için alt DTO'lar
-// Bunlarda bir değişiklik yapmamıza gerek yok, yapıları doğru.
+// Adres ve İletişim DTOs
 public record CustomerAddressDto(
     string Address,
     string? AddressTypeCode,
@@ -14,9 +13,17 @@ public record CustomerAddressDto(
     string? StateCode,
     string? DistrictCode
 );
+
+public record CustomerCommunicationDto(
+    string CommAddress,
+    CommunicationTypeCode CommunicationType
+);
+
+// Müşteri Detay DTO - Prospect bilgisi eklendi
 public record CustomerDetailDto(
     Guid Id,
     string? CurrAccCode,
+    string? ProspectCode, // YENİ
     string CurrAccDescription,
     CustomerTypeCode CustomerType,
     string? FirstName,
@@ -27,34 +34,32 @@ public record CustomerDetailDto(
     string? TaxNumber,
     string? MersisNum,
     decimal CreditLimit,
+    bool IsProspect, // YENİ
+    DateTime CreatedAt, // YENİ
+    DateTime? UpdatedAt, // YENİ
     List<CustomerCommunicationDto> Communications,
     List<CustomerAddressDto> Addresses
 );
-public record CustomerCommunicationDto(
-    string CommAddress,
-    CommunicationTypeCode CommunicationType // DEĞİŞTİ: Tipi enum oldu
-);
 
-// Müşteri oluşturmak için kullanılacak ana DTO
-public record CreateCustomerDto(
-    [MaxLength(100)] string CurrAccDescription, // DEĞİŞTİ: CompanyName -> CurrAccDescription
-   CustomerTypeCode CustomerType, // YENİ: Müşteri tipi zorunlu alan
-    string? FirstName, // YENİ: Perakende için
-    string? LastName, // YENİ: Perakende için
-    string? IdentityNum, // YENİ
-    string? TaxOffice,
-    string? TaxNumber,
-    string? MersisNum, // YENİ
-    decimal CreditLimit,
-    List<CustomerAddressDto> Addresses,
+// Müşteri Listesi DTO - Prospect bilgisi eklendi
+public record CustomerDto(
+    Guid Id,
+    string? CurrAccCode,
+    string? ProspectCode, // YENİ
+    string CurrAccDescription,
+    CustomerTypeCode CustomerType,
+    string? FirstName,
+    string? LastName,
+    string? Email,
+    bool IsProspect, // YENİ
+    DateTime CreatedAt, // YENİ
     List<CustomerCommunicationDto> Communications
 );
 
-// Müşteri güncellemek için kullanılacak ana DTO (henüz kullanılmıyor ama hazır olsun)
-public record UpdateCustomerDto(
-    Guid Id,
-    [MaxLength(100)] string? CurrAccDescription,
-   CustomerTypeCode CustomerType,
+// Müşteri/Müşteri Adayı Oluşturma DTO
+public record CreateCustomerDto(
+    [MaxLength(100)] string CurrAccDescription,
+    CustomerTypeCode CustomerType,
     string? FirstName,
     string? LastName,
     string? IdentityNum,
@@ -62,19 +67,34 @@ public record UpdateCustomerDto(
     string? TaxNumber,
     string? MersisNum,
     decimal CreditLimit,
+    bool IsProspect, // YENİ - Frontend'den gelecek
+    List<CustomerAddressDto> Addresses,
+    List<CustomerCommunicationDto> Communications
+);
+
+// Müşteri/Müşteri Adayı Güncelleme DTO
+public record UpdateCustomerDto(
+    Guid Id,
+    [MaxLength(100)] string? CurrAccDescription,
+    CustomerTypeCode CustomerType,
+    string? FirstName,
+    string? LastName,
+    string? IdentityNum,
+    string? TaxOffice,
+    string? TaxNumber,
+    string? MersisNum,
+    decimal CreditLimit,
+    bool IsProspect, // YENİ
     List<CustomerAddressDto> Addresses,
     List<CustomerCommunicationDto> Communications,
     bool IsActive
 );
 
-// Müşteri listelerken veya detayını çekerken kullanılacak DTO
-public record CustomerDto(
+// YENİ: Müşteri Adayını Müşteriye Dönüştürme DTO
+public record ConvertProspectToCustomerDto(
     Guid Id,
-    string? CurrAccCode,
-    string CurrAccDescription,
-    CustomerTypeCode CustomerType,
-    string? FirstName,
-    string? LastName,
-    string? Email,
-    List<CustomerCommunicationDto> Communications
+    string? TaxOffice,
+    string? TaxNumber,
+    string? MersisNum,
+    decimal CreditLimit
 );

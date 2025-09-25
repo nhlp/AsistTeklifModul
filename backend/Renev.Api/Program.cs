@@ -37,26 +37,28 @@ try
     Log.Information("Base Directory: {BaseDir}", AppDomain.CurrentDomain.BaseDirectory);
 
     // ================== Services ==================
-    
+
     // CORS - ÖNEMLİ: AddControllers'dan ÖNCE olmalı
     builder.Services.AddCors(options =>
     {
-		options.AddPolicy("AllowReactApp", policy =>
-		{
-			policy.WithOrigins(
-					"http://localhost:3000",
-					"http://localhost:3001",
-					"http://localhost:5173", // React/Vite dev server
-					"http://localhost:4173"  // React/Vite preview server
-					)
-					// İzin verilen metotları AÇIKÇA belirtiyoruz
-					.WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-					// Authorization başlığı dahil olmak üzere izin verilen başlıkları AÇIKÇA belirtiyoruz
-					.WithHeaders("Authorization", "Content-Type", "Accept")
-					.AllowCredentials();
-		});
+        options.AddPolicy("AllowReactApp", policy =>
+        {
+            policy.WithOrigins(
+                    "http://localhost:3000",  
+                    "http://localhost:3001",  
+                    "http://localhost:5173",
+                    "https://localhost:5173", 
+                    "http://localhost:4173",  
+                                              
+                    "http://localhost:5183",  
+                    "https://localhost:7299"  
+                    )
+                    .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                    .WithHeaders("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With")
+                    .AllowCredentials();
+        });
     });
-    
+
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
 
@@ -212,7 +214,7 @@ try
             context.Request.Path);
     });
 
-    // ================== Pipeline - SIRA ÇOK ÖNEMLİ! ==================
+    // ================== Pipeline  ==================
     
     // Swagger (Development'ta)
     if (app.Environment.IsDevelopment())
@@ -221,7 +223,7 @@ try
         app.UseSwaggerUI();
     }
 
-    // 1. CORS - Authentication'dan ÖNCE olmalı!
+    // 1. CORS - Authentication'dan ÖNCE
     app.UseCors("AllowReactApp");
     
     // 2. Authentication

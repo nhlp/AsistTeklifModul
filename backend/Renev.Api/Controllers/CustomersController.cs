@@ -1,4 +1,4 @@
-// Controllers/CustomersController.cs - TAM DÜZELTİLMİŞ VERSİYON
+// Controllers/CustomersController.cs - PROSPECT DESTEĞİ EKLENDİ
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,19 +27,30 @@ public class CustomersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<CustomerDto>>> GetCustomers()
+    public async Task<ActionResult<IEnumerable<CustomerDto>>> GetCustomers([FromQuery] bool? isProspect = null)
     {
-        return await _context.Customers
-            .Where(c => !c.IsDeleted) // Soft delete kontrolü
-            .OrderByDescending(c => c.CreatedAt) // En yeni en üstte
+        var query = _context.Customers
+            .Where(c => !c.IsDeleted);
+
+        // Prospect filtreleme
+        if (isProspect.HasValue)
+        {
+            query = query.Where(c => c.IsProspect == isProspect.Value);
+        }
+
+        return await query
+            .OrderByDescending(c => c.CreatedAt)
             .Select(c => new CustomerDto(
                 c.Id,
                 c.CurrAccCode,
+                c.ProspectCode,
                 c.CurrAccDescription ?? string.Empty,
                 c.CustomerType,
                 c.FirstName,
                 c.LastName,
                 c.Email,
+                c.IsProspect,
+                c.CreatedAt,
                 c.Communications.Select(comm => new CustomerCommunicationDto(
                     comm.CommAddress,
                     comm.CommunicationType
@@ -54,7 +65,7 @@ public class CustomersController : ControllerBase
         var customer = await _context.Customers
             .Include(c => c.Communications)
             .Include(c => c.Addresses)
-            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted); // Soft delete kontrolü eklendi
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (customer == null)
         {
@@ -65,6 +76,7 @@ public class CustomersController : ControllerBase
         var dto = new CustomerDetailDto(
             customer.Id,
             customer.CurrAccCode,
+            customer.ProspectCode,
             customer.CurrAccDescription ?? string.Empty,
             customer.CustomerType,
             customer.FirstName,
@@ -75,6 +87,9 @@ public class CustomersController : ControllerBase
             customer.TaxNumber,
             customer.MersisNum,
             customer.CreditLimit,
+            customer.IsProspect,
+            customer.CreatedAt,
+            customer.UpdatedAt,
             customer.Communications.Select(comm => new CustomerCommunicationDto(
                 comm.CommAddress,
                 comm.CommunicationType
@@ -99,16 +114,6 @@ public class CustomersController : ControllerBase
         {
             if (!ModelState.IsValid)
             {
-                var errors = ModelState
-                    .Where(x => x.Value.Errors.Count > 0)
-                    .ToDictionary(
-                        kvp => kvp.Key,
-                        kvp => kvp.Value.Errors.Select(e => e.ErrorMessage).ToArray()
-                    );
-
-                _logger.LogWarning("Invalid ModelState for CreateCustomer. Errors: {ValidationErrors}",
-                    System.Text.Json.JsonSerializer.Serialize(errors));
-
                 return BadRequest(ModelState);
             }
 
@@ -125,6 +130,7 @@ public class CustomersController : ControllerBase
                 TaxNumber = dto.TaxNumber?.Trim(),
                 MersisNum = dto.MersisNum?.Trim(),
                 CreditLimit = dto.CreditLimit,
+                IsProspect = dto.IsProspect, // YENİ
                 Addresses = dto.Addresses?.Select(a => new CustomerAddress
                 {
                     Address = a.Address?.Trim(),
@@ -139,34 +145,46 @@ public class CustomersController : ControllerBase
                     CommAddress = c.CommAddress?.Trim(),
                     CommunicationType = c.CommunicationType
                 }).ToList() ?? new List<CustomerCommunication>(),
-                // Soft delete için başlangıç değerleri
                 IsDeleted = false
             };
+
+            // Müşteri adayı için özel kod oluştur
+            if (dto.IsProspect)
+            {
+                customer.ProspectCode = await GenerateProspectCodeAsync();
+            }
 
             customer.Email = customer.Communications
                 .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
 
-            var outboxMessage = new OutboxMessage
+            // Müşteri adayları Nebim'e gönderilmez
+            if (!dto.IsProspect)
             {
-                Type = "CustomerCreated",
-                Content = System.Text.Json.JsonSerializer.Serialize(new { customer.Id })
-            };
+                var outboxMessage = new OutboxMessage
+                {
+                    Type = "CustomerCreated",
+                    Content = System.Text.Json.JsonSerializer.Serialize(new { customer.Id })
+                };
+                await _context.OutboxMessages.AddAsync(outboxMessage);
+            }
 
             await _context.Customers.AddAsync(customer);
-            await _context.OutboxMessages.AddAsync(outboxMessage);
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Customer '{CurrAccDescription}' created successfully with ID {CustomerId}",
-                customer.CurrAccDescription, customer.Id);
+            _logger.LogInformation("{CustomerType} '{CurrAccDescription}' created successfully with ID {CustomerId}",
+                dto.IsProspect ? "Prospect" : "Customer", customer.CurrAccDescription, customer.Id);
 
             var customerDto = new CustomerDto(
                 customer.Id,
                 customer.CurrAccCode,
+                customer.ProspectCode,
                 customer.CurrAccDescription ?? string.Empty,
                 customer.CustomerType,
                 customer.FirstName,
                 customer.LastName,
                 customer.Email,
+                customer.IsProspect,
+                customer.CreatedAt,
                 customer.Communications.Select(comm => new CustomerCommunicationDto(
                     comm.CommAddress,
                     comm.CommunicationType
@@ -182,7 +200,7 @@ public class CustomersController : ControllerBase
         }
     }
 
- [HttpPost("update/{id}")]
+    [HttpPost("update/{id}")]
     public async Task<IActionResult> UpdateCustomer(Guid id, UpdateCustomerDto dto)
     {
         if (id != dto.Id)
@@ -193,7 +211,7 @@ public class CustomersController : ControllerBase
         var customerInDb = await _context.Customers
             .Include(c => c.Addresses)
             .Include(c => c.Communications)
-            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted); // Soft delete kontrolü
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (customerInDb == null)
         {
@@ -203,7 +221,7 @@ public class CustomersController : ControllerBase
 
         try
         {
-            // 1. Ana müşteri bilgilerini güncelle
+            // Müşteri bilgilerini güncelle
             customerInDb.CurrAccDescription = dto.CustomerType == CustomerTypeCode.PerakendeMusteri
                 ? $"{dto.FirstName?.Trim()} {dto.LastName?.Trim()}"
                 : dto.CurrAccDescription?.Trim();
@@ -217,11 +235,12 @@ public class CustomersController : ControllerBase
             customerInDb.MersisNum = dto.MersisNum?.Trim();
             customerInDb.CreditLimit = dto.CreditLimit;
             customerInDb.UpdatedAt = DateTime.UtcNow;
+            customerInDb.IsProspect = dto.IsProspect; // YENİ
 
             customerInDb.Email = dto.Communications
                 .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
 
-            // 2. İletişim ve adres bilgilerini güncelle
+            // İletişim ve adres bilgilerini güncelle
             _context.CustomerAddresses.RemoveRange(customerInDb.Addresses);
             _context.CustomerCommunications.RemoveRange(customerInDb.Communications);
 
@@ -246,8 +265,8 @@ public class CustomersController : ControllerBase
             await _context.CustomerAddresses.AddRangeAsync(newAddresses);
             await _context.CustomerCommunications.AddRangeAsync(newCommunications);
 
-            // 3. Nebim'de güncelleme için outbox mesajı
-            if (!string.IsNullOrEmpty(customerInDb.CurrAccCode))
+            // Sadece gerçek müşteriler için Nebim güncelleme
+            if (!customerInDb.IsProspect && !string.IsNullOrEmpty(customerInDb.CurrAccCode))
             {
                 var outboxMessage = new OutboxMessage
                 {
@@ -257,17 +276,18 @@ public class CustomersController : ControllerBase
                 await _context.OutboxMessages.AddAsync(outboxMessage);
             }
 
-            // 4. Tüm değişiklikleri kaydet
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Customer {CustomerId} updated successfully. CurrAccCode: {CurrAccCode}",
-                id, customerInDb.CurrAccCode ?? "None");
+            _logger.LogInformation("{CustomerType} {CustomerId} updated successfully",
+                customerInDb.IsProspect ? "Prospect" : "Customer", id);
 
             return Ok(new
             {
-                message = "Müşteri başarıyla güncellendi.",
+                message = "Başarıyla güncellendi.",
                 id = customerInDb.Id,
-                currAccCode = customerInDb.CurrAccCode
+                currAccCode = customerInDb.CurrAccCode,
+                prospectCode = customerInDb.ProspectCode,
+                isProspect = customerInDb.IsProspect
             });
         }
         catch (Exception ex)
@@ -275,13 +295,13 @@ public class CustomersController : ControllerBase
             _logger.LogError(ex, "Error updating customer {CustomerId}", id);
             return StatusCode(500, new
             {
-                message = "Müşteri güncellenirken hata oluştu.",
+                message = "Güncelleme sırasında hata oluştu.",
                 detail = ex.Message
             });
         }
     }
 
-      [HttpPost("deactivate/{id}")]
+    [HttpPost("deactivate/{id}")]
     public async Task<IActionResult> DeactivateCustomer(Guid id)
     {
         var customer = await _context.Customers
@@ -292,38 +312,112 @@ public class CustomersController : ControllerBase
             return NotFound("Müşteri bulunamadı veya zaten silinmiş.");
         }
 
+        // KURAL: Nebim'de kayıtlı müşteriler silinemez
+        if (!string.IsNullOrEmpty(customer.CurrAccCode))
+        {
+            return BadRequest(new
+            {
+                message = "Nebim'de kayıtlı müşteriler silinemez!",
+                detail = "Bu müşteri Nebim V3'te kayıtlıdır. Silmek yerine pasife alabilirsiniz.",
+                currAccCode = customer.CurrAccCode
+            });
+        }
+
         try
         {
             var userId = User.FindFirstValue("sub") ?? "system";
-            
-            // Soft delete (Veritabanında pasife çekme)
+
+            // Soft delete
             customer.IsDeleted = true;
             customer.DeletedAt = DateTime.UtcNow;
             customer.DeletedBy = userId;
 
-            // Eğer Nebim'de kayıtlı ise, Nebim'de de pasif yapmak için outbox mesajı
-            if (!string.IsNullOrEmpty(customer.CurrAccCode))
-            {
-                var outboxMessage = new OutboxMessage
-                {
-                    // Bu mesaj tipi Nebim'de pasifleştirme (yani özel bir güncelleme) tetikleyecek
-                    Type = "CustomerDeactivated", 
-                    Content = System.Text.Json.JsonSerializer.Serialize(new { CustomerId = customer.Id })
-                };
-                await _context.OutboxMessages.AddAsync(outboxMessage);
-            }
-
             await _context.SaveChangesAsync();
-            
-            _logger.LogInformation("Customer soft-deleted: {CustomerId}", id);
-            
-            // Başarılı silme işleminden sonra 204 No Content dönmek best practice'dir.
-            return NoContent(); 
+
+            _logger.LogInformation("{CustomerType} soft-deleted: {CustomerId}",
+                customer.IsProspect ? "Prospect" : "Customer", id);
+
+            return NoContent();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deactivating customer {CustomerId}", id);
-            return StatusCode(500, new { message = "Müşteri pasifleştirilirken hata oluştu.", detail = ex.Message });
+            return StatusCode(500, new { message = "Silme işlemi sırasında hata oluştu.", detail = ex.Message });
         }
+    }
+
+    // YENİ: Müşteri adayını müşteriye dönüştür
+    [HttpPost("convert-to-customer/{id}")]
+    public async Task<IActionResult> ConvertProspectToCustomer(Guid id, ConvertProspectToCustomerDto dto)
+    {
+        var prospect = await _context.Customers
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+
+        if (prospect == null)
+        {
+            return NotFound("Müşteri adayı bulunamadı.");
+        }
+
+        if (!prospect.IsProspect)
+        {
+            return BadRequest("Bu kayıt zaten bir müşteri.");
+        }
+
+        try
+        {
+            // Prospect'i müşteriye dönüştür
+            prospect.IsProspect = false;
+            prospect.ProspectCode = null; // Prospect kodunu temizle
+            prospect.TaxOffice = dto.TaxOffice?.Trim();
+            prospect.TaxNumber = dto.TaxNumber?.Trim();
+            prospect.MersisNum = dto.MersisNum?.Trim();
+            prospect.CreditLimit = dto.CreditLimit;
+            prospect.UpdatedAt = DateTime.UtcNow;
+
+            // Nebim'e gönder
+            var outboxMessage = new OutboxMessage
+            {
+                Type = "CustomerCreated",
+                Content = System.Text.Json.JsonSerializer.Serialize(new { prospect.Id })
+            };
+            await _context.OutboxMessages.AddAsync(outboxMessage);
+
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation("Prospect {ProspectId} converted to Customer", id);
+
+            return Ok(new
+            {
+                message = "Müşteri adayı başarıyla müşteriye dönüştürüldü.",
+                id = prospect.Id
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error converting prospect {ProspectId}", id);
+            return StatusCode(500, new { message = "Dönüştürme işlemi sırasında hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    // Yardımcı metod: Prospect kodu üret
+    private async Task<string> GenerateProspectCodeAsync()
+    {
+        var lastProspect = await _context.Customers
+            .Where(c => c.ProspectCode != null)
+            .OrderByDescending(c => c.ProspectCode)
+            .FirstOrDefaultAsync();
+
+        int nextNumber = 1;
+        if (lastProspect?.ProspectCode != null)
+        {
+            // PC-00001 formatından sayıyı çıkar
+            var lastNumber = lastProspect.ProspectCode.Replace("PC-", "");
+            if (int.TryParse(lastNumber, out var num))
+            {
+                nextNumber = num + 1;
+            }
+        }
+
+        return $"PC-{nextNumber:D5}"; // PC-00001 formatı
     }
 }
