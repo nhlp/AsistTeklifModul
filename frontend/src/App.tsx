@@ -8,11 +8,12 @@ import MainLayout from './layouts/MainLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import CustomerListPage from './pages/Customers/CustomerListPage';
-import CustomerCreatePage from './pages/Customers/CustomerCreatePage';
+import ProspectCreatePage from './pages/Customers/ProspectCreatePage'; 
+import CustomerFormPage from './pages/Customers/CustomerFormPage';
 
 export default function App() {
   return (
-    <ThemeContextProvider> {/* YENİ: Theme provider'ı en üstte */}
+    <ThemeContextProvider>
       <AuthProvider>
         <Routes>
           {/* Public */}
@@ -44,7 +45,7 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <CustomerCreatePage />
+                  <CustomerFormPage />
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -55,11 +56,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <CustomerCreatePage />
+                  <CustomerFormPage />
                 </MainLayout>
               </ProtectedRoute>
             }
           />
+               <Route
+        path="/customers/prospects/create"
+        element={
+          <ProtectedRoute>
+            <MainLayout>
+              {/* Bu sayfa, ana formu "prospect" modunda çağıracak */}
+              <ProspectCreatePage />
+            </MainLayout>
+          </ProtectedRoute>
+        }
+      />
           <Route
             path="/customers/profiles"
             element={

@@ -16,6 +16,8 @@ import {
 import { Link as RouterLink } from 'react-router-dom';
 // Harmonik renk paleti - Material Design 3 inspired
 const colorPalette = [
+    { gradient: 'linear-gradient(135deg, #f15c05ff 0%, #f0b7a2ff 100%)', shadow: '#6366f140' }, // İndigo-Violet
+
     { gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', shadow: '#6366f140' }, // İndigo-Violet
     { gradient: 'linear-gradient(135deg, #ec4899 0%, #f97316 100%)', shadow: '#ec489940' }, // Pink-Orange
     { gradient: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)', shadow: '#06b6d440' }, // Cyan-Blue
@@ -33,7 +35,7 @@ const colorPalette = [
 ];
 
 const menuItems = [
-
+    { text: 'Müşteri Adayı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/prospects/create' },
     { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/create' },
     { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
     { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> },

@@ -2,7 +2,7 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 
 // Environment'tan base URL al, yoksa default kullan
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5183";
 
 // Ana API client instance
 const apiClient = axios.create({

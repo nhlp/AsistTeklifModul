@@ -5,12 +5,12 @@ import {
     Box, Typography, CircularProgress, Paper, Alert, Table, TableContainer,
     TableHead, TableBody, TableRow, TableCell, IconButton, Button, TextField,
     Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
-    DialogContent, DialogActions, Divider, Tooltip, Stack
+    DialogContent, DialogActions, Divider, Tooltip, Stack, List, ListItem, ListItemText, ListItemIcon
 } from '@mui/material';
 import {
     Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon, Search as SearchIcon,
     FileDownload as ExportIcon, Print as PrintIcon, MoreVert as MoreIcon,
-    FilterList as FilterIcon, Visibility as ViewIcon
+    FilterList as FilterIcon, Visibility as ViewIcon, AccountCircle, Business, Phone, Email
 } from '@mui/icons-material';
 import axios from 'axios';
 
@@ -172,7 +172,21 @@ export default function CustomersPage() {
     const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
 
+    const [viewModalOpen, setViewModalOpen] = useState(false);
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+
+
     const navigate = useNavigate();
+
+    const handleOpenViewModal = (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setViewModalOpen(true);
+    };
+
+    const handleCloseViewModal = () => {
+        setViewModalOpen(false);
+        setSelectedCustomer(null); // Modalı kapatırken seçili müşteriyi temizle
+    };
 
     const fetchCustomers = async () => {
         try {
@@ -413,9 +427,11 @@ export default function CustomersPage() {
                                     <TableRow key={customer.id} hover>
                                         <TableCell>
                                             <Typography variant="body2" fontWeight={customer.currAccCode ? 'bold' : 'normal'}>
-                                                {customer.currAccCode || (
-                                                    <Chip label="Bekliyor..." size="small" color="warning" />
-                                                )}
+                                                {!customer.currAccCode ? (
+                                                    <Chip label="Aday Kodu Bekliyor" size="small" color="info" variant="outlined" />
+                                                               ) : (
+                                                   <strong>{customer.currAccCode}</strong>
+                                               )}
                                             </Typography>
                                         </TableCell>
                                         
@@ -446,19 +462,20 @@ export default function CustomersPage() {
                                             </Stack>
                                         </TableCell>
                                         
-                                        <TableCell>
-                                            <Chip
-                                                label={customer.currAccCode ? 'Nebim\'de Kayıtlı' : 'Sadece Yerel'}
-                                                color={customer.currAccCode ? 'success' : 'default'}
-                                                size="small"
-                                            />
-                                        </TableCell>
+                                     <TableCell>
+                                                <Chip
+                                                    // currAccCode yoksa "Müşteri Adayı", varsa "Nebim'de Kayıtlı" yazalım
+                                                    label={customer.currAccCode ? "Nebim'de Kayıtlı" : 'Müşteri Adayı (Yerel)'}
+                                                    color={customer.currAccCode ? 'success' : 'default'}
+                                                    size="small"
+                                                />
+                                            </TableCell>
                                         
                                         <TableCell align="right">
                                             <Stack direction="row" spacing={1} justifyContent="flex-end">
                                                 <Tooltip title="Görüntüle">
-                                                    <IconButton size="small" color="info">
-                                                        <ViewIcon fontSize="small" />
+                                                       <IconButton size="small" color="info" onClick={() => handleOpenViewModal(customer)}>
+                                                          <ViewIcon fontSize="small" />
                                                     </IconButton>
                                                 </Tooltip>
                                                 
@@ -472,18 +489,25 @@ export default function CustomersPage() {
                                                     </IconButton>
                                                 </Tooltip>
                                                 
-                                                <Tooltip title="Sil">
-                                                    <IconButton 
-                                                        size="small" 
-                                                        color="error"
-                                                        onClick={() => {
-                                                            setCustomerToDelete(customer);
-                                                            setDeleteDialogOpen(true);
-                                                        }}
-                                                    >
-                                                        <DeleteIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
+                                                <Tooltip title={customer.currAccCode ? "Nebim'de kayıtlı müşteri silinemez." : "Müşteri Adayını Sil"}>
+                                                  {/* disabled özelliğini dinamik olarak ayarlamak için span ile sarmalıyoruz.
+                                                      Bu, disabled butonlarda bile Tooltip'in çalışmasını sağlar.
+                                                  */}
+                                                  <span>
+                                                      <IconButton
+                                                          size="small"
+                                                          color="error"
+                                                          // ANAHTAR KISIM: currAccCode varsa butonu pasif yap!
+                                                          disabled={!!customer.currAccCode} 
+                                                          onClick={() => {
+                                                              setCustomerToDelete(customer);
+                                                              setDeleteDialogOpen(true);
+                                                          }}
+                                                      >
+                                                          <DeleteIcon fontSize="small" />
+                                                      </IconButton>
+                                                  </span>
+                                              </Tooltip>
                                             </Stack>
                                         </TableCell>
                                     </TableRow>
@@ -506,6 +530,55 @@ export default function CustomersPage() {
                     )}
                 </>
             )}
+{/* Müşteri Detay Görüntüleme Modalı */}
+<Dialog open={viewModalOpen} onClose={handleCloseViewModal} maxWidth="sm" fullWidth>
+    <DialogTitle>
+        Müşteri Detayları
+    </DialogTitle>
+    <DialogContent dividers>
+        {selectedCustomer && (
+            <Box>
+                <List>
+                    <ListItem>
+                        <ListItemIcon>
+                            {selectedCustomer.customerType === 100 ? <AccountCircle /> : <Business />}
+                        </ListItemIcon>
+                        <ListItemText 
+                            primary={selectedCustomer.customerType === 100 ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}` : selectedCustomer.currAccDescription} 
+                            secondary="Müşteri Adı / Unvanı" 
+                        />
+                    </ListItem>
+                    <Divider component="li" />
+                    <ListItem>
+                        <ListItemIcon><Email /></ListItemIcon>
+                        <ListItemText primary={getEmail(selectedCustomer.communications)} secondary="E-Posta" />
+                    </ListItem>
+                    <Divider component="li" />
+                    <ListItem>
+                        <ListItemIcon><Phone /></ListItemIcon>
+                        <ListItemText primary={getPhone(selectedCustomer.communications)} secondary="Telefon" />
+                    </ListItem>
+                     <Divider component="li" />
+                    <ListItem>
+                        <ListItemText 
+                            primary={<Chip label={getCustomerTypeName(selectedCustomer.customerType)} color={getCustomerTypeColor(selectedCustomer.customerType) as any} />}
+                            secondary="Müşteri Tipi" 
+                        />
+                    </ListItem>
+                </List>
+            </Box>
+        )}
+    </DialogContent>
+    <DialogActions>
+        <Button onClick={handleCloseViewModal}>Kapat</Button>
+        <Button 
+            variant="contained" 
+            onClick={() => navigate(`/customers/edit/${selectedCustomer?.id}`)}
+        >
+            Düzenle
+        </Button>
+    </DialogActions>
+</Dialog>
 
             {/* Delete Confirmation Dialog */}
             <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>

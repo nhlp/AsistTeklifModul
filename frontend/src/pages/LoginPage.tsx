@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom'; // Yönlendirme için eklendi
+import { useNavigate } from 'react-router-dom'; 
 import axios from 'axios';
 import {
   Container, Box, TextField, Button, Typography, Card, CardContent,
@@ -15,11 +15,6 @@ import LoginIcon from '@mui/icons-material/Login';
 import { createTheme } from '@mui/material/styles';
 import { useAuth } from '../auth/AuthContext';
 
-
-const api = axios.create({
-  baseURL: 'http://localhost:8080',
-  withCredentials: true,
-});
 const theme = createTheme({
   palette: {
     primary: {
@@ -105,11 +100,8 @@ const theme = createTheme({
   },
 });
 
-interface LoginPageProps {
-  onLoginSuccess: () => void;
-}
-
-export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
+// Interface'i kaldırdık - artık prop almıyor
+export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const [email, setEmail] = useState('');
@@ -118,7 +110,6 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // --- Form submit: boşlukları engelle + güvenli hata ayıklama
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -133,15 +124,13 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
     setLoading(true);
     try {
       await login(emailTrim, passwordTrim); // context login
-      navigate('/');
+      navigate('/'); // Başarılı girişten sonra ana sayfaya yönlendir
     } catch (err: any) {
-      // apiClient interceptor kullanmadık; me failed vs. durumda mesaj yaz
       setError('Giriş yapılamadı. Bilgileri kontrol edin.');
     } finally {
       setLoading(false);
     }
   };
-
 
   return (
     <ThemeProvider theme={theme}>
@@ -411,7 +400,7 @@ function extractErrorMessage(data: any): string {
   // ProblemDetails: { title, detail } 
   if (typeof data.title === 'string' && data.title) return data.title;
   if (typeof data.detail === 'string' && data.detail) return data.detail;
-  // Düz metin dönen backend’ler
+  // Düz metin dönen backend'ler
   if (typeof data === 'string') return data;
   // JSON dönerse kısa özet
   try {
