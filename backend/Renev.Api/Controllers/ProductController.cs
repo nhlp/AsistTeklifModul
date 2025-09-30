@@ -1,10 +1,12 @@
 ﻿// Controllers/ProductsController.cs
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Renev.Api.Dtos;
 using Renev.Api.Services;
 
 namespace Renev.Api.Controllers;
+
 
 [ApiController]
 [Route("api/[controller]")]
@@ -13,13 +15,15 @@ public class ProductsController : ControllerBase
 {
     private readonly INebimV3Service _nebimService;
     private readonly ILogger<ProductsController> _logger;
-
+    private readonly IMemoryCache _cache;
     public ProductsController(
-        INebimV3Service nebimService,
-        ILogger<ProductsController> logger)
+       INebimV3Service nebimService,
+       ILogger<ProductsController> logger,
+       IMemoryCache cache) // EKLE
     {
         _nebimService = nebimService;
         _logger = logger;
+        _cache = cache; // EKLE
     }
 
     /// <summary>
@@ -211,5 +215,109 @@ public class ProductsController : ControllerBase
             _logger.LogError(ex, "Error fetching product types");
             return StatusCode(500, new { message = "Ürün tipi listesi alınamadı." });
         }
+    }
+
+    /// <summary>
+    /// Ürün arama - Stored Procedure ile (MobilSiparis_UrunAra)
+    /// </summary>
+    [HttpGet("search-sp")]
+    public async Task<ActionResult<List<ProductSearchItemDto>>> SearchProductsWithSP(
+        [FromQuery] string searchTerm,
+        [FromQuery] string? customerCode = null,
+        [FromQuery] string currencyCode = "TR")
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 3)
+            {
+                return Ok(new List<ProductSearchItemDto>());
+            }
+            var cacheKey = $"sp_search_{searchTerm}_{customerCode}_{currencyCode}".ToLower();
+
+            // CACHE'DEN DENE
+            if (_cache.TryGetValue<List<ProductSearchItemDto>>(cacheKey, out var cachedProducts))
+            {
+                _logger.LogInformation("SP search returned from cache: {Count} products", cachedProducts!.Count);
+                return Ok(cachedProducts);
+            }
+            _logger.LogInformation("SP Product search: {Term}, Customer: {Customer}, Currency: {Currency}",
+                searchTerm, customerCode, currencyCode);
+
+            var procRequest = new NebimProcedureRequestDto(
+                "MobilSiparis_UrunAra",
+                new Dictionary<string, object>
+                {
+                { "Arama", searchTerm },
+                { "CurrAccCode", customerCode ?? string.Empty },
+                { "DocCurrencyCode", currencyCode }
+                }
+            );
+
+            var response = await _nebimService.RunProcedureAsync(procRequest);
+
+            if (!response.Success || response.Data == null)
+            {
+                _logger.LogWarning("SP search failed: {Message}", response.Message);
+                return Ok(new List<ProductSearchItemDto>());
+            }
+
+            // Map to DTO
+            var products = response.Data.Select(MapToProductSearchItem).ToList();
+            // CACHE'E KAYDET (10 dakika)
+            _cache.Set(cacheKey, products, TimeSpan.FromMinutes(30));
+
+            _logger.LogInformation("SP search successful. Found {Count} products", products.Count);
+
+            return Ok(products);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during SP product search");
+            return StatusCode(500, new { message = "Ürün arama sırasında hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    // Helper method - Controller içinde private
+    private ProductSearchItemDto MapToProductSearchItem(Dictionary<string, object> data)
+    {
+        return new ProductSearchItemDto
+        {
+            ItemCode = GetStringValue(data, "ItemCode"),
+            ItemDescription = GetStringValue(data, "ItemDescription"),
+            ColorCode = GetStringValue(data, "ColorCode"),
+            ColorDescription = GetStringValue(data, "ColorDescription"),
+            ItemDim1Code = GetStringValue(data, "ItemDim1Code"),
+            ItemDim2Code = GetStringValue(data, "ItemDim2Code"),
+            Barcode = GetStringValue(data, "Barcode"),
+            LotCode = GetStringValue(data, "LotCode"),
+            LotIcerigi = GetStringValue(data, "LotIcerigi"),
+            InventoryQty1 = GetDecimalValue(data, "InventoryQty1"),
+            Qty1 = GetDecimalValue(data, "Qty1"),
+            SalePrice = GetDecimalValue(data, "SalePrice"),
+            DocCurrencyCode = GetStringValue(data, "DocCurrencyCode")
+        };
+    }
+
+    private string GetStringValue(Dictionary<string, object> data, string key)
+    {
+        return data.TryGetValue(key, out var value) ? value?.ToString() ?? "" : "";
+    }
+
+    private decimal GetDecimalValue(Dictionary<string, object> data, string key)
+    {
+        if (data.TryGetValue(key, out var value))
+        {
+            return value switch
+            {
+                decimal d => d,
+                int i => i,
+                long l => l,
+                double d => (decimal)d,
+                float f => (decimal)f,
+                string s when decimal.TryParse(s, out var parsed) => parsed,
+                _ => 0m
+            };
+        }
+        return 0m;
     }
 }

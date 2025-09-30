@@ -7,7 +7,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localho
 // Ana API client instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000, // 30 saniye timeoutghgfhjgfj ghfdg 
+  timeout: 120000, // 30 saniye timeout
   headers: { 
     "Content-Type": "application/json",
     "Accept": "application/json"

@@ -157,7 +157,7 @@ try
         });
 
     builder.Services.AddAuthorization();
-
+    builder.Services.AddMemoryCache();
     // Uygulama ayarları + Outbox
     builder.Services.Configure<NebimV3Settings>(builder.Configuration.GetSection(NebimV3Settings.SectionName));
     builder.Services.Configure<OutboxProcessingSettings>(builder.Configuration.GetSection(OutboxProcessingSettings.SectionName));

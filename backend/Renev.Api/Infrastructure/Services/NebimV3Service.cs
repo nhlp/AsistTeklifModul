@@ -784,8 +784,113 @@ private object CreateDeactivatePayload(Customer customer)
         return false;
     }
 
-    public Task<NebimGenericResponseDto> RunProcedureAsync(NebimProcedureRequestDto procRequest)
+
+    public async Task<NebimGenericResponseDto> RunProcedureAsync(NebimProcedureRequestDto procRequest)
     {
-        throw new NotImplementedException();
+        var sessionId = await GetSessionIdAsync();
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return new NebimGenericResponseDto(
+                false,
+                "Nebim V3 ile oturum açılamadı.",
+                null
+            );
+        }
+
+        var client = _httpClientFactory.CreateClient("NebimV3Client");
+
+        try
+        {
+            // PHP'deki gibi RunProc endpoint'i - ModelType yok
+            var payload = new
+            {
+                ProcName = procRequest.ProcName,
+                Parameters = procRequest.Parameters.Select(p => new
+                {
+                    Name = p.Key,
+                    Value = p.Value
+                }).ToList()
+            };
+
+            var jsonPayload = JsonSerializer.Serialize(payload);
+            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            var url = $"/(S({sessionId}))/IntegratorService/RunProc";
+
+            _logger.LogInformation("Running Nebim SP: {ProcName} with {ParamCount} parameters",
+                procRequest.ProcName, procRequest.Parameters.Count);
+            _logger.LogDebug("SP Payload: {Payload}", jsonPayload);
+
+            var response = await client.PostAsync(url, content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            _logger.LogDebug("Nebim RunProc Response Status: {StatusCode}",
+                response.StatusCode);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Nebim RunProc failed. Status: {StatusCode}, Response: {Content}",
+                    response.StatusCode, responseContent);
+
+                return new NebimGenericResponseDto(
+                    false,
+                    $"HTTP {response.StatusCode}: {responseContent}",
+                    null
+                );
+            }
+
+            // Parse response
+            var jsonDocument = JsonDocument.Parse(responseContent);
+            var root = jsonDocument.RootElement;
+
+            // Array response (normal durum)
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                var dataList = new List<Dictionary<string, object>>();
+
+                foreach (var item in root.EnumerateArray())
+                {
+                    var dict = new Dictionary<string, object>();
+                    foreach (var property in item.EnumerateObject())
+                    {
+                        dict[property.Name] = property.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => property.Value.GetString() ?? "",
+                            JsonValueKind.Number => property.Value.GetDecimal(),
+                            JsonValueKind.True => true,
+                            JsonValueKind.False => false,
+                            JsonValueKind.Null => DBNull.Value,
+                            _ => property.Value.ToString()
+                        };
+                    }
+                    dataList.Add(dict);
+                }
+
+                _logger.LogInformation("Nebim SP successful. Returned {Count} records", dataList.Count);
+                return new NebimGenericResponseDto(true, "Success", dataList);
+            }
+
+            // Error object response
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                if (root.TryGetProperty("StatusCode", out var statusCode) && statusCode.GetInt32() == 400)
+                {
+                    var errorMessage = root.TryGetProperty("ExceptionMessage", out var errorElement)
+                        ? errorElement.GetString() ?? "Bilinmeyen hata"
+                        : "SP çalıştırılamadı";
+
+                    _logger.LogError("Nebim SP error: {Error}", errorMessage);
+                    return new NebimGenericResponseDto(false, errorMessage, null);
+                }
+            }
+
+            return new NebimGenericResponseDto(false, "Beklenmeyen response formatı", null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during Nebim RunProc");
+            return new NebimGenericResponseDto(false, ex.Message, null);
+        }
     }
+
+
 }

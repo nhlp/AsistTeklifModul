@@ -125,3 +125,53 @@ public record ProductAutocompleteDto(
     string? Category,
     bool HasVariants
 );
+
+
+// ProductDtos.cs - Sona eklenecek
+
+// Generic Nebim response (SP için)
+public record NebimGenericResponseDto(
+    bool Success,
+    string? Message,
+    List<Dictionary<string, object>>? Data
+);
+
+// SP çağrısı için request DTO
+public record NebimProcedureRequestDto(
+    string ProcName,
+    Dictionary<string, object> Parameters
+);
+
+// SP'den dönen ürün search result (MobilSiparis_UrunAra)
+public record ProductSearchItemDto
+{
+    public string ItemCode { get; init; } = string.Empty;
+    public string ItemDescription { get; init; } = string.Empty;
+    public string? ColorCode { get; init; }
+    public string? ColorDescription { get; init; }
+    public string? ItemDim1Code { get; init; }
+    public string? ItemDim2Code { get; init; }
+    public string Barcode { get; init; } = string.Empty;
+    public string? LotCode { get; init; }
+    public string? LotIcerigi { get; init; }
+    public decimal InventoryQty1 { get; init; }
+    public decimal Qty1 { get; init; }
+    public decimal SalePrice { get; init; }
+    public string DocCurrencyCode { get; init; } = string.Empty;
+
+    // Frontend için display name
+    public string DisplayName => BuildDisplayName();
+
+    private string BuildDisplayName()
+    {
+        var parts = new List<string> { ItemCode, ItemDescription };
+
+        if (!string.IsNullOrEmpty(ColorDescription))
+            parts.Add(ColorDescription);
+
+        if (!string.IsNullOrEmpty(ItemDim1Code))
+            parts.Add(ItemDim1Code);
+
+        return string.Join(" - ", parts);
+    }
+}
