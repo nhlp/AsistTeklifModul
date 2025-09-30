@@ -41,9 +41,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (async () => {
             try {
                 const me = await authService.me();
+                console.log("Kullanıcı bilgisi başarıyla alındı:", me); 
                 setUser(me as User);
-            } catch {
-                setUser(null);
+            } catch(error) {
+             console.error("Kullanıcı bilgileri alınamadı (authService.me failed):", error); 
+              setUser(null);
                 localStorage.removeItem('access_token');
             } finally {
                 setLoading(false);

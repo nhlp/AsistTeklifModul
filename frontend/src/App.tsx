@@ -1,7 +1,7 @@
 // src/App.tsx
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
-import { ThemeContextProvider } from './contexts/ThemeContext'; // YENİ
+import { ThemeContextProvider } from './contexts/ThemeContext';
 import ProtectedRoute from './auth/ProtectedRoute';
 
 import MainLayout from './layouts/MainLayout';
@@ -10,6 +10,9 @@ import DashboardPage from './pages/DashboardPage';
 import CustomerListPage from './pages/Customers/CustomerListPage';
 import ProspectCreatePage from './pages/Customers/ProspectCreatePage'; 
 import CustomerFormPage from './pages/Customers/CustomerFormPage';
+import ProductSearchPage from './pages/Products/ProductSearchPage'; 
+import AuditLogsPage from './pages/AuditLogsPage';
+
 
 export default function App() {
   return (
@@ -30,6 +33,15 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+           <Route 
+           path="/audit-logs" 
+           element={
+             <ProtectedRoute>
+                <MainLayout>
+                  <AuditLogsPage /> 
+                    </MainLayout>
+              </ProtectedRoute>
+              } />
           <Route
             path="/customers"
             element={
@@ -61,17 +73,16 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-               <Route
-        path="/customers/prospects/create"
-        element={
-          <ProtectedRoute>
-            <MainLayout>
-              {/* Bu sayfa, ana formu "prospect" modunda çağıracak */}
-              <ProspectCreatePage />
-            </MainLayout>
-          </ProtectedRoute>
-        }
-      />
+          <Route
+            path="/customers/prospects/create"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ProspectCreatePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/customers/profiles"
             element={
@@ -134,18 +145,19 @@ export default function App() {
             }
           />
 
+          {/* GÜNCELLENEN ROUTE - Ürün Arama Sayfası */}
           <Route
-            path="/inventory/products"
+            path="/products"
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Ürün Listesi Sayfası</div>
+                  <ProductSearchPage />
                 </MainLayout>
               </ProtectedRoute>
             }
           />
           <Route
-            path="/inventory/stock"
+            path="/stock"
             element={
               <ProtectedRoute>
                 <MainLayout>
@@ -155,7 +167,7 @@ export default function App() {
             }
           />
           <Route
-            path="/inventory/categories"
+            path="/categories"
             element={
               <ProtectedRoute>
                 <MainLayout>

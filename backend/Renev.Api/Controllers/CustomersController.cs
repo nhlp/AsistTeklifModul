@@ -351,20 +351,65 @@ public class CustomersController : ControllerBase
     public async Task<IActionResult> ConvertProspectToCustomer(Guid id, ConvertProspectToCustomerDto dto)
     {
         var prospect = await _context.Customers
-            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+        .Include(c => c.Addresses)  // : Adresleri de yükle
+        .Include(c => c.Communications)  // : İletişim bilgilerini de yükle
+        .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (prospect == null)
         {
             return NotFound("Müşteri adayı bulunamadı.");
         }
 
-        if (!prospect.IsProspect)
+        if (prospect.CurrAccCode==null)
         {
             return BadRequest("Bu kayıt zaten bir müşteri.");
         }
-
+        if (prospect.Addresses == null || !prospect.Addresses.Any(a => !string.IsNullOrWhiteSpace(a.Address)))
+        {
+            return BadRequest(new
+            {
+                message = "Müşteriye dönüştürmek için en az bir adres bilgisi gereklidir.",
+                detail = "Lütfen önce müşteri adayını düzenleyerek adres bilgisi ekleyin."
+            });
+        }
+        if (prospect.Communications == null || !prospect.Communications.Any(c => !string.IsNullOrWhiteSpace(c.CommAddress)))
+        {
+            return BadRequest(new
+            {
+                message = "Müşteriye dönüştürmek için en az bir iletişim bilgisi gereklidir.",
+                detail = "Lütfen önce müşteri adayını düzenleyerek e-posta veya telefon ekleyin."
+            });
+        }
         try
         {
+            // YENİ: Eğer yeni adres gelmişse ekle
+            if (dto.Address != null && !string.IsNullOrWhiteSpace(dto.Address.Address))
+            {
+                var newAddress = new CustomerAddress
+                {
+                    CustomerId = id,
+                    Address = dto.Address.Address.Trim(),
+                    AddressTypeCode = dto.Address.AddressTypeCode ?? "2",
+                    CityCode = dto.Address.CityCode?.Trim(),
+                    CountryCode = dto.Address.CountryCode ?? "TR",
+                    StateCode = dto.Address.StateCode?.Trim(),
+                    DistrictCode = dto.Address.DistrictCode?.Trim()
+                };
+                await _context.CustomerAddresses.AddAsync(newAddress);
+            }
+
+            // Son kontrol: Adres var mı?
+            var addressCount = await _context.CustomerAddresses
+                .CountAsync(a => a.CustomerId == id && !string.IsNullOrWhiteSpace(a.Address));
+
+            if (addressCount == 0)
+            {
+                return BadRequest(new
+                {
+                    message = "En az bir adres bilgisi gereklidir.",
+                    detail = "Lütfen adres ekleyiniz."
+                });
+            }
             // Prospect'i müşteriye dönüştür
             prospect.IsProspect = false;
             prospect.ProspectCode = null; // Prospect kodunu temizle

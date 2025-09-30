@@ -17,7 +17,14 @@ public class RenevDbContext : DbContext
       public DbSet<CustomerAddress> CustomerAddresses { get; set; }
       public DbSet<CustomerCommunication> CustomerCommunications { get; set; }
       public DbSet<OutboxMessage> OutboxMessages { get; set; }
-      protected override void OnModelCreating(ModelBuilder modelBuilder)
+      public DbSet<TaxOffice> TaxOffices { get; set; }
+    public DbSet<Product> Products { get; set; }
+    public DbSet<ProductVariant> ProductVariants { get; set; }
+    public DbSet<AuditLog> AuditLogs { get; set; }
+
+
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
       {
             base.OnModelCreating(modelBuilder);
 
@@ -125,5 +132,100 @@ public class RenevDbContext : DbContext
                     .WithMany(r => r.UserRoles)
                     .HasForeignKey(ur => ur.RoleId);
             });
-      }
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.ToTable("Products");
+            entity.HasKey(e => e.Id);
+
+            // ProductCode unique index
+            entity.HasIndex(e => e.ProductCode)
+                .IsUnique();
+
+            // Arama performansı için indexler
+            entity.HasIndex(e => e.ProductDescription);
+            entity.HasIndex(e => e.ProductAtt01Desc); // Marka
+            entity.HasIndex(e => e.ProductHierarchyLevel01); // Ana kategori
+            entity.HasIndex(e => e.ProductTypeCode);
+            entity.HasIndex(e => e.ItemDimTypeCode);
+            entity.HasIndex(e => e.IsBlocked);
+            entity.HasIndex(e => e.LastUpdatedDate);
+
+            // Composite indexler - sık kullanılan filtre kombinasyonları
+            entity.HasIndex(e => new { e.ProductTypeCode, e.IsBlocked });
+            entity.HasIndex(e => new { e.ProductHierarchyLevel01, e.IsBlocked });
+
+            // String length kısıtlamaları
+            entity.Property(e => e.ProductCode).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ProductDescription).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt01Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt02Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt03Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt04Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt05Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt06Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt07Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductAtt08Desc).HasMaxLength(100);
+            entity.Property(e => e.ProductTypeDescription).HasMaxLength(100);
+            entity.Property(e => e.ItemDimTypeDescription).HasMaxLength(50);
+            entity.Property(e => e.UnitOfMeasureCode1).HasMaxLength(10);
+            entity.Property(e => e.ProductHierarchyLevel01).HasMaxLength(100);
+            entity.Property(e => e.ProductHierarchyLevel02).HasMaxLength(100);
+            entity.Property(e => e.ProductHierarchyLevel03).HasMaxLength(100);
+            entity.Property(e => e.ProductHierarchyLevel04).HasMaxLength(100);
+            entity.Property(e => e.ProductHierarchyLevel05).HasMaxLength(100);
+            entity.Property(e => e.SrbDepo).HasMaxLength(50);
+
+            // Default values
+            entity.Property(e => e.LocalCreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(e => e.LocalUpdatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // One-to-Many ilişki: Product -> ProductVariants
+            entity.HasMany(p => p.Variants)
+                .WithOne(v => v.Product)
+                .HasForeignKey(v => v.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ProductVariant Configuration
+        modelBuilder.Entity<ProductVariant>(entity =>
+        {
+            entity.ToTable("ProductVariants");
+            entity.HasKey(e => e.Id);
+
+            // Foreign Key index
+            entity.HasIndex(e => e.ProductId);
+
+            // Variant kombinasyon index (ProductId + ColorCode + ItemDim1Code benzersiz olmalı)
+            entity.HasIndex(e => new { e.ProductId, e.ColorCode, e.ItemDim1Code })
+                .IsUnique()
+                .HasFilter("[ColorCode] IS NOT NULL AND [ItemDim1Code] IS NOT NULL");
+
+            // Barcode index (eğer varsa benzersiz olmalı)
+            entity.HasIndex(e => e.Barcode)
+                .IsUnique()
+                .HasFilter("[Barcode] IS NOT NULL");
+
+            // String length kısıtlamaları
+            entity.Property(e => e.ColorCode).HasMaxLength(10);
+            entity.Property(e => e.ColorDescription).HasMaxLength(50);
+            entity.Property(e => e.ItemDim1Code).HasMaxLength(10);
+            entity.Property(e => e.ItemDim2Code).HasMaxLength(10);
+            entity.Property(e => e.Barcode).HasMaxLength(30);
+
+            // Decimal precision
+            entity.Property(e => e.Price)
+                .HasColumnType("decimal(18,2)");
+
+            // Default values
+            entity.Property(e => e.LocalCreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(e => e.LocalUpdatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Foreign Key relationship
+            entity.HasOne(v => v.Product)
+                .WithMany(p => p.Variants)
+                .HasForeignKey(v => v.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+    }
 }

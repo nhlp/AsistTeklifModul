@@ -11,6 +11,7 @@ import {
     ListAlt,
     Inventory,
     VerifiedUser,
+     Search, 
 
 } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
@@ -32,6 +33,8 @@ const colorPalette = [
     { gradient: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', shadow: '#f9731640' }, // Orange
     { gradient: 'linear-gradient(135deg, #a855f7 0%, #9333ea 100%)', shadow: '#a855f740' }, // Purple
     { gradient: 'linear-gradient(135deg, #64748b 0%, #475569 100%)', shadow: '#64748b40' }, // Slate
+    { gradient: 'linear-gradient(135deg, #64748b 0%, #475569 100%)', shadow: '#64748b40' }, // Slate
+
 ];
 
 const menuItems = [
@@ -39,6 +42,7 @@ const menuItems = [
     { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/create' },
     { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
     { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> },
+    { text: 'Ürün Arama', icon: <Search sx={{ fontSize: 40 }} />, path: '/products' },
     { text: 'Sipariş', icon: <AddShoppingCart sx={{ fontSize: 40 }} /> },
     { text: 'Sipariş Onaylama', icon: <CheckCircle sx={{ fontSize: 40 }} /> },
     { text: 'Sipariş Yazdır', icon: <Print sx={{ fontSize: 40 }} /> },

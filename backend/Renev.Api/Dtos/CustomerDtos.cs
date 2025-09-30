@@ -93,8 +93,10 @@ public record UpdateCustomerDto(
 // YENİ: Müşteri Adayını Müşteriye Dönüştürme DTO
 public record ConvertProspectToCustomerDto(
     Guid Id,
-    string? TaxOffice,
-    string? TaxNumber,
+    string TaxOffice,
+    string TaxNumber,
     string? MersisNum,
-    decimal CreditLimit
+    decimal CreditLimit,
+    string? WholeSalePriceGroupCode,
+    CustomerAddressDto? Address
 );

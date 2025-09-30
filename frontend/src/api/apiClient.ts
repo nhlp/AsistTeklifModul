@@ -1,13 +1,13 @@
 // src/services/apiClient.ts - Profesyonel Token Yönetimi
-import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
+import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosResponse } from 'axios';
 
 // Environment'tan base URL al, yoksa default kullan
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5183";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5183" || "http://localhost:8088";
 
 // Ana API client instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000, // 30 saniye timeout
+  timeout: 30000, // 30 saniye timeoutghgfhjgfj ghfdg 
   headers: { 
     "Content-Type": "application/json",
     "Accept": "application/json"
@@ -25,14 +25,13 @@ const TokenManager = {
 
 // Request Interceptor - Her isteğe token ekle
 apiClient.interceptors.request.use(
-  (config: AxiosRequestConfig): AxiosRequestConfig => {
+  // 1. Parametre tipini 'InternalAxiosRequestConfig' olarak değiştirin.
+  (config: InternalAxiosRequestConfig) => {
     const token = TokenManager.getToken();
     
     if (token) {
-      config.headers = {
-        ...config.headers,
-        Authorization: `Bearer ${token}`
-      };
+      // 2. 'config.headers' artık tanımsız olamaz. Doğrudan atama yapın.
+      config.headers.Authorization = `Bearer ${token}`;
     }
 
     return config;

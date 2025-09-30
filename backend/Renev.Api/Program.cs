@@ -1,19 +1,19 @@
 // Program.cs - CORS Düzeltmesi
-using System.Text;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using Microsoft.Extensions.Options;
-using Serilog;
-
 // Proje ad alanları
 using Renev.Api.Configuration;
+using Renev.Api.Filters;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Services;
+using Serilog;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,12 +44,13 @@ try
         options.AddPolicy("AllowReactApp", policy =>
         {
             policy.WithOrigins(
-                    "http://localhost:3000",  
+                    "http://localhost:3000",
+                    "https://localhost:3000",
                     "http://localhost:3001",  
                     "http://localhost:5173",
                     "https://localhost:5173", 
-                    "http://localhost:4173",  
-                                              
+                    "http://localhost:4173",
+                    "http://10.101.70.12:3000",
                     "http://localhost:5183",  
                     "https://localhost:7299"  
                     )
@@ -62,6 +63,15 @@ try
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
 
+    builder.Services.AddScoped<IAuditService, AuditService>();
+    builder.Services.AddScoped<AuditActionFilter>();
+    builder.Services.AddHttpContextAccessor();
+
+    // Global filter olarak ekle
+    builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<AuditActionFilter>();
+    });
     // Swagger + Bearer güvenliği
     builder.Services.AddSwaggerGen(options =>
     {
@@ -217,11 +227,10 @@ try
     // ================== Pipeline  ==================
     
     // Swagger (Development'ta)
-    if (app.Environment.IsDevelopment())
-    {
+  
         app.UseSwagger();
         app.UseSwaggerUI();
-    }
+ 
 
     // 1. CORS - Authentication'dan ÖNCE
     app.UseCors("AllowReactApp");

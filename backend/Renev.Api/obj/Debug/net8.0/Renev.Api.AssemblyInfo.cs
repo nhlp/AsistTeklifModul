@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Renev.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2e3a87c805b526ae3992b37830806dd54c44b083")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+30e38bd671c14c48765e90053ce935e83aa739e8")]
 [assembly: System.Reflection.AssemblyProductAttribute("Renev.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Renev.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

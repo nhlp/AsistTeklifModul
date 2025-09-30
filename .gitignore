@@ -1,24 +1,73 @@
-# --- Projeye Özel ---
-# Gizli bilgileri içeren .env dosyasını ASLA git'e gönderme!
-.env
+# ==== OS / Editör ====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+# !.vscode/settings.json  # Takımca paylaşmak istersen bunu da açabilirsin
 
-# --- .NET / C# ---
-# Derleme artıkları
+# ==== Node/React (Vite, TS) ====
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+*.tsbuildinfo
+
+# Env dosyaları (gizli bilgiler). Sadece .env.example'ı takip et
+.env
+.env.local
+.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+!.env.example
+
+# Loglar
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==== .NET / Visual Studio ====
+# Build çıktıları
 [Bb]in/
 [Oo]bj/
+*.dll
+*.pdb
 
-# --- NodeJS / Frontend ---
-# İndirilen kütüphaneler (npm install ile geri yüklenebilir)
-/frontend/node_modules/
-.pnp
-.pnp.js
+# VS ara dosyaları
+.vs/
+*_i.c
+*_p.c
+*.ilk
+*.cache
+*.ipch
+*.obj
+*.opendb
+*.tmp
 
-# --- VS Code ---
-# Editör ayarları
-.vscode/
+# Kullanıcı/IDE'ye özel ayarlar
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.csproj.user
+*.slnLaunch.user
 
-# --- Rider / Resharper ---
-.idea/
+# Eski NuGet klasörü (PackageReference kullanıyorsan zaten yok)
+packages/
 
-# --- macOS ---
-.DS_Store
+# Dotnet artefacts (bazı projelerde)
+artifacts/
+
+# IIS Publish / yerel yayın çıktıları (opsiyonel)
+# publish/
+# wwwroot/lib/   # (Bower/NPM ile üretiliyorsa ignore edebilirsin)
+
+# ==== Proje özel (opsiyonel) ====
+frontend_eski/
+# Eğer bu klasörü repoda tutmak istersen yukarıdaki satırı sil.

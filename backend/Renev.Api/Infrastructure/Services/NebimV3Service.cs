@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Renev.Api.Configuration;
 using Renev.Api.Domain.Entities;
 using Renev.Api.Domain.Enums;
+using Renev.Api.Dtos;
 using Renev.Api.Integration.NebimV3.Models;
 
 namespace Renev.Api.Services;
@@ -210,56 +211,96 @@ private object CreateDeactivatePayload(Customer customer)
 }
 
 
+    // Services/NebimV3Service.cs
+
     private object CreateCustomerPayload(Customer customer, bool isUpdate = false)
     {
         var defaults = _nebimSettings.DefaultSettings;
-        
-        // DÖKÜMANA GÖRE: Doğru ModelType kullan
-        var payload = new
+        var payload = new Dictionary<string, object?>();
+
+        bool isRetail = customer.CustomerType == CustomerTypeCode.PerakendeMusteri;
+
+        payload["ModelType"] = isRetail ? 3 : 2;
+
+        // ÖNEMLİ: CurrAccCode SADECE TOPTAN İÇİN
+        if (!isRetail)
         {
-           ModelType = customer.CustomerType == CustomerTypeCode.PerakendeMusteri ? 3 : 2,
-            CurrAccCode = isUpdate ? customer.CurrAccCode : (string?)null, // Update için gerekli
-            CurrAccDescription = customer.CurrAccDescription,
-            FirstName = customer.FirstName,
-            LastName = customer.LastName,
-            IdentityNum = customer.IdentityNum,
-            OfficeCode = defaults.OfficeCode,
-            
-            // DÜZELTME: Boş WholeSalePriceGroupCode gönderme - null gönder veya hiç gönderme
-            WholeSalePriceGroupCode = string.IsNullOrEmpty(defaults.WholeSalePriceGroupCode) ? null : defaults.WholeSalePriceGroupCode,
-            
-            CreditLimit = customer.CreditLimit,
-            CurrencyCode = defaults.CurrencyCode,
-            CustomerTypeCode = (int)customer.CustomerType,
-            TaxNumber = customer.TaxNumber,
-            
-            // KRITIK DÜZELTME: TaxOffice aslında TaxOfficeCode olmalı ve kod formatında olmalı
-            // Döküman sayfa 8: "TaxOfficeCode, V3'te tanımlı olan vergi dairesi kodlarından biri gönderilmelidir."
-            // Örnek: "001105" gibi kod olmalı, "333Vergi Dairesi" değil
-            TaxOfficeCode = "001105", // Geçici olarak bilinen bir kod kullan - sonra dinamik hale getirebiliriz
-            
-            MersisNum = customer.MersisNum,
-            PostalAddresses = customer.Addresses.Select(a => new
+            if (isUpdate && !string.IsNullOrEmpty(customer.CurrAccCode))
             {
-                a.AddressTypeCode,
-                a.CountryCode,
-                a.StateCode,
-                a.CityCode,
-                a.DistrictCode,
-                a.Address
-            }).ToList(),
-            Communications = customer.Communications.Select(c => new
+                payload["CurrAccCode"] = customer.CurrAccCode;
+            }
+            else if (!isUpdate && !string.IsNullOrEmpty(customer.CurrAccCode))
+            {
+                payload["CurrAccCode"] = customer.CurrAccCode;
+            }
+        }
+
+        // DEBUG LOG EKLE
+        _logger.LogWarning("=== CUSTOMER TYPE DEBUG ===");
+        _logger.LogWarning("IsRetail: {IsRetail}", isRetail);
+        _logger.LogWarning("CustomerType: {CustomerType}", customer.CustomerType);
+        _logger.LogWarning("CurrAccCode in payload: {HasCode}", payload.ContainsKey("CurrAccCode"));
+        if (payload.ContainsKey("CurrAccCode"))
+        {
+            _logger.LogWarning("CurrAccCode value: {Value}", payload["CurrAccCode"]);
+        }
+        _logger.LogWarning("=== END DEBUG ===");
+
+        // Ortak alanlar
+        payload["OfficeCode"] = defaults.OfficeCode;
+        payload["CreditLimit"] = customer.CreditLimit;
+        payload["CurrencyCode"] = defaults.CurrencyCode;
+
+        if (isRetail)
+        {
+            // PERAKENDE
+            payload["FirstName"] = customer.FirstName;
+            payload["LastName"] = customer.LastName;
+            payload["IdentityNum"] = customer.IdentityNum; // TC Kimlik
+            payload["RetailSalePriceGroupCode"] = defaults.RetailSalePriceGroupCode;
+            payload["CurrAccDescription"] = $"{customer.FirstName?.Trim()} {customer.LastName?.Trim()}".Trim();
+        }
+        else
+        {
+            // TOPTAN
+            payload["CurrAccDescription"] = customer.CurrAccDescription;
+            payload["CustomerTypeCode"] = (int)customer.CustomerType;
+            payload["TaxOfficeCode"] = customer.TaxOffice;
+            payload["TaxNumber"] = customer.TaxNumber;
+            payload["MersisNum"] = customer.MersisNum;
+            payload["IdentityNum"] = customer.IdentityNum;
+
+            if (!string.IsNullOrEmpty(defaults.WholeSalePriceGroupCode))
+            {
+                payload["WholeSalePriceGroupCode"] = defaults.WholeSalePriceGroupCode;
+            }
+        }
+
+        // Adresler - gereksiz değişken SİL
+        payload["PostalAddresses"] = customer.Addresses
+            .Where(a => !string.IsNullOrWhiteSpace(a.Address))
+            .Select(a => new
+            {
+                AddressTypeCode = string.IsNullOrEmpty(a.AddressTypeCode) ? "2" : a.AddressTypeCode,
+                CountryCode = string.IsNullOrEmpty(a.CountryCode) ? "TR" : a.CountryCode,
+                StateCode = a.StateCode ?? "TR.01",
+                CityCode = a.CityCode ?? "TR.34",
+                DistrictCode = a.DistrictCode ?? "TR.03401",
+                Address = a.Address
+            }).ToList();
+
+        // İletişim
+        payload["Communications"] = customer.Communications
+            .Where(c => !string.IsNullOrWhiteSpace(c.CommAddress))
+            .Select(c => new
             {
                 CommunicationTypeCode = (int)c.CommunicationType,
                 c.CommAddress
-            }).ToList()
-        };
-        
-        _logger.LogInformation("Created customer payload with TaxOfficeCode: {TaxOfficeCode}, CustomerType: {CustomerType}", 
-            "001105", payload.CustomerTypeCode, isUpdate ? "UPDATE" : "CREATE", customer.CurrAccCode ?? "NEW");
-			
+            }).ToList();
 
-            
+        _logger.LogInformation("Created Nebim payload for {Action}. ModelType: {ModelType}, IsRetail: {IsRetail}, CurrAccCodeIncluded: {HasCode}",
+            isUpdate ? "UPDATE" : "CREATE", payload["ModelType"], isRetail, payload.ContainsKey("CurrAccCode"));
+
         return payload;
     }
 
@@ -268,8 +309,12 @@ private object CreateDeactivatePayload(Customer customer)
         var client = _httpClientFactory.CreateClient("NebimV3Client");
         
         var jsonPayload = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = false });
-        _logger.LogInformation("Sending to Nebim (Retry: {IsRetry}): {Payload}", isRetry, jsonPayload);
-        
+
+        _logger.LogInformation("=== NEBIM PAYLOAD DEBUG ===");
+        _logger.LogInformation("Sending to Nebim (Retry: {IsRetry}):", isRetry);
+        _logger.LogInformation("{Payload}", jsonPayload);
+        _logger.LogInformation("=== END PAYLOAD DEBUG ===");
+
         try
         {
             // DÖKÜMANA GÖRE: İki yöntem deneyelim
@@ -453,5 +498,294 @@ private object CreateDeactivatePayload(Customer customer)
             Success = false, 
             Message = $"Beklenmeyen Nebim response formatı. Response başlangıcı: {responseContent.Substring(0, Math.Min(200, responseContent.Length))}..." 
         };
+    }
+
+    public async Task<NebimProductQueryResponseDto> RunQueryAsync(NebimProductQueryDto queryRequest)
+    {
+        var sessionId = await GetSessionIdAsync();
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return new NebimProductQueryResponseDto(
+                false,
+                "Nebim V3 ile oturum açılamadı.",
+                null
+            );
+        }
+
+        var client = _httpClientFactory.CreateClient("NebimV3Client");
+
+        try
+        {
+            // Nebim RunQuery payload - ModelType 32
+            var payload = new
+            {
+                ModelType = 32,
+                QueryName = queryRequest.QueryName,
+                Criteria = queryRequest.Criteria ?? "",
+                Skip = queryRequest.Skip,
+                Take = queryRequest.Take
+            };
+
+            var jsonPayload = JsonSerializer.Serialize(payload);
+            var encodedJson = HttpUtility.UrlEncode(jsonPayload);
+            var url = $"/(S({sessionId}))/IntegratorService/RunQuery?json={encodedJson}";
+
+            _logger.LogInformation("Running Nebim query: {QueryName} with criteria: {Criteria}",
+                queryRequest.QueryName, queryRequest.Criteria);
+
+            var response = await client.GetAsync(url);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            _logger.LogDebug("Nebim RunQuery Response Status: {StatusCode}, Content: {Content}",
+                response.StatusCode, responseContent);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Nebim RunQuery failed. Status: {StatusCode}, Response: {Content}",
+                    response.StatusCode, responseContent);
+
+                return new NebimProductQueryResponseDto(
+                    false,
+                    $"HTTP {response.StatusCode}: {responseContent}",
+                    null
+                );
+            }
+
+            // JSON response'u parse et
+            var jsonDocument = JsonDocument.Parse(responseContent);
+            var root = jsonDocument.RootElement;
+
+            // Nebim array response mı yoksa error object mi kontrol et
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                // Başarılı response - array formatında data geldi
+                var dataList = new List<Dictionary<string, object>>();
+
+                foreach (var item in root.EnumerateArray())
+                {
+                    var dict = new Dictionary<string, object>();
+                    foreach (var property in item.EnumerateObject())
+                    {
+                        dict[property.Name] = property.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => property.Value.GetString() ?? "",
+                            JsonValueKind.Number => property.Value.GetDecimal(),
+                            JsonValueKind.True => true,
+                            JsonValueKind.False => false,
+                            JsonValueKind.Null => null,
+                            _ => property.Value.ToString()
+                        };
+                    }
+                    dataList.Add(dict);
+                }
+
+                _logger.LogInformation("Nebim query successful. Returned {Count} records", dataList.Count);
+
+                return new NebimProductQueryResponseDto(true, "Success", dataList);
+            }
+            else if (root.ValueKind == JsonValueKind.Object)
+            {
+                // Error response kontrolü
+                if (root.TryGetProperty("StatusCode", out var statusCode) && statusCode.GetInt32() == 400)
+                {
+                    var errorMessage = root.TryGetProperty("ExceptionMessage", out var errorElement)
+                        ? errorElement.GetString() ?? "Bilinmeyen hata"
+                        : "Sorgu çalıştırılamadı";
+
+                    _logger.LogError("Nebim query error: {Error}", errorMessage);
+                    return new NebimProductQueryResponseDto(false, errorMessage, null);
+                }
+
+                // Tek kayıt döndüren sorgu olabilir
+                var singleResult = new List<Dictionary<string, object>>();
+                var dict = new Dictionary<string, object>();
+                foreach (var property in root.EnumerateObject())
+                {
+                    dict[property.Name] = property.Value.ValueKind switch
+                    {
+                        JsonValueKind.String => property.Value.GetString() ?? "",
+                        JsonValueKind.Number => property.Value.GetDecimal(),
+                        JsonValueKind.True => true,
+                        JsonValueKind.False => false,
+                        JsonValueKind.Null => null,
+                        _ => property.Value.ToString()
+                    };
+                }
+                singleResult.Add(dict);
+
+                return new NebimProductQueryResponseDto(true, "Success", singleResult);
+            }
+
+            return new NebimProductQueryResponseDto(false, "Beklenmeyen response formatı", null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during Nebim RunQuery");
+            return new NebimProductQueryResponseDto(false, ex.Message, null);
+        }
+    }
+
+    public async Task<ProductSearchResponseDto> SearchProductsAsync(ProductSearchFilterDto filter)
+    {
+        try
+        {
+            // SQL criteria oluştur
+            var criteria = BuildProductSearchCriteria(filter);
+
+            var queryRequest = new NebimProductQueryDto(
+                "GetProducts", // Bu query name'i Nebim'de tanımlı olmalı
+                criteria,
+                filter.Skip,
+                filter.Take
+            );
+
+            var response = await RunQueryAsync(queryRequest);
+
+            if (!response.Success || response.Data == null)
+            {
+                _logger.LogWarning("Product search failed: {Message}", response.Message);
+                return new ProductSearchResponseDto(new List<ProductListItemDto>(), 0, filter.Skip, filter.Take, false);
+            }
+
+            // Nebim data'sını DTO'ya dönüştür
+            var products = response.Data.Select(MapToProductListItem).ToList();
+
+            var hasMore = products.Count == filter.Take; // Eğer istenen kadar kayıt geldiyse daha fazla olabilir
+
+            _logger.LogInformation("Product search completed. Found {Count} products", products.Count);
+
+            return new ProductSearchResponseDto(products, products.Count, filter.Skip, filter.Take, hasMore);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in product search");
+            return new ProductSearchResponseDto(new List<ProductListItemDto>(), 0, filter.Skip, filter.Take, false);
+        }
+    }
+
+    public async Task<List<ProductAutocompleteDto>> GetProductAutocompleteAsync(string searchTerm, int maxResults = 20)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 2)
+        {
+            return new List<ProductAutocompleteDto>();
+        }
+
+        try
+        {
+            var criteria = $"ItemDescription LIKE '%{searchTerm.Replace("'", "''")}%' OR ItemCode LIKE '%{searchTerm.Replace("'", "''")}%'";
+
+            var queryRequest = new NebimProductQueryDto(
+                "GetProducts",
+                criteria,
+                0,
+                maxResults
+            );
+
+            var response = await RunQueryAsync(queryRequest);
+
+            if (!response.Success || response.Data == null)
+            {
+                return new List<ProductAutocompleteDto>();
+            }
+
+            return response.Data.Select(data => new ProductAutocompleteDto(
+                GetStringValue(data, "ItemCode"),
+                BuildDisplayName(data),
+                GetStringValue(data, "ProductAtt01Desc"), // Brand
+                GetStringValue(data, "ProductHierarchyLevel01"), // Category
+                GetIntValue(data, "ItemDimTypeCode") > 0 // HasVariants
+            )).ToList();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in product autocomplete search");
+            return new List<ProductAutocompleteDto>();
+        }
+    }
+
+    // Yardımcı metodlar
+    private string BuildProductSearchCriteria(ProductSearchFilterDto filter)
+    {
+        var conditions = new List<string>();
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var searchTerm = filter.SearchTerm.Replace("'", "''");
+            // SADECE AÇIKLAMADA ARA
+            conditions.Add($"ItemDescription LIKE '%{searchTerm}%'");
+        }
+
+
+        return conditions.Count > 0 ? string.Join(" AND ", conditions) : "";
+    }
+
+    private ProductListItemDto MapToProductListItem(Dictionary<string, object> data)
+    {
+        return new ProductListItemDto(
+            GetStringValue(data, "ItemCode"),
+            GetStringValue(data, "ItemDescription"),
+            GetStringValue(data, "ProductAtt01Desc"), // Brand
+            GetStringValue(data, "ProductHierarchyLevel01"), // Category
+            GetStringValue(data, "SrbDepo"), // StockQuantity
+            GetStringValue(data, "ProductTypeDescription"),
+            GetBoolValue(data, "IsBlocked"),
+            GetIntValue(data, "ItemDimTypeCode") > 0 // HasVariants
+        );
+    }
+
+    private string BuildDisplayName(Dictionary<string, object> data)
+    {
+        var code = GetStringValue(data, "ItemCode");
+        var description = GetStringValue(data, "ItemDescription");
+        var brand = GetStringValue(data, "ProductAtt01Desc");
+
+        var displayName = $"{code} - {description}";
+        if (!string.IsNullOrWhiteSpace(brand))
+        {
+            displayName += $" - {brand}";
+        }
+
+        return displayName;
+    }
+
+    // JSON data'dan değer çekme yardımcı metodları
+    private string GetStringValue(Dictionary<string, object> data, string key)
+    {
+        return data.TryGetValue(key, out var value) ? value?.ToString() ?? "" : "";
+    }
+
+    private int GetIntValue(Dictionary<string, object> data, string key)
+    {
+        if (data.TryGetValue(key, out var value))
+        {
+            return value switch
+            {
+                int intValue => intValue,
+                decimal decValue => (int)decValue,
+                string strValue when int.TryParse(strValue, out var parsed) => parsed,
+                _ => 0
+            };
+        }
+        return 0;
+    }
+
+    private bool GetBoolValue(Dictionary<string, object> data, string key)
+    {
+        if (data.TryGetValue(key, out var value))
+        {
+            return value switch
+            {
+                bool boolValue => boolValue,
+                string strValue when bool.TryParse(strValue, out var parsed) => parsed,
+                int intValue => intValue != 0,
+                decimal decValue => decValue != 0,
+                _ => false
+            };
+        }
+        return false;
+    }
+
+    public Task<NebimGenericResponseDto> RunProcedureAsync(NebimProcedureRequestDto procRequest)
+    {
+        throw new NotImplementedException();
     }
 }

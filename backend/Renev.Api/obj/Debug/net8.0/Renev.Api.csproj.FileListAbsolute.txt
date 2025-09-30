@@ -147,10 +147,10 @@ C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\ne
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\staticwebassets.build.json.cache
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\staticwebassets.development.json
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\staticwebassets.build.endpoints.json
+C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\Renev.Api.csproj.Up2Date
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\Renev.Api.dll
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\refint\Renev.Api.dll
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\Renev.Api.pdb
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\Renev.Api.genruntimeconfig.cache
 C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\ref\Renev.Api.dll
-C:\Users\GulNihal\source\repos\nhlp\renev-project\backend\Renev.Api\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt

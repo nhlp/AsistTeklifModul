@@ -15,13 +15,6 @@ public class NebimSettingsValidator : IValidateOptions<NebimV3Settings>
             failures.Add("BaseUrl must be a valid absolute URL");
         }
 
-        // Password strength check (optional)
-        //if (options.Password.Length < 3)
-        //{
-          //  failures.Add("Password should be at least 3 characters long");
-        //}
-
-        // Database name validation
         if (string.IsNullOrWhiteSpace(options.DatabaseName))
         {
             failures.Add("DatabaseName cannot be empty");

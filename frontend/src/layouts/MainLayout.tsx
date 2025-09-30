@@ -1,5 +1,6 @@
 // src/layouts/MainLayout.tsx
 import React, { useState } from 'react';
+import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
     AppBar, Box, Toolbar, Typography, Button, CssBaseline, Drawer,
@@ -70,6 +71,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     };
 
     const menuItems: MenuItem[] = [
+             {
+            text: 'Audit Loglar',
+            path: '/audit-logs',
+            icon: <ListAltIcon />
+        },
         {
             text: 'Ana Sayfa',
             path: '/',
@@ -81,6 +87,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             subItems: [
                 { text: 'Müşteri Listesi', path: '/customers', icon: <Group /> },
                 { text: 'Yeni Müşteri', path: '/customers/create', icon: <PersonAdd /> },
+                { text: 'Yeni Müşteri Adayı', path: '/customers/prospects/create', icon: <PersonAdd /> },
+
                 { text: 'Müşteri Profilleri', path: '/customers/profiles', icon: <Person /> },
                 { text: 'Müşteri Raporları', path: '/customers/reports', icon: <Assessment /> }
             ]
@@ -225,6 +233,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                         {menuItems.map((item) => (
                             <React.Fragment key={item.text}>
                                 <ListItem disablePadding>
+
                                     <ListItemButton
                                         selected={isMenuItemActive(item)}
                                         onClick={() => {
