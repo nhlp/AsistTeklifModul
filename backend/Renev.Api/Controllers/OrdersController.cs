@@ -1,0 +1,256 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Renev.Api.Dtos;
+using Renev.Api.Services;
+using System.Security.Claims;
+
+namespace Renev.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class OrdersController : ControllerBase
+{
+    private readonly IOrderService _orderService;
+    private readonly ILogger<OrdersController> _logger;
+
+    public OrdersController(
+        IOrderService orderService,
+        ILogger<OrdersController> logger)
+    {
+        _orderService = orderService;
+        _logger = logger;
+    }
+
+    private string GetUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "system";
+
+    /// <summary>
+    /// Yeni sipariş oluştur
+    /// </summary>
+    [HttpPost]
+    public async Task<ActionResult<OrderDetailDto>> CreateOrder([FromBody] CreateOrderDto dto)
+    {
+        try
+        {
+            if (!dto.IsValid())
+            {
+                return BadRequest(new { message = "Sipariş en az 1 satır içermelidir." });
+            }
+
+            var userId = GetUserId();
+            var order = await _orderService.CreateOrderAsync(dto, userId);
+
+            _logger.LogInformation("Order created: {OrderId} by user {UserId}", order.Id, userId);
+
+            return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, order);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating order");
+            return StatusCode(500, new { message = "Sipariş oluşturulurken hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş detayını getir
+    /// </summary>
+    [HttpGet("{id}")]
+    public async Task<ActionResult<OrderDetailDto>> GetOrderById(Guid id)
+    {
+        try
+        {
+            var order = await _orderService.GetOrderByIdAsync(id);
+            return Ok(order);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = $"Sipariş bulunamadı: {id}" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting order {OrderId}", id);
+            return StatusCode(500, new { message = "Sipariş getirilirken hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş ara/filtrele
+    /// </summary>
+    [HttpGet("search")]
+    public async Task<ActionResult<OrderSearchResultDto>> SearchOrders([FromQuery] OrderSearchFilterDto filter)
+    {
+        try
+        {
+            var result = await _orderService.SearchOrdersAsync(filter);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error searching orders");
+            return StatusCode(500, new { message = "Sipariş arama sırasında hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş güncelle
+    /// </summary>
+    [HttpPut("{id}")]
+    public async Task<ActionResult<OrderDetailDto>> UpdateOrder(Guid id, [FromBody] UpdateOrderDto dto)
+    {
+        try
+        {
+            if (id != dto.Id)
+            {
+                return BadRequest(new { message = "ID uyumsuzluğu." });
+            }
+
+            var userId = GetUserId();
+            var order = await _orderService.UpdateOrderAsync(dto, userId);
+
+            return Ok(order);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = $"Sipariş bulunamadı: {id}" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating order {OrderId}", id);
+            return StatusCode(500, new { message = "Sipariş güncellenirken hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş sil
+    /// </summary>
+    [HttpDelete("{id}")]
+    public async Task<ActionResult> DeleteOrder(Guid id)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var success = await _orderService.DeleteOrderAsync(id, userId);
+
+            if (!success)
+            {
+                return NotFound(new { message = $"Sipariş bulunamadı: {id}" });
+            }
+
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting order {OrderId}", id);
+            return StatusCode(500, new { message = "Sipariş silinirken hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş durumu değiştir
+    /// </summary>
+    [HttpPost("change-status")]
+    public async Task<ActionResult<OrderDetailDto>> ChangeStatus([FromBody] ChangeOrderStatusDto dto)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var order = await _orderService.ChangeOrderStatusAsync(dto, userId);
+
+            return Ok(order);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = $"Sipariş bulunamadı: {dto.OrderId}" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error changing order status");
+            return StatusCode(500, new { message = "Sipariş durumu değiştirilirken hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Siparişi Nebim'e gönder
+    /// </summary>
+    [HttpPost("{id}/sync-to-nebim")]
+    public async Task<ActionResult<NebimOrderResponseDto>> SyncToNebim(Guid id)
+    {
+        try
+        {
+            var result = await _orderService.SyncOrderToNebimAsync(id);
+
+            if (!result.Success)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = $"Sipariş bulunamadı: {id}" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error syncing order {OrderId} to Nebim", id);
+            return StatusCode(500, new { message = "Nebim senkronizasyonu sırasında hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Nebim'e senkronize edilmemiş siparişler
+    /// </summary>
+    [HttpGet("unsynced")]
+    public async Task<ActionResult<List<OrderListItemDto>>> GetUnsyncedOrders()
+    {
+        try
+        {
+            var orders = await _orderService.GetUnsyncedOrdersAsync();
+            return Ok(orders);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting unsynced orders");
+            return StatusCode(500, new { message = "Senkronize edilmemiş siparişler getirilirken hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Sipariş hesaplama (kaydetmeden önce test için)
+    /// </summary>
+    [HttpPost("calculate")]
+    public async Task<ActionResult<OrderCalculationDto>> CalculateOrder([FromBody] CreateOrderDto dto)
+    {
+        try
+        {
+            var calculation = await _orderService.CalculateOrderAsync(dto);
+            return Ok(calculation);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error calculating order");
+            return StatusCode(500, new { message = "Sipariş hesaplaması sırasında hata oluştu." });
+        }
+    }
+
+    /// <summary>
+    /// Müşterinin siparişlerini getir
+    /// </summary>
+    [HttpGet("customer/{customerId}")]
+    public async Task<ActionResult<List<OrderListItemDto>>> GetCustomerOrders(
+        Guid customerId,
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 50)
+    {
+        try
+        {
+            var orders = await _orderService.GetCustomerOrdersAsync(customerId, skip, take);
+            return Ok(orders);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting customer orders for {CustomerId}", customerId);
+            return StatusCode(500, new { message = "Müşteri siparişleri getirilirken hata oluştu." });
+        }
+    }
+}

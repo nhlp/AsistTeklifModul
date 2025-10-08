@@ -5,6 +5,7 @@ namespace Renev.Api.Domain.Entities;
 public class CustomerAddress
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? NebimPostalAddressId { get; set; }
     public string AddressTypeCode { get; set; } = "2"; // 1: Ev, 2: İş, 3: Merkez Ofis
     [MaxLength(10)]
     public string CountryCode { get; set; } = "TR";

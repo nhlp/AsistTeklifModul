@@ -26,7 +26,7 @@ const CustomerType = {
     KonsinyeBayi: 2,
     YurtDisiMusteri: 3,
     YurtDisiBayi: 4,
-    PerakendeMusteri: 100,
+  //  PerakendeMusteri: 100,
 } as const;
 
 const CommunicationType = {
@@ -53,7 +53,7 @@ const CustomerTypeLabels = {
     [CustomerType.KonsinyeBayi]: 'Konsinye Bayi',
     [CustomerType.YurtDisiMusteri]: 'Yurt Dışı Müşteri',
     [CustomerType.YurtDisiBayi]: 'Yurt Dışı Bayi',
-    [CustomerType.PerakendeMusteri]: 'Perakende Müşteri (Gerçek Kişi)',
+    //[CustomerType.PerakendeMusteri]: 'Perakende Müşteri (Gerçek Kişi)',
 } as const;
 
 const AddressTypeLabels = {
@@ -131,7 +131,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
 
     // --- State'ten Türetilen Değişkenler ---
     const isProspect = isEditMode ? formData.isProspect : isProspectCreateMode;
-    const isRealPerson = formData.customerType === CustomerType.PerakendeMusteri;
+   // const isRealPerson = formData.customerType === CustomerType.PerakendeMusteri;
     
     // Dinamik başlık ve buton metinleri
     const pageTitle = isEditMode
@@ -264,17 +264,12 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
     };
 
     const validateForm = () => {
-        if (isRealPerson) {
-            if (!formData.firstName.trim() || !formData.lastName.trim()) {
-                setError('Gerçek kişi için ad ve soyad zorunludur.');
-                return false;
-            }
-        } else {
+   
             if (!formData.currAccDescription.trim()) {
                 setError('Firma unvanı zorunludur.');
                 return false;
             }
-        }
+     
 
         const hasValidCommunication = formData.communications.some(c => c.commAddress.trim());
         if (!hasValidCommunication) {
@@ -405,38 +400,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                 </Select>
                             </FormControl>
 
-                            {isRealPerson ? (
-                                <>
-                                    <TextField 
-                                        name="firstName" 
-                                        label="Ad*" 
-                                        value={formData.firstName} 
-                                        onChange={handleInputChange} 
-                                        margin="normal" 
-                                        fullWidth 
-                                        required 
-                                    />
-                                    <TextField 
-                                        name="lastName" 
-                                        label="Soyad*" 
-                                        value={formData.lastName} 
-                                        onChange={handleInputChange} 
-                                        margin="normal" 
-                                        fullWidth 
-                                        required 
-                                    />
-                                    <TextField
-                                        name="identityNum"
-                                        label="TC Kimlik No"
-                                        value={formData.identityNum}
-                                        onChange={handleInputChange}
-                                        margin="normal"
-                                        fullWidth
-                                        inputProps={{ maxLength: 11 }}
-                                        helperText="11 haneli TC Kimlik numarası"
-                                    />
-                                </>
-                            ) : (
+             
                                 <TextField 
                                     name="currAccDescription" 
                                     label="Firma Unvanı*" 
@@ -446,10 +410,10 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                     fullWidth 
                                     required 
                                 />
-                            )}
+                      
 
                             {/* Vergi bilgileri sadece gerçek müşteriler ve prospect olmayanlar için */}
-                            {!isProspect && !isRealPerson && (
+                            {!isProspect &&  (
                                 <>
                                     <TaxOfficeAutocomplete
                                         value={formData.taxOffice}

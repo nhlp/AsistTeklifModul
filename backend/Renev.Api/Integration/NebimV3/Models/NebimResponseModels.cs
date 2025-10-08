@@ -1,5 +1,6 @@
 // Dosya: Integration/NebimV3/Models/NebimResponseModels.cs
 
+using Renev.Api.Dtos;
 using System.Text.Json.Serialization;
 
 // GÜNCELLENDİ: Namespace, dosyanın konumuyla uyumlu hale getirildi.
@@ -32,6 +33,7 @@ public class CustomerActionResponse
 
     [JsonPropertyName("message")]
     public string? Message { get; set; }
+    public List<NebimPostalAddressDto>? PostalAddresses { get; set; }
 }
 
 // Hata yanıtları için model (NebimApiException tarafından kullanılır)

@@ -22,5 +22,7 @@ public interface INebimV3Service
     // YENİ: Ürün autocomplete için
     Task<List<ProductAutocompleteDto>> GetProductAutocompleteAsync(string searchTerm, int maxResults = 20);
     Task<NebimGenericResponseDto> RunProcedureAsync(NebimProcedureRequestDto procRequest);
-
+    // Sipariş için Nebim metodları
+    Task<NebimOrderResponseDto> CreateOrderInNebimAsync(NebimOrderRequestDto orderRequest);
+    Task<List<NebimPostalAddressDto>> GetCustomerPostalAddressesAsync(string currAccCode);
 }

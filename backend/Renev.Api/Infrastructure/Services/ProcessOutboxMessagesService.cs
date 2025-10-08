@@ -117,24 +117,30 @@ public class ProcessOutboxMessagesService : BackgroundService
         }
     }
 
-    private async Task<bool> ProcessCustomerCreated(OutboxMessage message, INebimV3Service nebimService, RenevDbContext dbContext, CancellationToken stoppingToken)
+    private async Task<bool> ProcessCustomerCreated(OutboxMessage message, INebimV3Service nebimService,   RenevDbContext dbContext,   CancellationToken stoppingToken)
     {
         var content = JsonDocument.Parse(message.Content);
-        if (!content.RootElement.TryGetProperty("Id", out var idElement) || !idElement.TryGetGuid(out var customerId))
+        if (!content.RootElement.TryGetProperty("Id", out var idElement) ||
+            !idElement.TryGetGuid(out var customerId))
         {
             message.Error = $"Outbox message {message.Id} content does not contain a valid 'Id'.";
             _logger.LogError(message.Error);
-            return true; // Mesaj bozuk, tekrar deneme.
+            return true;
         }
 
-        var customer = await dbContext.Customers.Include(c => c.Addresses).Include(c => c.Communications).FirstOrDefaultAsync(c => c.Id == customerId, stoppingToken);
+        var customer = await dbContext.Customers
+            .Include(c => c.Addresses)
+            .Include(c => c.Communications)
+            .FirstOrDefaultAsync(c => c.Id == customerId, stoppingToken);
+
         if (customer == null)
         {
             message.Error = $"İlgili müşteri (ID: {customerId}) veritabanında bulunamadı.";
             _logger.LogWarning(message.Error);
-            return true; // Müşteri yok, tekrar deneme.
+            return true;
         }
 
+        // 1. Müşteriyi Nebim'e gönder
         var result = await nebimService.CreateCustomerAsync(customer);
 
         if (result is { Success: true, Data.CurrAccCode: not null })
@@ -143,7 +149,74 @@ public class ProcessOutboxMessagesService : BackgroundService
             customer.IsSyncedWithNebim = true;
             customer.LastNebimSyncAt = DateTime.UtcNow;
             customer.LastNebimSyncError = null;
-            _logger.LogInformation("Customer {CustomerId} created in Nebim. New CurrAccCode: {NebimCode}", customerId, result.Data.CurrAccCode);
+
+            _logger.LogInformation("Customer {CustomerId} created in Nebim with CurrAccCode: {CurrAccCode}",
+                customerId, result.Data.CurrAccCode);
+
+            // ✨ 2. YENİ: Response'tan PostalAddress ID'lerini al
+            if (result.Data.PostalAddresses != null && result.Data.PostalAddresses.Any())
+            {
+                var nebimAddresses = result.Data.PostalAddresses;
+
+                _logger.LogInformation("=== ADDRESS MATCHING DEBUG ===");
+                _logger.LogInformation("Received {Count} postal addresses from Nebim response", nebimAddresses.Count);
+                _logger.LogInformation("Local customer has {Count} addresses", customer.Addresses.Count);
+
+                // 3. Adres eşleştirmesi yap
+                foreach (var customerAddress in customer.Addresses)
+                {
+                    if (string.IsNullOrWhiteSpace(customerAddress.Address))
+                    {
+                        _logger.LogWarning("Skipping empty address: {AddressId}", customerAddress.Id);
+                        continue;
+                    }
+
+                    // Adres metnine göre eşleştir
+                    var matchingNebimAddress = nebimAddresses.FirstOrDefault(na =>
+                        !string.IsNullOrWhiteSpace(na.Address) &&
+                        na.Address.Trim().Equals(customerAddress.Address.Trim(), StringComparison.OrdinalIgnoreCase)
+                    );
+
+                    if (matchingNebimAddress != null)
+                    {
+                        customerAddress.NebimPostalAddressId = matchingNebimAddress.PostalAddressID;
+
+                        _logger.LogInformation(
+                            "✅ MATCHED: LocalID={LocalId}, NebimID={NebimId}, Type={Type}, Address={Address}",
+                            customerAddress.Id,
+                            matchingNebimAddress.PostalAddressID,
+                            matchingNebimAddress.AddressTypeCode,
+                            customerAddress.Address.Substring(0, Math.Min(50, customerAddress.Address.Length))
+                        );
+                    }
+                    else
+                    {
+                        _logger.LogWarning(
+                            "❌ NO MATCH for LocalAddressID: {AddressId}, Address: {Address}",
+                            customerAddress.Id,
+                            customerAddress.Address.Substring(0, Math.Min(50, customerAddress.Address.Length))
+                        );
+
+                        // Debug: Nebim adreslerini göster
+                        _logger.LogWarning("Available Nebim addresses:");
+                        foreach (var na in nebimAddresses)
+                        {
+                            _logger.LogWarning("  - {Address}", na.Address.Substring(0, Math.Min(50, na.Address.Length)));
+                        }
+                    }
+                }
+
+                _logger.LogInformation("=== END ADDRESS MATCHING ===");
+            }
+            else
+            {
+                _logger.LogWarning("No postal addresses in Nebim response for customer {CurrAccCode}",
+                    result.Data.CurrAccCode);
+            }
+
+            // 4. Değişiklikleri kaydet
+            await dbContext.SaveChangesAsync(stoppingToken);
+
             return true;
         }
         else
@@ -151,11 +224,11 @@ public class ProcessOutboxMessagesService : BackgroundService
             var errorMessage = result?.Message ?? "Nebim'den yanıt alınamadı veya yanıt boş.";
             message.Error = errorMessage;
             customer.LastNebimSyncError = errorMessage;
-            _logger.LogError("Failed to create customer {CustomerId} in Nebim: {Error}", customerId, errorMessage);
+            _logger.LogError("Failed to create customer {CustomerId} in Nebim: {Error}",
+                customerId, errorMessage);
             return false;
         }
     }
-
     private async Task<bool> ProcessCustomerUpdated(OutboxMessage message, INebimV3Service nebimService, RenevDbContext dbContext, CancellationToken stoppingToken)
     {
         var content = JsonDocument.Parse(message.Content);

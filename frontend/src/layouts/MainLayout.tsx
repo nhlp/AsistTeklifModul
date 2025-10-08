@@ -97,8 +97,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             text: 'Siparişler',
             icon: <ShoppingCart />,
             subItems: [
-                { text: 'Sipariş', path: '/orders', icon: <ShoppingBag /> },
-                { text: 'Sipariş Onaylama', path: '/orders/new', icon: <ShoppingCart /> },
+                { text: 'Sipariş Listesi', path: '/orders', icon: <ShoppingBag /> },
+                { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart /> },
                 { text: 'Sipariş Yazdır', path: '/orders/new', icon: <Print /> },
                 { text: 'Sipariş Raporları', path: '/orders/reports', icon: <Assessment /> },
                 { text: 'Kargo Takibi', path: '/orders/shipping', icon: <LocalShipping /> }

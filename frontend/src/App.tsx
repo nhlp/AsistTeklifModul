@@ -8,11 +8,12 @@ import MainLayout from './layouts/MainLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import CustomerListPage from './pages/Customers/CustomerListPage';
-import ProspectCreatePage from './pages/Customers/ProspectCreatePage'; 
+import ProspectCreatePage from './pages/Customers/ProspectCreatePage';
 import CustomerFormPage from './pages/Customers/CustomerFormPage';
-import ProductSearchPage from './pages/Products/ProductSearchPage'; 
+import ProductSearchPage from './pages/Products/ProductSearchPage';
 import AuditLogsPage from './pages/AuditLogsPage';
-
+import OrderCreatePage from './pages/Orders/OrderCreatePage';
+import OrderListPage from './pages/Orders/OrderListPage';
 
 export default function App() {
   return (
@@ -20,7 +21,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           {/* Public */}
-          <Route path="/login" element={<LoginPage/>} />
+          <Route path="/login" element={<LoginPage />} />
 
           {/* Protected */}
           <Route
@@ -33,15 +34,45 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-           <Route 
-           path="/audit-logs" 
-           element={
-             <ProtectedRoute>
+          <Route
+            path="/audit-logs"
+            element={
+              <ProtectedRoute>
                 <MainLayout>
-                  <AuditLogsPage /> 
-                    </MainLayout>
+                  <AuditLogsPage />
+                </MainLayout>
               </ProtectedRoute>
-              } />
+            } />
+          <Route
+            path="/orders/new"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <OrderCreatePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders/edit/:id"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <OrderCreatePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <OrderListPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/customers"
             element={

@@ -339,8 +339,11 @@ const stats = useMemo(() => {
             setLoading(true);
             setError(null);
             
-            const response = await api.get<Customer[]>('/api/customers');
-            setCustomers(response.data);
+         
+            const response = await api.get('/api/customers');
+             // Gelen nesnenin içindeki 'customers' dizisini al ve state'e ata.
+            // Eğer 'customers' propertysi yoksa, güvenlik için boş bir dizi ata.
+            setCustomers(response.data.customers || []);
         } catch (err: any) {
             console.error('API hatası:', err);
             

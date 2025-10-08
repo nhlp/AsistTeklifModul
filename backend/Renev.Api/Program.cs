@@ -177,7 +177,7 @@ try
     });
     
     builder.Services.AddScoped<INebimV3Service, NebimV3Service>();
-
+    builder.Services.AddScoped<IOrderService, OrderService>();
     var app = builder.Build();
 
     // ================== Global exception handler ==================

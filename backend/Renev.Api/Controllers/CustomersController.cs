@@ -25,40 +25,77 @@ public class CustomersController : ControllerBase
         _context = context;
         _logger = logger;
     }
-
+    /// <summary>
+    /// Müşteri arama - sadece searchTerm'e göre filtrele
+    /// </summary>
+    /// <summary>
+    /// Müşterileri arama, filtreleme ve sayfalama
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<CustomerDto>>> GetCustomers([FromQuery] bool? isProspect = null)
+    public async Task<ActionResult> GetCustomers(
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] bool? isProspect = null,
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 50)
     {
-        var query = _context.Customers
-            .Where(c => !c.IsDeleted);
-
-        // Prospect filtreleme
-        if (isProspect.HasValue)
+        try
         {
-            query = query.Where(c => c.IsProspect == isProspect.Value);
+            var query = _context.Customers
+                .Where(c => !c.IsDeleted)
+                .AsQueryable();
+
+            // 1. Prospect FİLTRESİ
+            if (isProspect.HasValue)
+            {
+                query = query.Where(c => c.IsProspect == isProspect.Value);
+            }
+
+            // 2. ARAMA FİLTRESİ
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                var term = searchTerm.ToLower();
+                query = query.Where(c =>
+                    (c.CurrAccCode != null && c.CurrAccCode.ToLower().Contains(term)) ||
+                    c.CurrAccDescription.ToLower().Contains(term) ||
+                    (c.FirstName != null && c.FirstName.ToLower().Contains(term)) ||
+                    (c.LastName != null && c.LastName.ToLower().Contains(term))
+                );
+            }
+
+            // Toplam sayıyı filtrelemeden sonra alıyoruz
+            var totalCount = await query.CountAsync();
+
+            // Sayfalama ve sıralama
+            var customers = await query
+                .OrderBy(c => c.CurrAccDescription) // veya .OrderByDescending(c => c.CreatedAt)
+                .Skip(skip)
+                .Take(take)
+                .Select(c => new CustomerDto(
+                    c.Id,
+                    c.CurrAccCode,
+                    c.ProspectCode,
+                    c.CurrAccDescription,
+                    c.CustomerType,
+                    c.FirstName,
+                    c.LastName,
+                    c.Email,
+                    c.IsProspect,
+                    c.CreatedAt,
+                    c.Communications.Select(comm => new CustomerCommunicationDto(
+                        comm.CommAddress,
+                        comm.CommunicationType
+                    )).ToList()
+                ))
+                .ToListAsync();
+
+            return Ok(new { customers, totalCount, skip, take });
         }
-
-        return await query
-            .OrderByDescending(c => c.CreatedAt)
-            .Select(c => new CustomerDto(
-                c.Id,
-                c.CurrAccCode,
-                c.ProspectCode,
-                c.CurrAccDescription ?? string.Empty,
-                c.CustomerType,
-                c.FirstName,
-                c.LastName,
-                c.Email,
-                c.IsProspect,
-                c.CreatedAt,
-                c.Communications.Select(comm => new CustomerCommunicationDto(
-                    comm.CommAddress,
-                    comm.CommunicationType
-                )).ToList()
-            ))
-            .ToListAsync();
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting customers");
+            return StatusCode(500, new { message = "Müşteri listesi alınamadı." });
+        }
     }
-
     [HttpGet("{id}")]
     public async Task<ActionResult<CustomerDetailDto>> GetCustomer(Guid id)
     {
@@ -347,23 +384,33 @@ public class CustomersController : ControllerBase
     }
 
     // YENİ: Müşteri adayını müşteriye dönüştür
+    // YENİ: Müşteri adayını müşteriye dönüştür
     [HttpPost("convert-to-customer/{id}")]
     public async Task<IActionResult> ConvertProspectToCustomer(Guid id, ConvertProspectToCustomerDto dto)
     {
         var prospect = await _context.Customers
-        .Include(c => c.Addresses)  // : Adresleri de yükle
-        .Include(c => c.Communications)  // : İletişim bilgilerini de yükle
-        .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+            .Include(c => c.Addresses)
+            .Include(c => c.Communications)
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (prospect == null)
         {
             return NotFound("Müşteri adayı bulunamadı.");
         }
 
-        if (prospect.CurrAccCode==null)
+        // ✅ DÜZELTİLDİ: CurrAccCode VARSA zaten müşteridir
+        if (!string.IsNullOrEmpty(prospect.CurrAccCode))
         {
-            return BadRequest("Bu kayıt zaten bir müşteri.");
+            return BadRequest(new
+            {
+                message = "Bu kayıt zaten bir müşteri.",
+                detail = $"Nebim kodu: {prospect.CurrAccCode}",
+                currAccCode = prospect.CurrAccCode
+            });
         }
+
+
+        // Adres kontrolü
         if (prospect.Addresses == null || !prospect.Addresses.Any(a => !string.IsNullOrWhiteSpace(a.Address)))
         {
             return BadRequest(new
@@ -372,6 +419,8 @@ public class CustomersController : ControllerBase
                 detail = "Lütfen önce müşteri adayını düzenleyerek adres bilgisi ekleyin."
             });
         }
+
+        // İletişim kontrolü
         if (prospect.Communications == null || !prospect.Communications.Any(c => !string.IsNullOrWhiteSpace(c.CommAddress)))
         {
             return BadRequest(new
@@ -380,9 +429,10 @@ public class CustomersController : ControllerBase
                 detail = "Lütfen önce müşteri adayını düzenleyerek e-posta veya telefon ekleyin."
             });
         }
+
         try
         {
-            // YENİ: Eğer yeni adres gelmişse ekle
+            // YENİ adres ekle (gelmişse)
             if (dto.Address != null && !string.IsNullOrWhiteSpace(dto.Address.Address))
             {
                 var newAddress = new CustomerAddress
@@ -398,7 +448,7 @@ public class CustomersController : ControllerBase
                 await _context.CustomerAddresses.AddAsync(newAddress);
             }
 
-            // Son kontrol: Adres var mı?
+            // Son adres kontrolü
             var addressCount = await _context.CustomerAddresses
                 .CountAsync(a => a.CustomerId == id && !string.IsNullOrWhiteSpace(a.Address));
 
@@ -410,16 +460,17 @@ public class CustomersController : ControllerBase
                     detail = "Lütfen adres ekleyiniz."
                 });
             }
+
             // Prospect'i müşteriye dönüştür
             prospect.IsProspect = false;
-            prospect.ProspectCode = null; // Prospect kodunu temizle
+            prospect.ProspectCode = null;
             prospect.TaxOffice = dto.TaxOffice?.Trim();
             prospect.TaxNumber = dto.TaxNumber?.Trim();
             prospect.MersisNum = dto.MersisNum?.Trim();
             prospect.CreditLimit = dto.CreditLimit;
             prospect.UpdatedAt = DateTime.UtcNow;
 
-            // Nebim'e gönder
+            // Nebim'e gönder (CurrAccCode oluşturulacak)
             var outboxMessage = new OutboxMessage
             {
                 Type = "CustomerCreated",
@@ -429,21 +480,25 @@ public class CustomersController : ControllerBase
 
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Prospect {ProspectId} converted to Customer", id);
+            _logger.LogInformation("Prospect {ProspectId} converted to Customer successfully", id);
 
             return Ok(new
             {
-                message = "Müşteri adayı başarıyla müşteriye dönüştürüldü.",
-                id = prospect.Id
+                message = "Müşteri adayı başarıyla müşteriye dönüştürüldü ve Nebim'e gönderildi.",
+                id = prospect.Id,
+                note = "Nebim kodu birkaç saniye içinde oluşturulacaktır."
             });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting prospect {ProspectId}", id);
-            return StatusCode(500, new { message = "Dönüştürme işlemi sırasında hata oluştu.", detail = ex.Message });
+            return StatusCode(500, new
+            {
+                message = "Dönüştürme işlemi sırasında hata oluştu.",
+                detail = ex.Message
+            });
         }
     }
-
     // Yardımcı metod: Prospect kodu üret
     private async Task<string> GenerateProspectCodeAsync()
     {

@@ -100,3 +100,12 @@ public record ConvertProspectToCustomerDto(
     string? WholeSalePriceGroupCode,
     CustomerAddressDto? Address
 );
+
+// Nebim'den dönen PostalAddress bilgileri
+public record NebimPostalAddressDto(
+    Guid PostalAddressID,
+    string Address,
+    string AddressTypeCode,
+    string? CityCode,
+    string? DistrictCode
+);
