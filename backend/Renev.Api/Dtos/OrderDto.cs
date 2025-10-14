@@ -80,6 +80,7 @@ public record CreateOrderDto(
 }
 
 // Sipariş detay DTO (tüm bilgilerle)
+
 public record OrderDetailDto(
     Guid Id,
     string? OrderNumber,
@@ -110,16 +111,20 @@ public record OrderDetailDto(
     DateTime? LastNebimSyncAt,
     string? LastNebimSyncError,
     string? NebimOrderId,
+
+    // Onay/Red Bilgileri
     DateTime? ApprovedAt,
-    string? ApprovedBy,
+    string? ApprovedBy,        //  string (username)
     DateTime? RejectedAt,
-    string? RejectedBy,
+    string? RejectedBy,        //  string (username)
     string? RejectionReason,
 
+    // Sistem Bilgileri
     DateTime CreatedAt,
-    string CreatedBy,
+    string CreatedBy,          //  string (username)
     DateTime? UpdatedAt,
-    string? UpdatedBy,
+    string? UpdatedBy,         //  string (username)
+
     List<OrderLineDto> OrderLines
 );
 
@@ -227,7 +232,7 @@ public record NebimOrderLineDto(
     string? UsedBarcode,
     decimal Qty1,
     decimal LDisRate1, // Satır iskonto %
-    decimal PriceVI, // Fiyat (KDV Dahil)
+    string PriceVI, // Fiyat (KDV Dahil)
     string? LineDescription
 );
 

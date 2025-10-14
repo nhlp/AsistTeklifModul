@@ -991,7 +991,7 @@ export default function OrderListPage() {
                                                                                                         <IconButton
                                                                                                             size="small"
                                                                                                             color="error"
-                                                                                                            disabled={order.status===0} 
+                                                                                                                disabled={!!order.orderNumber || order.status === 0}
                                                                                                            onClick={() => {
                                                                 setOrderToDelete(order);
                                                                 setDeleteDialogOpen(true);
@@ -1036,268 +1036,632 @@ export default function OrderListPage() {
                 </>
             )}
 
-            {/* Detay Modal */}
-            <Dialog open={viewModalOpen} onClose={() => setViewModalOpen(false)} maxWidth="lg" fullWidth>
-                <DialogTitle sx={{ pb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Typography variant="h6">Sipariş Detayları</Typography>
-                        {selectedOrder && (
-                            <Chip
-                                label={getStatusText(selectedOrder.status)}
-                                color={getStatusColor(selectedOrder.status)}
-                                size="small"
-                            />
-                        )}
-                    </Box>
-                </DialogTitle>
-                <DialogContent dividers>
-                    {modalLoading ? (
-                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                            <CircularProgress />
+
+
+{/* DETAY MODAL */}
+<Dialog 
+  open={viewModalOpen} 
+  onClose={() => setViewModalOpen(false)} 
+  maxWidth="xl" 
+  fullWidth
+  PaperProps={{
+    sx: {
+      minHeight: '90vh',
+      maxHeight: '90vh'
+    }
+  }}
+>
+  <DialogTitle sx={{ pb: 1, bgcolor: 'primary.main', color: 'white' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Assignment fontSize="large" />
+        <Box>
+          <Typography variant="h5" fontWeight="bold">
+            Sipariş Detayları
+          </Typography>
+          <Typography variant="body2" sx={{ opacity: 0.9 }}>
+            {selectedOrder?.orderNumber || 'Sipariş Numarası Bekleniyor'}
+          </Typography>
+        </Box>
+      </Box>
+      {selectedOrder && (
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Chip
+            label={getStatusText(selectedOrder.status)}
+            color={getStatusColor(selectedOrder.status)}
+            sx={{ 
+              fontWeight: 'bold',
+              color: 'white',
+              bgcolor: 'rgba(255,255,255,0.2)',
+              backdropFilter: 'blur(10px)'
+            }}
+          />
+          {selectedOrder.isSyncedWithNebim ? (
+            <Chip
+              icon={<SyncIcon />}
+              label="Nebim'de"
+              sx={{ 
+                fontWeight: 'bold',
+                color: 'white',
+                bgcolor: 'rgba(76, 175, 80, 0.3)',
+                backdropFilter: 'blur(10px)'
+              }}
+            />
+          ) : (
+            <Chip
+              icon={<Warning />}
+              label="Nebim Bekliyor"
+              sx={{ 
+                fontWeight: 'bold',
+                color: 'white',
+                bgcolor: 'rgba(255, 152, 0, 0.3)',
+                backdropFilter: 'blur(10px)'
+              }}
+            />
+          )}
+        </Box>
+      )}
+    </Box>
+  </DialogTitle>
+
+  <DialogContent dividers sx={{ p: 0 }}>
+    {modalLoading ? (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+        <CircularProgress size={60} />
+        <Typography sx={{ ml: 2 }} variant="h6">Yükleniyor...</Typography>
+      </Box>
+    ) : selectedOrder && (
+      <Grid container spacing={0} sx={{ height: '100%' }}>
+        {/* SOL PANEL - Genel Bilgiler */}
+        <Grid item xs={12} md={4} sx={{ borderRight: 1, borderColor: 'divider', bgcolor: 'grey.50' }}>
+          <Box sx={{ p: 3 }}>
+            {/* Müşteri Bilgileri */}
+            <Card sx={{ mb: 2, boxShadow: 2 }}>
+              <CardContent>
+                <Typography variant="overline" color="text.secondary" fontWeight="bold">
+                  👤 MÜŞTERİ BİLGİLERİ
+                </Typography>
+                <Divider sx={{ my: 1 }} />
+                <Stack spacing={1.5}>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      Müşteri Kodu
+                    </Typography>
+                    <Typography variant="h6" fontWeight="bold" color="primary">
+                      {selectedOrder.customerCode}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      Müşteri Adı
+                    </Typography>
+                    <Typography variant="body1" fontWeight="600">
+                      {selectedOrder.customerName}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </CardContent>
+            </Card>
+
+            {/* Sipariş Bilgileri */}
+            <Card sx={{ mb: 2, boxShadow: 2 }}>
+              <CardContent>
+                <Typography variant="overline" color="text.secondary" fontWeight="bold">
+                  📋 SİPARİŞ BİLGİLERİ
+                </Typography>
+                <Divider sx={{ my: 1 }} />
+                <List dense disablePadding>
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Event fontSize="small" color="action" />
+                          <Typography variant="body2">Sipariş Tarihi</Typography>
                         </Box>
-                    ) : selectedOrder && (
-                        <Grid container spacing={3}>
-                            {/* Temel Bilgiler */}
-                            <Grid item xs={12} md={6}>
-                                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                    Sipariş Bilgileri
-                                </Typography>
-                                <List dense>
-                                    <ListItem>
-                                        <ListItemText
-                                            primary={selectedOrder.orderNumber || 'Sipariş No Yok'}
-                                            secondary="Sipariş Numarası"
-                                        />
-                                    </ListItem>
-                                    <ListItem>
-                                        <ListItemText
-                                            primary={`${selectedOrder.customerCode} - ${selectedOrder.customerName}`}
-                                            secondary="Müşteri"
-                                        />
-                                    </ListItem>
-                                    <ListItem>
-                                        <ListItemText
-                                            primary={formatDate(selectedOrder.orderDate)}
-                                            secondary="Sipariş Tarihi"
-                                        />
-                                    </ListItem>
-                                    <ListItem>
-                                        <ListItemText
-                                            primary={selectedOrder.currencyCode}
-                                            secondary="Para Birimi"
-                                        />
-                                    </ListItem>
-                                </List>
-                            </Grid>
+                      }
+                      secondary={
+                        <Typography variant="body2" fontWeight="600" color="text.primary">
+                          {formatDate(selectedOrder.orderDate)}
+                        </Typography>
+                      }
+                    />
+                  </ListItem>
+                  {selectedOrder.deliveryDate && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemText
+                        primary={
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <ShipIcon fontSize="small" color="action" />
+                            <Typography variant="body2">Teslim Tarihi</Typography>
+                          </Box>
+                        }
+                        secondary={
+                          <Typography variant="body2" fontWeight="600" color="text.primary">
+                            {formatDate(selectedOrder.deliveryDate)}
+                          </Typography>
+                        }
+                      />
+                    </ListItem>
+                  )}
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Business fontSize="small" color="action" />
+                          <Typography variant="body2">Ofis/Depo</Typography>
+                        </Box>
+                      }
+                      secondary={
+                        <Typography variant="body2" fontWeight="600" color="text.primary">
+                          {selectedOrder.officeCode} / {selectedOrder.warehouseCode}
+                        </Typography>
+                      }
+                    />
+                  </ListItem>
+                  {selectedOrder.deliveryCompanyCode && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemText
+                        primary={
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <ShipIcon fontSize="small" color="action" />
+                            <Typography variant="body2">Kargo Firması</Typography>
+                          </Box>
+                        }
+                        secondary={
+                          <Typography variant="body2" fontWeight="600" color="text.primary">
+                            {selectedOrder.deliveryCompanyCode}
+                          </Typography>
+                        }
+                      />
+                    </ListItem>
+                  )}
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <AttachMoney fontSize="small" color="action" />
+                          <Typography variant="body2">Para Birimi</Typography>
+                        </Box>
+                      }
+                      secondary={
+                        <Typography variant="body2" fontWeight="600" color="text.primary">
+                          {selectedOrder.currencyCode}
+                        </Typography>
+                      }
+                    />
+                  </ListItem>
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Assignment fontSize="small" color="action" />
+                          <Typography variant="body2">Vergi Tipi</Typography>
+                        </Box>
+                      }
+                      secondary={
+                        <Chip 
+                          label={
+                            selectedOrder.taxTypeCode === '1' ? 'Dahil' :
+                            selectedOrder.taxTypeCode === '2' ? 'Hariç' :
+                            selectedOrder.taxTypeCode === '4' ? 'Muaf' : 
+                            selectedOrder.taxTypeCode
+                          }
+                          size="small"
+                          color={selectedOrder.taxTypeCode === '4' ? 'warning' : 'default'}
+                        />
+                      }
+                    />
+                  </ListItem>
+                </List>
+              </CardContent>
+            </Card>
 
-                            {/* Teslimat Bilgileri */}
-                            <Grid item xs={12} md={6}>
-                                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                    Teslimat Bilgileri
-                                </Typography>
-                                <List dense>
-                                    <ListItem>
-                                        <ListItemText
-                                            primary={selectedOrder.warehouseCode}
-                                            secondary="Depo"
-                                        />
-                                    </ListItem>
-                                    {selectedOrder.deliveryDate && (
-                                        <ListItem>
-                                            <ListItemText
-                                                primary={formatDate(selectedOrder.deliveryDate)}
-                                                secondary="Teslim Tarihi"
-                                            />
-                                        </ListItem>
-                                    )}
-                                    {selectedOrder.deliveryCompanyCode && (
-                                        <ListItem>
-                                            <ListItemText
-                                                primary={selectedOrder.deliveryCompanyCode}
-                                                secondary="Kargo Firması"
-                                            />
-                                        </ListItem>
-                                    )}
-                                </List>
-                            </Grid>
+            {/* Oluşturan Kişi */}
+            <Card sx={{ mb: 2, boxShadow: 2 }}>
+              <CardContent>
+                <Typography variant="overline" color="text.secondary" fontWeight="bold">
+                  ℹ️ SİSTEM BİLGİLERİ
+                </Typography>
+                <Divider sx={{ my: 1 }} />
+                <List dense disablePadding>
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary="Oluşturan"
+                      secondary={selectedOrder.createdBy || 'Bilinmiyor'}
+                    />
+                  </ListItem>
+                  <ListItem sx={{ px: 0 }}>
+                    <ListItemText
+                      primary="Oluşturma Tarihi"
+                      secondary={formatDate(selectedOrder.createdAt)}
+                    />
+                  </ListItem>
+                </List>
+              </CardContent>
+            </Card>
 
-                            {/* Onay/Red Bilgileri */}
-                            {(selectedOrder.approvedAt || selectedOrder.rejectedAt) && (
-                                <Grid item xs={12}>
-                                    <Alert
-                                        severity={selectedOrder.approvedAt ? 'success' : 'error'}
-                                        sx={{ mb: 2 }}
-                                    >
-                                        <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                                            {selectedOrder.approvedAt ? 'Onay Bilgileri' : 'Red Bilgileri'}
-                                        </Typography>
-                                        {selectedOrder.approvedAt && (
-                                            <>
-                                                <Typography variant="body2">
-                                                    <strong>Onaylayan:</strong> {selectedOrder.approvedBy || 'Bilinmiyor'}
-                                                </Typography>
-                                                <Typography variant="body2">
-                                                    <strong>Onay Tarihi:</strong> {formatDate(selectedOrder.approvedAt)}
-                                                </Typography>
-                                            </>
-                                        )}
-                                        {selectedOrder.rejectedAt && (
-                                            <>
-                                                <Typography variant="body2">
-                                                    <strong>Reddeden:</strong> {selectedOrder.rejectedBy || 'Bilinmiyor'}
-                                                </Typography>
-                                                <Typography variant="body2">
-                                                    <strong>Red Tarihi:</strong> {formatDate(selectedOrder.rejectedAt)}
-                                                </Typography>
-                                                {selectedOrder.rejectionReason && (
-                                                    <Typography variant="body2" sx={{ mt: 1 }}>
-                                                        <strong>Red Nedeni:</strong> {selectedOrder.rejectionReason}
-                                                    </Typography>
-                                                )}
-                                            </>
-                                        )}
-                                    </Alert>
-                                </Grid>
-                            )}
-
-                            {/* Sipariş Satırları */}
-                            <Grid item xs={12}>
-                                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                    Sipariş Satırları ({selectedOrder.orderLines.length})
-                                </Typography>
-                                <TableContainer component={Paper} variant="outlined">
-                                    <Table size="small">
-                                        <TableHead>
-                                            <TableRow sx={{ backgroundColor: 'grey.50' }}>
-                                                <TableCell sx={{ fontWeight: 'bold' }}>Ürün Kodu</TableCell>
-                                                <TableCell sx={{ fontWeight: 'bold' }}>Açıklama</TableCell>
-                                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>Miktar</TableCell>
-                                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>Fiyat</TableCell>
-                                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>Toplam</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {selectedOrder.orderLines.map((line) => (
-                                                <TableRow key={line.id}>
-                                                    <TableCell>
-                                                        <Typography variant="body2" fontWeight="medium">
-                                                            {line.itemCode}
-                                                        </Typography>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Typography variant="body2">
-                                                            {line.itemDescription}
-                                                        </Typography>
-                                                    </TableCell>
-                                                    <TableCell align="right">{line.qty}</TableCell>
-                                                    <TableCell align="right">
-                                                        {line.unitPrice.toFixed(2)}
-                                                    </TableCell>
-                                                    <TableCell align="right">
-                                                        <Typography variant="body2" fontWeight="bold">
-                                                            {line.totalAmount.toFixed(2)}
-                                                        </Typography>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
-                            </Grid>
-
-                            {/* Tutarlar */}
-                            <Grid item xs={12}>
-                                <Paper variant="outlined" sx={{ p: 2, backgroundColor: 'grey.50' }}>
-                                    <Stack spacing={1}>
-                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                                            <Typography variant="body2">Net Tutar:</Typography>
-                                            <Typography variant="body2" fontWeight="bold">
-                                                {selectedOrder.netAmount.toFixed(2)} {selectedOrder.currencyCode}
-                                            </Typography>
-                                        </Box>
-                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                                            <Typography variant="body2">KDV:</Typography>
-                                            <Typography variant="body2" fontWeight="bold">
-                                                {selectedOrder.vatAmount.toFixed(2)} {selectedOrder.currencyCode}
-                                            </Typography>
-                                        </Box>
-                                        <Divider />
-                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                                            <Typography variant="h6" fontWeight="bold">TOPLAM:</Typography>
-                                            <Typography variant="h6" fontWeight="bold" color="success.main">
-                                                {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currencyCode}
-                                            </Typography>
-                                        </Box>
-                                    </Stack>
-                                </Paper>
-                            </Grid>
-                        </Grid>
+            {/* Onay/Red Bilgileri */}
+            {(selectedOrder.approvedAt || selectedOrder.rejectedAt) && (
+              <Card sx={{ mb: 2, boxShadow: 2 }}>
+                <CardContent>
+                  <Alert
+                    severity={selectedOrder.approvedAt ? 'success' : 'error'}
+                    variant="outlined"
+                    sx={{ p: 2 }}
+                  >
+                    <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                      {selectedOrder.approvedAt ? '✅ ONAY BİLGİLERİ' : '❌ RED BİLGİLERİ'}
+                    </Typography>
+                    {selectedOrder.approvedAt && (
+                      <Stack spacing={0.5}>
+                        <Typography variant="body2">
+                          <strong>Onaylayan:</strong> {selectedOrder.approvedBy || 'Bilinmiyor'}
+                        </Typography>
+                        <Typography variant="body2">
+                          <strong>Tarih:</strong> {formatDate(selectedOrder.approvedAt)}
+                        </Typography>
+                      </Stack>
                     )}
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setViewModalOpen(false)}>
-                        Kapat
-                    </Button>
-
-                    {selectedOrder && (selectedOrder.status === 0 || selectedOrder.status === 1) && (
-                        <>
-                            <Button
-                                color="error"
-                                startIcon={<DeleteIcon />}
-                                onClick={() => {
-                                    setOrderToDelete(selectedOrder as any);
-                                    setDeleteDialogOpen(true);
-                                    setViewModalOpen(false);
-                                }}
-                            >
-                                Sil
-                            </Button>
-                            <Button
-                                variant="outlined"
-                                startIcon={<EditIcon />}
-                                onClick={() => {
-                                    navigate(`/orders/edit/${selectedOrder.id}`);
-                                    setViewModalOpen(false);
-                                }}
-                            >
-                                Düzenle
-                            </Button>
-                        </>
+                    {selectedOrder.rejectedAt && (
+                      <Stack spacing={0.5}>
+                        <Typography variant="body2">
+                          <strong>Reddeden:</strong> {selectedOrder.rejectedBy || 'Bilinmiyor'}
+                        </Typography>
+                        <Typography variant="body2">
+                          <strong>Tarih:</strong> {formatDate(selectedOrder.rejectedAt)}
+                        </Typography>
+                        {selectedOrder.rejectionReason && (
+                          <Typography variant="body2" sx={{ mt: 1 }}>
+                            <strong>Neden:</strong> {selectedOrder.rejectionReason}
+                          </Typography>
+                        )}
+                      </Stack>
                     )}
+                  </Alert>
+                </CardContent>
+              </Card>
+            )}
 
-                    {selectedOrder && selectedOrder.status === 1 && (
-                        <>
-                            <Button
-                                color="error"
-                                variant="outlined"
-                                startIcon={<RejectIcon />}
-                                onClick={() => handleReject(selectedOrder.id)}
-                            >
-                                Reddet
-                            </Button>
-                            <Button
-                                color="success"
-                                variant="contained"
-                                startIcon={<ApproveIcon />}
-                                onClick={() => handleApprove(selectedOrder.id)}
-                            >
-                                Onayla
-                            </Button>
-                        </>
-                    )}
+            {/* Açıklama */}
+            {selectedOrder.description && (
+              <Card sx={{ boxShadow: 2 }}>
+                <CardContent>
+                  <Typography variant="overline" color="text.secondary" fontWeight="bold">
+                    💬 AÇIKLAMA
+                  </Typography>
+                  <Divider sx={{ my: 1 }} />
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                    {selectedOrder.description}
+                  </Typography>
+                </CardContent>
+              </Card>
+            )}
+          </Box>
+        </Grid>
 
-                    {selectedOrder && selectedOrder.status === 2 && !selectedOrder.isSyncedWithNebim && (
-                        <Button
-                            variant="contained"
-                            color="primary"
-                            startIcon={<ShipIcon />}
-                            onClick={() => handleSyncToNebim(selectedOrder.id)}
+        {/* SAĞ PANEL - Ürünler ve Tutarlar */}
+        <Grid item xs={12} md={8}>
+          <Box sx={{ p: 3 }}>
+            {/* Sipariş Satırları */}
+            <Card sx={{ mb: 3, boxShadow: 3 }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Typography variant="h6" fontWeight="bold">
+                    📦 Sipariş Satırları
+                  </Typography>
+                  <Chip 
+                    label={`${selectedOrder.orderLines.length} Ürün`} 
+                    color="primary" 
+                    size="small"
+                  />
+                </Box>
+                
+                <TableContainer sx={{ maxHeight: '400px', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  <Table stickyHeader size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          #
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Ürün Kodu
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Açıklama
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Varyant
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Miktar
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Birim Fiyat
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          İsk %
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                          Toplam
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedOrder.orderLines.map((line, index) => (
+                        <TableRow 
+                          key={line.id}
+                          sx={{ 
+                            '&:nth-of-type(odd)': { bgcolor: 'grey.50' },
+                            '&:hover': { bgcolor: 'action.hover' }
+                          }}
                         >
-                            Nebim'e Gönder
-                        </Button>
-                    )}
-                </DialogActions>
-            </Dialog>
+                          <TableCell>
+                            <Chip label={line.lineNumber} size="small" color="default" />
+                          </TableCell>
+                          <TableCell>
+                            <Typography variant="body2" fontWeight="bold" color="primary">
+                              {line.itemCode}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>
+                            <Typography variant="body2">
+                              {line.itemDescription}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>
+                            <Stack spacing={0.5}>
+                              {line.colorCode && (
+                                <Chip 
+                                  label={`🎨 ${line.colorCode}`} 
+                                  size="small" 
+                                  variant="outlined"
+                                />
+                              )}
+                              {line.itemDim1Code && (
+                                <Chip 
+                                  label={`📏 ${line.itemDim1Code}`} 
+                                  size="small" 
+                                  variant="outlined"
+                                />
+                              )}
+                            </Stack>
+                          </TableCell>
+                          <TableCell align="right">
+                            <Typography variant="body2" fontWeight="bold">
+                              {line.qty}
+                            </Typography>
+                          </TableCell>
+                          <TableCell align="right">
+                            <Typography variant="body2">
+                              {line.unitPrice.toFixed(2)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell align="right">
+                            <Chip 
+                              label={`${line.discountRate}%`} 
+                              size="small" 
+                              color={line.discountRate > 0 ? 'error' : 'default'}
+                            />
+                          </TableCell>
+                          <TableCell align="right">
+                            <Typography variant="body2" fontWeight="bold" color="success.main">
+                              {line.totalAmount.toFixed(2)}
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </CardContent>
+            </Card>
+
+            {/* Tutarlar - Büyük ve Belirgin */}
+            <Card sx={{ boxShadow: 3, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+              <CardContent sx={{ p: 4 }}>
+                <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ color: 'white', mb: 3 }}>
+                  💰 FİNANSAL ÖZET
+                </Typography>
+                
+                <Grid container spacing={3}>
+                  {/* Brüt Tutar */}
+                  <Grid item xs={6}>
+                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
+                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                        BRÜT TUTAR
+                      </Typography>
+                      <Typography variant="h5" fontWeight="bold" color="text.primary">
+                        {selectedOrder.grossAmount.toFixed(2)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {selectedOrder.currencyCode}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  {/* İskonto */}
+                  <Grid item xs={6}>
+                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
+                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                        İSKONTO
+                      </Typography>
+                      <Typography variant="h5" fontWeight="bold" color="error.main">
+                        -{selectedOrder.discountAmount.toFixed(2)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {selectedOrder.currencyCode}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  {/* Net Tutar */}
+                  <Grid item xs={6}>
+                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
+                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                        NET TUTAR
+                      </Typography>
+                      <Typography variant="h5" fontWeight="bold" color="info.main">
+                        {selectedOrder.netAmount.toFixed(2)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {selectedOrder.currencyCode}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  {/* KDV */}
+                  <Grid item xs={6}>
+                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
+                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                        KDV
+                      </Typography>
+                      <Typography variant="h5" fontWeight="bold" color="warning.main">
+                        {selectedOrder.vatAmount.toFixed(2)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {selectedOrder.currencyCode}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+
+                  {/* GENEL TOPLAM - Büyük */}
+                  <Grid item xs={12}>
+                    <Paper 
+                      sx={{ 
+                        p: 3, 
+                        textAlign: 'center', 
+                        bgcolor: 'success.main',
+                        boxShadow: 4
+                      }}
+                    >
+                      <Typography variant="overline" sx={{ color: 'white', fontWeight: 'bold', fontSize: '1rem' }}>
+                        GENEL TOPLAM
+                      </Typography>
+                      <Typography variant="h3" fontWeight="bold" sx={{ color: 'white', my: 1 }}>
+                        {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currencyCode}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'white', opacity: 0.9 }}>
+                        KDV Dahil Son Tutar
+                      </Typography>
+                    </Paper>
+                  </Grid>
+                </Grid>
+              </CardContent>
+            </Card>
+          </Box>
+        </Grid>
+      </Grid>
+    )}
+  </DialogContent>
+
+  <DialogActions sx={{ p: 2, bgcolor: 'grey.50', justifyContent: 'space-between' }}>
+    <Box>
+      <Button 
+        onClick={() => setViewModalOpen(false)}
+        variant="outlined"
+        size="large"
+      >
+        ❌ Kapat
+      </Button>
+    </Box>
+
+    <Stack direction="row" spacing={2}>
+      {selectedOrder && (selectedOrder.status === 0 || selectedOrder.status === 1) && (
+        <>
+          <Button
+            color="error"
+            variant="outlined"
+            startIcon={<DeleteIcon />}
+            onClick={() => {
+              setOrderToDelete(selectedOrder as any);
+              setDeleteDialogOpen(true);
+              setViewModalOpen(false);
+            }}
+            size="large"
+          >
+            Sil
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<EditIcon />}
+            onClick={() => {
+              navigate(`/orders/edit/${selectedOrder.id}`);
+              setViewModalOpen(false);
+            }}
+            size="large"
+          >
+            Düzenle
+          </Button>
+        </>
+      )}
+
+      {selectedOrder && selectedOrder.status === 1 && (
+        <>
+          <Button
+            color="error"
+            variant="outlined"
+            startIcon={<RejectIcon />}
+            onClick={() => handleReject(selectedOrder.id)}
+            size="large"
+          >
+            Reddet
+          </Button>
+
+          {/* ✅ BİRLEŞİK BUTON: Onayla + Nebim'e Gönder */}
+          <Button
+            color="success"
+            variant="contained"
+            startIcon={<ApproveIcon />}
+            endIcon={<Business />}
+            onClick={async () => {
+              try {
+                // 1. Önce onayla
+                await handleApprove(selectedOrder.id);
+                
+                // 2. Kısa bir gecikme (onay işleminin tamamlanması için)
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // 3. Nebim'e gönder
+                await handleSyncToNebim(selectedOrder.id);
+                
+                setSnackbar({
+                  open: true,
+                  message: '✅ Sipariş onaylandı ve Nebim\'e gönderildi!',
+                  severity: 'success'
+                });
+                
+                setViewModalOpen(false);
+              } catch (err: any) {
+                setSnackbar({
+                  open: true,
+                  message: 'Hata: ' + (err.response?.data?.message || err.message),
+                  severity: 'error'
+                });
+              }
+            }}
+            size="large"
+            sx={{ minWidth: '220px' }}
+          >
+            Onayla & Nebim'e Gönder
+          </Button>
+        </>
+      )}
+
+      {/* Sadece Nebim Gönderme (Onaylı ama gönderilmemiş) */}
+      {selectedOrder && selectedOrder.status === 2 && !selectedOrder.isSyncedWithNebim && (
+        <Button
+          variant="contained"
+          color="primary"
+          startIcon={<Business />}
+          onClick={() => handleSyncToNebim(selectedOrder.id)}
+          size="large"
+        >
+          Nebim'e Gönder
+        </Button>
+      )}
+    </Stack>
+  </DialogActions>
+</Dialog>
 
             {/* Silme Onay Dialogu */}
             <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} maxWidth="sm" fullWidth>

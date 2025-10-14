@@ -3,6 +3,7 @@ using Renev.Api.Domain.Entities;
 using Renev.Api.Domain.Enums;
 using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Renev.Api.Services;
@@ -143,6 +144,8 @@ public class OrderService : IOrderService
         return await GetOrderByIdAsync(order.Id);
     }
 
+    // OrderService.cs - GetOrderByIdAsync metodunu güncelle
+
     public async Task<OrderDetailDto> GetOrderByIdAsync(Guid orderId)
     {
         var order = await _context.Orders
@@ -155,10 +158,29 @@ public class OrderService : IOrderService
             throw new KeyNotFoundException($"Sipariş bulunamadı: {orderId}");
         }
 
-        // ✅ Onaylayan/Reddeden kullanıcı bilgilerini al
+        //  TÜM KULLANICI BİLGİLERİNİ ÇEK
+        string? createdByName = null;
+        string? updatedByName = null;
         string? approvedByName = null;
         string? rejectedByName = null;
 
+        //  Oluşturan Kullanıcı
+        if (!string.IsNullOrEmpty(order.CreatedBy))
+        {
+            var creator = await _context.Users
+                .FirstOrDefaultAsync(u => u.Id.ToString() == order.CreatedBy);
+            createdByName = creator?.UserName ?? order.CreatedBy;
+        }
+
+        // Güncelleyen Kullanıcı
+        if (!string.IsNullOrEmpty(order.UpdatedBy))
+        {
+            var updater = await _context.Users
+                .FirstOrDefaultAsync(u => u.Id.ToString() == order.UpdatedBy);
+            updatedByName = updater?.UserName ?? order.UpdatedBy;
+        }
+
+        //  Onaylayan Kullanıcı
         if (!string.IsNullOrEmpty(order.ApprovedBy))
         {
             var approver = await _context.Users
@@ -166,6 +188,7 @@ public class OrderService : IOrderService
             approvedByName = approver?.UserName ?? order.ApprovedBy;
         }
 
+        //  Reddeden Kullanıcı
         if (!string.IsNullOrEmpty(order.RejectedBy))
         {
             var rejecter = await _context.Users
@@ -205,17 +228,18 @@ public class OrderService : IOrderService
             order.LastNebimSyncError,
             order.NebimOrderId,
 
-            // ✅ Kullanıcı ADLARI
+        
             order.ApprovedAt,
-            approvedByName,  // Bu satır değişti
+            approvedByName,      //  Onaylayan KULLANICI ADI
             order.RejectedAt,
-            rejectedByName,  // Bu satır değişti
+            rejectedByName,      //  Reddeden KULLANICI ADI
             order.RejectionReason,
 
             order.CreatedAt,
-            order.CreatedBy,
+            createdByName,       //  Oluşturan KULLANICI ADI
             order.UpdatedAt,
-            order.UpdatedBy,
+            updatedByName,       //  Güncelleyen KULLANICI ADI
+
             order.OrderLines.Select(MapToOrderLineDto).ToList()
         );
     }
@@ -472,131 +496,6 @@ public class OrderService : IOrderService
         return await GetOrderByIdAsync(order.Id);
     }
 
-    // Services/OrderService.cs
-
-    //public async Task<NebimOrderResponseDto> SyncOrderToNebimAsync(Guid orderId)
-    //{
-    //    var order = await _context.Orders
-    //      .Include(o => o.Customer) // Müşteri bilgisini de al
-    //          .Include(o => o.OrderLines)
-    //      .FirstOrDefaultAsync(o => o.Id == orderId && !o.IsDeleted);
-
-    //    if (order == null)
-    //    {
-    //        throw new KeyNotFoundException($"Sipariş bulunamadı: {orderId}");
-    //    }
-
-    //    if (order.Customer == null)
-    //    {
-    //        throw new InvalidOperationException($"Siparişin müşterisi bulunamadı: {orderId}");
-    //    }
-
-    //    // Sadece "Onaylandı" durumundaki siparişler gönderilebilir
-    //    if (order.Status != OrderStatus.Approved)
-    //    {
-    //        return new NebimOrderResponseDto(
-    //          false,
-    //          $"Sipariş durumu Nebim'e göndermeye uygun değil: {order.Status}",
-    //          null, null, new List<string> { "Sadece 'Onaylandı' durumundaki siparişler gönderilebilir." }
-    //        );
-    //    }
-
-    //    try
-    //    {
-    //        const int modelType = 5; // Toptan Satış Siparişi
-
-    //        // Nebim payload'ını oluştur (GÜNCELLENMİŞ HALİ)
-    //        var nebimRequest = new NebimOrderRequestDto(
-    //            ModelType: modelType,
-    //            CustomerCode: order.CustomerCode,
-    //            OfficeCode: order.OfficeCode,
-    //            WarehouseCode: order.WarehouseCode,
-    //            StoreCode: null, // Toptan için her zaman null
-    //            DeliveryCompanyCode: order.DeliveryCompanyCode ?? "", // DÜZELTME: null ise boş string gönder
-    //            ShipmentMethodCode: (int)order.ShipmentMethod,
-    //            OrderDate: order.OrderDate.ToString("o"),
-    //            IsCompleted: true, // Sipariş tamamlandı olarak gönderiliyor
-    //            IsSalesViaInternet: false,
-    //            DocumentNumber: order.Id.ToString(),
-    //            Description: order.Description ?? "", // DÜZELTME: null ise boş string gönder
-
-    //            // Satırlar - EN ÖNEMLİ DÜZELTME BURADA
-    //            Lines: order.OrderLines.Select(line =>
-    //            {
-    //                if (!string.IsNullOrEmpty(line.Barcode))
-    //                {
-    //                    // Barkod varsa, diğer kodları boş string gönder
-    //                    return new NebimOrderLineDto(
-    //                        ItemCode: "",
-    //                        ColorCode: "",
-    //                        ItemDim1Code: "",
-    //                        UsedBarcode: line.Barcode,
-    //                        Qty1: line.Qty,
-    //                        LDisRate1: line.DiscountRate,
-    //                        PriceVI: line.UnitPrice, // Teyit: Bu fiyatın KDV DAHİL olduğundan emin ol!
-    //                        LineDescription: line.LineDescription ?? ""
-    //                    );
-    //                }
-    //                else
-    //                {
-    //                    // Barkod yoksa, barkodu boş string gönder
-    //                    return new NebimOrderLineDto(
-    //                        ItemCode: line.ItemCode, // Bu alan zorunlu, dolu gelmeli
-    //                        ColorCode: line.ColorCode ?? "",
-    //                        ItemDim1Code: line.ItemDim1Code ?? "",
-    //                        UsedBarcode: "",
-    //                        Qty1: line.Qty,
-    //                        LDisRate1: line.DiscountRate,
-    //                        PriceVI: line.UnitPrice, // Teyit: Bu fiyatın KDV DAHİL olduğundan emin ol!
-    //                        LineDescription: line.LineDescription ?? ""
-    //                    );
-    //                }
-    //            }).ToList(),
-
-    //            Discounts: null,
-    //            Payments: null
-    //        );
-
-    //        // Nebim'e gönder
-    //        var result = await _nebimService.CreateOrderInNebimAsync(nebimRequest);
-
-    //        // Sonucu veritabanına işle
-    //        if (result.Success)
-    //        {
-    //            order.IsSyncedWithNebim = true;
-    //            order.LastNebimSyncAt = DateTime.UtcNow;
-    //            order.OrderNumber = result.OrderNumber; // Nebim'den dönen sipariş numarasını kaydet
-    //            order.NebimOrderId = result.NebimOrderId;
-    //            order.Status = OrderStatus.Processing; // Durumu "İşleniyor" olarak güncelle
-    //            order.LastNebimSyncError = null;
-    //        }
-    //        else
-    //        {
-    //            order.LastNebimSyncError = result.Message;
-    //            order.LastNebimSyncAt = DateTime.UtcNow;
-    //        }
-
-    //        await _context.SaveChangesAsync();
-
-    //        return result;
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        _logger.LogError(ex, "Exception during order sync to Nebim for OrderId: {OrderId}", orderId);
-    //        // Hata durumunda DB'ye logla
-    //        order.LastNebimSyncError = ex.Message;
-    //        order.LastNebimSyncAt = DateTime.UtcNow;
-    //        await _context.SaveChangesAsync();
-
-    //        return new NebimOrderResponseDto(false, ex.Message, null, null, new List<string> { ex.Message });
-    //    }
-    //}
-    // Services/OrderService.cs -> SyncOrderToNebimAsync metodunu GEÇİCİ OLARAK değiştir
-
-    // Services/OrderService.cs
-    // Services/OrderService.cs
-    // SyncOrderToNebimAsync metodunu GÜNCELLEYİN
-
     public async Task<NebimOrderResponseDto> SyncOrderToNebimAsync(Guid orderId)
     {
         var order = await _context.Orders
@@ -673,16 +572,21 @@ public class OrderService : IOrderService
                 ShippingPostalAddressID: defaultAddress.NebimPostalAddressId.Value,
                 BillingPostalAddressID: defaultAddress.NebimPostalAddressId.Value,
 
-                Lines: order.OrderLines.Select(line => new NebimOrderLineDto(
-                    ItemCode: string.IsNullOrEmpty(line.Barcode) ? line.ItemCode : "",
-                    ColorCode: string.IsNullOrEmpty(line.Barcode) ? (line.ColorCode ?? "") : "",
-                    ItemDim1Code: string.IsNullOrEmpty(line.Barcode) ? (line.ItemDim1Code ?? "") : "",
-                    UsedBarcode: line.Barcode ?? "",
-                    Qty1: line.Qty,
-                    LDisRate1: line.DiscountRate,
-                    PriceVI: line.UnitPrice,
-                    LineDescription: line.LineDescription ?? ""
-                )).ToList(),
+          Lines: order.OrderLines.Select(line => {
+              // KDV DAHİL fiyat hesapla
+              decimal priceWithVat = line.UnitPrice * (1 + line.VatRate / 100);
+
+              return new NebimOrderLineDto(
+                  ItemCode: string.IsNullOrEmpty(line.Barcode) ? line.ItemCode : "",
+                  ColorCode: string.IsNullOrEmpty(line.Barcode) ? (line.ColorCode ?? "") : "",
+                  ItemDim1Code: string.IsNullOrEmpty(line.Barcode) ? (line.ItemDim1Code ?? "") : "",
+                  UsedBarcode: line.Barcode ?? "",
+                  Qty1: line.Qty,
+                  LDisRate1: line.DiscountRate,
+                  PriceVI: priceWithVat.ToString("F2", CultureInfo.InvariantCulture), // ✅ STRING!
+                  LineDescription: line.LineDescription ?? ""
+              );
+          }).ToList(),
 
                 // ✅ DÜZELTME 1: Discounts array'ini KALDIR
                 // Çünkü line level discount zaten çalışıyor

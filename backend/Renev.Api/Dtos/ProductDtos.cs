@@ -175,3 +175,41 @@ public record ProductSearchItemDto
         return string.Join(" - ", parts);
     }
 }
+
+public record ProductExtraDetailDto
+{
+    // Temel bilgiler
+    public string ItemCode { get; init; } = string.Empty;
+    public string ItemDescription { get; init; } = string.Empty;
+    public string ColorCode { get; init; } = string.Empty;
+    public string ColorDescription { get; init; } = string.Empty;
+    public string ItemDim1Code { get; init; } = string.Empty;
+    public string ItemDim2Code { get; init; } = string.Empty;
+    public string Barcode { get; init; } = string.Empty;
+
+    // Stok bilgileri
+    public decimal InventoryQty1 { get; init; }
+    public decimal AvailableInventoryQty1 { get; init; }
+    public decimal RemaningOrderQty { get; init; }
+
+    // Fiyat bilgileri
+    public decimal Price { get; init; } // KDV Hariç
+    public decimal PriceVI { get; init; } // KDV Dahil
+    public decimal PriceTekil { get; init; } // Tekil fiyat
+    public decimal MinPriceVI { get; init; } // Minimum fiyat
+    public decimal PurchasePrice { get; init; } // Alış fiyatı
+    public decimal KDV { get; init; } // KDV tutarı
+    public decimal VatRate { get; init; } // KDV oranı
+
+    // Para birimi
+    public string DocCurrencyCode { get; init; } = string.Empty;
+    public string SaleCurrencyCode { get; init; } = string.Empty;
+    public string PricegroupCode { get; init; } = string.Empty;
+
+    // Lot bilgileri
+    public decimal LotQty1 { get; init; }
+    public string LotIcerigi { get; init; } = string.Empty;
+
+    // Diğer
+    public string Photo { get; init; } = string.Empty;
+}

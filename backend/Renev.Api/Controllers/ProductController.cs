@@ -320,4 +320,155 @@ public class ProductsController : ControllerBase
         }
         return 0m;
     }
+    [HttpGet("search-sp-v2")]
+    public async Task<ActionResult<List<ProductSearchItemDto>>> SearchProductsOptimized(
+    [FromQuery] string searchTerm,
+    [FromQuery] string? customerCode = null,
+    [FromQuery] string currencyCode = "EUR",
+    [FromQuery] int maxResults = 50)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 3)
+        {
+            return Ok(new List<ProductSearchItemDto>());
+        }
+
+        var cacheKey = $"sp_v2_{searchTerm}_{customerCode}_{currencyCode}_{maxResults}".ToLower();
+
+        // Cache kontrolü - 2 saat
+        if (_cache.TryGetValue<List<ProductSearchItemDto>>(cacheKey, out var cachedProducts))
+        {
+            _logger.LogInformation("Cache hit: {Count} products", cachedProducts!.Count);
+            return Ok(cachedProducts);
+        }
+
+        var procRequest = new NebimProcedureRequestDto(
+            "Renev_ProductSearch",
+            new Dictionary<string, object>
+            {
+            { "Arama", searchTerm },
+            { "CurrAccCode", customerCode ?? string.Empty },
+            { "DocCurrencyCode", currencyCode },
+            { "MaxResults", maxResults }
+            }
+        );
+
+        var response = await _nebimService.RunProcedureAsync(procRequest);
+
+        if (!response.Success || response.Data == null)
+        {
+            _logger.LogWarning("SP returned no data");
+            return Ok(new List<ProductSearchItemDto>());
+        }
+
+        var products = response.Data.Select(MapToProductSearchItem).ToList();
+
+        // Cache'e kaydet - 2 saat
+        _cache.Set(cacheKey, products, TimeSpan.FromHours(2));
+
+        _logger.LogInformation("SP returned {Count} products", products.Count);
+        return Ok(products);
+    }
+    /// <summary>
+    /// Ürün detayı getir - Tüm bilgilerle
+    /// </summary>
+    [HttpGet("detail")]
+    public async Task<ActionResult<ProductDetailDto>> GetProductDetail(
+        [FromQuery] string? itemCode = null,
+        [FromQuery] string? colorCode = null,
+        [FromQuery] string? itemDim1Code = null,
+        [FromQuery] string? itemDim2Code = null,
+        [FromQuery] string? barcode = null,
+        [FromQuery] string? customerCode = null,
+        [FromQuery] string currencyCode = "EUR",
+        [FromQuery] string taxTypeCode = "4",
+        [FromQuery] string userCode = "admin")
+    {
+        try
+        {
+            // En az bir arama kriteri olmalı
+            if (string.IsNullOrEmpty(barcode) && string.IsNullOrEmpty(itemCode))
+            {
+                return BadRequest(new { message = "Barkod veya ürün kodu gereklidir." });
+            }
+
+            _logger.LogInformation("Product detail requested: Barcode={Barcode}, ItemCode={ItemCode}",
+                barcode, itemCode);
+
+            var procRequest = new NebimProcedureRequestDto(
+                "MobilSiparis_UrunDetayGetir",
+                new Dictionary<string, object>
+                {
+                { "Itemcode", itemCode ?? string.Empty },
+                { "ColorCode", colorCode ?? string.Empty },
+                { "ItemDim1Code", itemDim1Code ?? string.Empty },
+                { "ItemDim2Code", itemDim2Code ?? string.Empty },
+                { "Barcode", barcode ?? string.Empty },
+                { "CurrAccCode", customerCode ?? string.Empty },
+                { "CurrencyCode", currencyCode },
+                { "TaxTypeCode", taxTypeCode },
+                { "UserCode", userCode }
+                }
+            );
+
+            var response = await _nebimService.RunProcedureAsync(procRequest);
+
+            if (!response.Success || response.Data == null || response.Data.Count == 0)
+            {
+                _logger.LogWarning("Product detail not found");
+                return NotFound(new { message = "Ürün bulunamadı." });
+            }
+
+            // İlk kaydı al ve DTO'ya map et
+            var productData = response.Data.First();
+            var productDetail = MapToProductDetail(productData);
+
+            return Ok(productDetail);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching product detail");
+            return StatusCode(500, new { message = "Ürün detayı alınırken hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    // ✅ HELPER METHOD: ProductDetail Mapping
+    private ProductExtraDetailDto MapToProductDetail(Dictionary<string, object> data)
+    {
+        return new ProductExtraDetailDto
+        {
+            ItemCode = GetStringValue(data, "ItemCode"),
+            ItemDescription = GetStringValue(data, "ItemDescription"),
+            ColorCode = GetStringValue(data, "ColorCode"),
+            ColorDescription = GetStringValue(data, "ColorDescription"),
+            ItemDim1Code = GetStringValue(data, "ItemDim1Code"),
+            ItemDim2Code = GetStringValue(data, "ItemDim2Code"),
+            Barcode = GetStringValue(data, "Barcode"),
+
+            // Stok bilgileri
+            InventoryQty1 = GetDecimalValue(data, "InventoryQty1"),
+            AvailableInventoryQty1 = GetDecimalValue(data, "AvailableInventoryQty1"),
+            RemaningOrderQty = GetDecimalValue(data, "RemaningOrderQty"),
+
+            // Fiyat bilgileri
+            Price = GetDecimalValue(data, "Price"),
+            PriceVI = GetDecimalValue(data, "PriceVI"),
+            PriceTekil = GetDecimalValue(data, "PriceTekil"),
+            MinPriceVI = GetDecimalValue(data, "MinPriceVI"),
+            PurchasePrice = GetDecimalValue(data, "PurchasePrice"),
+            KDV = GetDecimalValue(data, "KDV"),
+            VatRate = GetDecimalValue(data, "VatRate"),
+
+            // Para birimi
+            DocCurrencyCode = GetStringValue(data, "DocCurrencyCode"),
+            SaleCurrencyCode = GetStringValue(data, "SaleCurrencyCode"),
+            PricegroupCode = GetStringValue(data, "PricegroupCode"),
+
+            // Lot bilgileri
+            LotQty1 = GetDecimalValue(data, "LotQty1"),
+            LotIcerigi = GetStringValue(data, "LotIcerigi"),
+
+            // Diğer
+            Photo = GetStringValue(data, "Photo")
+        };
+    }
 }

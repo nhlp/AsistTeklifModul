@@ -997,7 +997,7 @@ private Guid ParseGuid(JsonElement element)
                     UsedBarcode = l.UsedBarcode ?? "",
                     Qty1 = l.Qty1,
                     LDisRate1 = l.LDisRate1,
-                    PriceVI = l.PriceVI,
+                    PriceVI = l.PriceVI, 
                     LineDescription = l.LineDescription ?? ""
                 }).ToList(),
 
