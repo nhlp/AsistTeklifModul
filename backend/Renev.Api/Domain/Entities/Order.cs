@@ -106,4 +106,13 @@ public class Order
     // İlişkiler
     public Customer? Customer { get; set; } = null!;
     public ICollection<OrderLine> OrderLines { get; set; } = new List<OrderLine>();
+
+
+    //(Contract ilişkisi için)
+
+    // --- SÖZLEŞME İLİŞKİSİ (YENİ) ---
+    public Guid? ContractId { get; set; } // Hangi sözleşmeden oluştu
+    [MaxLength(50)]
+    public string? ContractNumber { get; set; } // Referans
+    public CustomerContract? CustomerContract { get; set; } // Navigation property
 }

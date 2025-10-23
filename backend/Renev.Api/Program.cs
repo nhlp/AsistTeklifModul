@@ -60,18 +60,18 @@ try
         });
     });
 
-    builder.Services.AddControllers();
-    builder.Services.AddEndpointsApiExplorer();
-
-    builder.Services.AddScoped<IAuditService, AuditService>();
-    builder.Services.AddScoped<AuditActionFilter>();
-    builder.Services.AddHttpContextAccessor();
-
-    // Global filter olarak ekle
     builder.Services.AddControllers(options =>
     {
         options.Filters.Add<AuditActionFilter>();
     });
+    builder.Services.AddEndpointsApiExplorer();
+
+    builder.Services.AddScoped<IEmailService, EmailService>();
+    builder.Services.AddScoped<IAuditService, AuditService>();
+    builder.Services.AddScoped<AuditActionFilter>();
+    builder.Services.AddHttpContextAccessor();
+
+
     // Swagger + Bearer güvenliği
     builder.Services.AddSwaggerGen(options =>
     {
@@ -178,6 +178,14 @@ try
     
     builder.Services.AddScoped<INebimV3Service, NebimV3Service>();
     builder.Services.AddScoped<IOrderService, OrderService>();
+
+    builder.Services.AddScoped<IQuoteService, QuoteService>();
+    builder.Services.AddScoped<IContractService, ContractService>();
+    builder.Services.AddScoped<IItemAttributeService, ItemAttributeService>();
+
+    builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+
+
     var app = builder.Build();
 
     // ================== Global exception handler ==================

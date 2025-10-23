@@ -78,6 +78,11 @@ public class OrderService : IOrderService
             Status = OrderStatus.Pending,
             IsCompleted = false,
 
+            //  Sözleşme referansları
+            ContractId = dto.ContractId,
+            ContractNumber = dto.ContractNumber,
+
+
             CreatedBy = userId,
             CreatedAt = DateTime.UtcNow
         };
@@ -333,6 +338,8 @@ public class OrderService : IOrderService
         order.DiscountTypeCode = dto.DiscountTypeCode;
         order.DiscountRate = dto.DiscountRate;
         order.IsDiscountPercentage = dto.IsDiscountPercentage;
+        order.ContractId = dto.ContractId;
+        order.ContractNumber = dto.ContractNumber;
 
         // ✅ ÇÖZÜM: Tüm satırları tek seferde kaldır
         foreach (var existingLine in order.OrderLines.ToList())
@@ -357,6 +364,8 @@ public class OrderService : IOrderService
             dto.DiscountRate,
             dto.IsDiscountPercentage,
             dto.Description,
+            dto.ContractId,
+            dto.ContractNumber,
             dto.OrderLines
         );
 
@@ -583,7 +592,8 @@ public class OrderService : IOrderService
                   UsedBarcode: line.Barcode ?? "",
                   Qty1: line.Qty,
                   LDisRate1: line.DiscountRate,
-                  PriceVI: priceWithVat.ToString("F2", CultureInfo.InvariantCulture), // ✅ STRING!
+                  //PriceVI: priceWithVat.ToString("F2", CultureInfo.InvariantCulture), // ✅ STRING!
+                  PriceVI: Math.Round(priceWithVat, 2).ToString("F2", CultureInfo.InvariantCulture),
                   LineDescription: line.LineDescription ?? ""
               );
           }).ToList(),

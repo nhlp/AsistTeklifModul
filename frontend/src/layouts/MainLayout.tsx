@@ -16,7 +16,7 @@ import {
     Print,
     Money,
     CalendarMonth,
-    Approval,
+    Approval, Assignment,Description,
     Save
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
@@ -93,6 +93,26 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                 { text: 'Müşteri Raporları', path: '/customers/reports', icon: <Assessment /> }
             ]
         },
+            {
+        text: 'Teklifler',
+        icon: <Assignment />, 
+         subItems: [
+                { text: 'Teklif Listesi',  path: '/quotes', icon: <ShoppingBag /> },
+                { text: 'Teklif Oluştur', path: '/orders/new', icon: <ShoppingCart /> },
+
+            ]
+       
+    },
+    {
+        text: 'Sözleşmeler',
+        icon: <Description />, 
+                 subItems: [
+                { text: 'Sözleşme Listesi',       path: '/contracts', icon: <ShoppingBag /> },
+
+
+            ]
+   
+    },
         {
             text: 'Siparişler',
             icon: <ShoppingCart />,

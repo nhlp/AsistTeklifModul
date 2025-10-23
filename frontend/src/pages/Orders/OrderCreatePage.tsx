@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/apiClient';
+import { contractApi } from '../../api/contractApi';
 
 // ==================== INTERFACES ====================
 interface Customer {
@@ -90,6 +91,8 @@ const OrderCreatePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const [contractId, setContractId] = useState<string | null>(null);
+  const [contractNumber, setContractNumber] = useState<string | null>(null);
   // ==================== REFS ====================
   const customerTimeoutRef = useRef<number | null>(null);
   const productTimeoutRef = useRef<number | null>(null);
@@ -290,6 +293,57 @@ const OrderCreatePage: React.FC = () => {
     }
   }, [taxTypeCode]);
 
+
+  useEffect(() => {
+    const loadContractData = async () => {
+      // URL'den contract bilgilerini oku
+      const urlParams = new URLSearchParams(window.location.search);
+      const contractIdFromUrl = urlParams.get('contractId');
+      const contractNumberFromUrl = urlParams.get('contractNumber');
+
+      if (contractIdFromUrl && contractNumberFromUrl && !isEditMode) {
+        setContractId(contractIdFromUrl);
+        setContractNumber(contractNumberFromUrl);
+        try {
+          const contract = await contractApi.getById(contractIdFromUrl);
+
+          // Müşteri bilgilerini doldur
+          setSelectedCustomer({
+            id: contract.customerCode || '', //customerId customerCoe mu kontrol edilecek ??
+            currAccCode: contract.customerCode,
+            currAccDescription: contract.customerName,
+            customerType: 0,
+            creditLimit: 0,
+          });
+
+          // Para birimi ve vergi tipini doldur
+          setCurrencyCode(contract.currencyCode);
+          setTaxTypeCode(contract.taxTypeCode);
+
+          // Sipariş notuna contract bilgisini ekle
+          setOrderNote(`Sözleşme Referansı: ${contract.contractNumber}\n${contract.description || ''}`);
+
+          // Contract satırlarını sipariş satırlarına dönüştür (placeholder olarak)
+          // NOT: Kullanıcı gerçek ürünleri manuel seçecek, bu sadece bilgi amaçlı
+          const contractInfo = contract.contractLines.map((line, index) =>
+            `${index + 1}. ${line.itemDescription} - Miktar: ${line.remainingQty} - Fiyat: ${line.unitPrice}`
+          ).join('\n');
+
+          setOrderNote(prev => prev + '\n\nSözleşme Satırları:\n' + contractInfo);
+
+          // Kullanıcıya bilgi ver
+          alert(`✅ Sözleşme bilgileri yüklendi: ${contract.contractNumber}\n\nLütfen ürünleri manuel olarak seçip ekleyin.`);
+
+        } catch (err) {
+          console.error('Contract yüklenemedi:', err);
+          alert('⚠️ Sözleşme bilgileri yüklenemedi. Lütfen manuel olarak girin.');
+        }
+      }
+    };
+
+    loadContractData();
+  }, [isEditMode]);
+
   // ==================== PRODUCT ACTIONS ====================
   const handleBarcodeKeyPress = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && barcodeSearch.trim().length > 0) {
@@ -324,7 +378,7 @@ const OrderCreatePage: React.FC = () => {
 
   const selectCustomer = (customer: Customer) => {
     setSelectedCustomer(customer);
-    setCustomerSearch('');
+    setCustomerSearch(`${customer.currAccCode} - ${customer.currAccDescription}`);
     setShowCustomerDropdown(false);
   };
 
@@ -463,6 +517,9 @@ const OrderCreatePage: React.FC = () => {
         discountRate: 0,
         isDiscountPercentage: true,
         description: orderNote,
+        contractId: contractId ? contractId : null,
+        contractNumber: contractNumber ? contractNumber : null,
+
         orderLines: orderLines.map(line => ({
           itemCode: line.itemCode,
           itemDescription: line.itemDescription,
@@ -895,38 +952,26 @@ const OrderCreatePage: React.FC = () => {
                 </div>
               )}
             </div>
-            {selectedCustomer && (
-              <div style={{
-                marginTop: '12px',
-                padding: '12px 16px',
-                backgroundColor: '#e7f3ff',
-                borderRadius: '8px',
-                border: '2px solid #0d6efd',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
-                <span style={{ fontSize: '14px', fontWeight: '600', color: '#0d6efd' }}>
-                  {selectedCustomer.currAccCode} - {selectedCustomer.currAccDescription}
-                </span>
-                {!isEditMode && (
-                  <button
-                    onClick={() => setSelectedCustomer(null)}
-                    style={{
-                      padding: '6px 12px',
-                      backgroundColor: '#dc3545',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      fontWeight: '600'
-                    }}
-                  >
-                    ✕ Kaldır
-                  </button>
-                )}
-              </div>
+            {selectedCustomer && !isEditMode && (
+              <button
+                onClick={() => {
+                  setSelectedCustomer(null);
+                  setCustomerSearch('');
+                }}
+                style={{
+                  marginTop: '12px',
+                  padding: '8px 16px',
+                  backgroundColor: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: '600'
+                }}
+              >
+                ✕ Müşteriyi Değiştir
+              </button>
             )}
           </div>
 
@@ -944,7 +989,7 @@ const OrderCreatePage: React.FC = () => {
             >
               <option value="">Seçiniz</option>
               <option value="1">✓ Dahil (KDV %20)</option>
-        {/*       <option value="2">➖ Hariç (KDV %20)</option> */}
+              {/*       <option value="2">➖ Hariç (KDV %20)</option> */}
               <option value="4">🆓 Muaf (KDV %0)</option>
             </select>
             <div style={{
@@ -1468,6 +1513,8 @@ const OrderCreatePage: React.FC = () => {
           <div style={{ fontWeight: '700', marginBottom: '8px' }}>🔧 Debug Info:</div>
           <div>Mode: {isEditMode ? `EDIT (ID: ${id})` : 'CREATE'}</div>
           <div>Customer: {selectedCustomer ? `✓ ${selectedCustomer.currAccCode}` : '✗ Not selected'}</div>
+          <div>Contract ID: {contractId || '✗ Not set'}</div>
+          <div>Contract Number: {contractNumber || '✗ Not set'}</div>
           <div>Tax Type: {taxTypeCode} ({TAX_RATES[taxTypeCode] || 0}% KDV)</div>
           <div>Lines: {orderLines.length}</div>
           <div>Can Submit: {canSubmit ? '✓ YES' : '✗ NO'}</div>

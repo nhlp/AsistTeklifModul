@@ -73,6 +73,9 @@ public record CreateOrderDto(
     decimal DiscountRate,
     bool IsDiscountPercentage,
     string? Description,
+    // Sözleşme referansı
+    Guid? ContractId,
+    string? ContractNumber,
     [Required] List<CreateOrderLineDto> OrderLines
 )
 {
@@ -147,7 +150,7 @@ DateTime CreatedAt
 // Sipariş güncelleme DTO
 public record UpdateOrderDto(
     Guid Id,
-    DateTime OrderDate, // ✅ EKLE
+    DateTime OrderDate, 
     DateTime? DeliveryDate,
     string? DeliveryCompanyCode,
     ShipmentMethodCode ShipmentMethod,
@@ -156,7 +159,11 @@ public record UpdateOrderDto(
     string? DiscountTypeCode,
     decimal DiscountRate,
     bool IsDiscountPercentage,
-    string TaxTypeCode, // ✅ EKLE - vergi tipi kaybolmasın
+    string TaxTypeCode, //  vergi tipi kaybolmasın
+
+    Guid? ContractId,
+    string? ContractNumber,
+
     List<CreateOrderLineDto> OrderLines
 );
 

@@ -15,6 +15,10 @@ import AuditLogsPage from './pages/AuditLogsPage';
 import OrderCreatePage from './pages/Orders/OrderCreatePage';
 import OrderListPage from './pages/Orders/OrderListPage';
 
+import QuoteListPage from './pages/Quotes/QuoteListPage';
+import QuoteCreatePage from './pages/Quotes/QuoteCreatePage';
+import ContractListPage from './pages/Contracts/ContractListPage';
+
 export default function App() {
   return (
     <ThemeContextProvider>
@@ -176,13 +180,53 @@ export default function App() {
             }
           />
 
-          {/* GÜNCELLENEN ROUTE - Ürün Arama Sayfası */}
+
           <Route
             path="/products"
             element={
               <ProtectedRoute>
                 <MainLayout>
                   <ProductSearchPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+        <Route
+          path="/quotes"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <QuoteListPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+                  <Route
+         path="/quotes/new" 
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <QuoteCreatePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+                  <Route
+          path="/quotes/edit/:id"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <QuoteCreatePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+                  <Route
+           path="/contracts"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ContractListPage />
                 </MainLayout>
               </ProtectedRoute>
             }

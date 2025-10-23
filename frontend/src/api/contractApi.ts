@@ -1,0 +1,471 @@
+// src/api/contractApi.ts
+import api from './apiClient';
+
+// ==================== CORE CONTRACT INTERFACES ====================
+
+export interface ContractListItemDto {
+  id: string;
+  contractNumber: string;
+  quoteId?: string;
+  quoteNumber?: string;
+  customerCode: string;
+  customerName: string;
+  contractDate: string;
+  startDate?: string;
+  endDate?: string;
+  currencyCode: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: ContractStatus;
+  isPaymentDocumentEntered: boolean;
+  isConvertedToOrder: boolean;
+  convertedOrderCount: number;
+  lineCount: number;
+  createdAt: string;
+}
+
+export interface ContractDetailDto {
+  id: string;
+  contractNumber: string;
+  quoteId?: string;
+  quoteNumber?: string;
+  customerCode: string;
+  customerName: string;
+  contractDate: string;
+  startDate?: string;
+  endDate?: string;
+  taxTypeCode: string;
+  currencyCode: string;
+  grossAmount: number;
+  discountAmount: number;
+  netAmount: number;
+  vatAmount: number;
+  totalAmount: number;
+  isPaymentDocumentEntered: boolean;
+  paymentDocumentNumber?: string;
+  paidAmount: number;
+  remainingAmount: number;
+  isConvertedToOrder: boolean;
+  convertedOrderCount: number;
+  status: ContractStatus;
+  description?: string;
+  notes?: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  contractLines: ContractLineDto[];
+}
+
+export interface ContractLineDto {
+  id: string;
+  lineNumber: number;
+  itemDescription: string;
+  productGroupCode: string;
+  productGroupDescription: string;
+  modelCode: string;
+  modelDescription: string;
+  qty: number;
+  remainingQty: number;
+  usedQty: number;
+  unitPrice: number;
+  discountRate: number;
+  lineAmount: number;
+  netAmount: number;
+  vatRate: number;
+  vatAmount: number;
+  totalAmount: number;
+  lineDescription?: string;
+}
+
+export interface ConvertQuoteToContractDto {
+  quoteId: string;
+  startDate?: string;
+  endDate?: string;
+  additionalNotes?: string;
+}
+
+export interface UpdateContractDto {
+  id: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+  notes?: string;
+}
+
+export interface ContractSearchParams {
+  contractNumber?: string;
+  quoteNumber?: string;
+  customerCode?: string;
+  contractDateFrom?: string;
+  contractDateTo?: string;
+  status?: ContractStatus;
+  isPaymentDocumentEntered?: boolean;
+  isConvertedToOrder?: boolean;
+  productGroupCode?: string;
+  modelCode?: string;
+  skip?: number;
+  take?: number;
+}
+
+export interface ContractSearchResult {
+  contracts: ContractListItemDto[];
+  total: number;
+}
+
+export interface EnterPaymentDocumentDto {
+  contractId: string;
+  paymentDocumentNumber: string;
+  paidAmount: number;
+  notes?: string;
+}
+
+export interface SendContractEmailDto {
+  contractId: string;
+  toEmail: string;
+  ccEmail?: string;
+  subject?: string;
+  customMessage?: string;
+}
+
+// ==================== PAYMENT DOCUMENT INTERFACES ====================
+
+export interface PaymentDocumentDto {
+  id: string;
+  contractId: string;
+  paymentDocumentNumber: string;
+  paidAmount: number;
+  paymentDate: string;
+  notes?: string;
+  createdAt: string;
+  createdBy: string;
+  createdByName: string;
+  files: PaymentDocumentFileDto[];
+}
+
+export interface PaymentDocumentFileDto {
+  id: string;
+  paymentDocumentId: string;
+  originalFileName: string;
+  contentType: string;
+  fileSize: number;
+  description?: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  uploadedByName: string;
+}
+
+export interface CreatePaymentDocumentDto {
+  contractId: string;
+  paymentDocumentNumber: string;
+  paidAmount: number;
+  paymentDate?: string;
+  notes?: string;
+}
+
+export interface PaymentHistoryDto {
+  payments: PaymentDocumentDto[];
+  totalPaid: number;
+  remainingAmount: number;
+  paymentCount: number;
+}
+
+export interface UploadFileResponseDto {
+  fileId: string;
+  originalFileName: string;
+  contentType: string;
+  fileSize: number;
+  uploadedAt: string;
+}
+
+// ==================== ENUMS ====================
+
+export enum ContractStatus {
+  Active = 0,
+  Pending = 1,
+  Cancelled = 2,
+  Completed = 3,
+  Expired = 4
+}
+
+// ==================== API METHODS ====================
+
+export const contractApi = {
+  /**
+   * Tekliften sözleşme oluştur
+   */
+  createFromQuote: async (data: ConvertQuoteToContractDto): Promise<ContractDetailDto> => {
+    const response = await api.post('/api/Contracts/from-quote', data);
+    return response.data;
+  },
+
+  /**
+   * Sözleşme detayı getir
+   */
+  getById: async (id: string): Promise<ContractDetailDto> => {
+    const response = await api.get(`/api/Contracts/${id}`);
+    return response.data;
+  },
+
+  /**
+   * Teklif ID'sine göre sözleşme getir
+   */
+  getByQuoteId: async (quoteId: string): Promise<ContractDetailDto> => {
+    const response = await api.get(`/api/Contracts/by-quote/${quoteId}`);
+    return response.data;
+  },
+
+  /**
+   * Sözleşme ara/filtrele
+   */
+  search: async (params: ContractSearchParams): Promise<ContractSearchResult> => {
+    const response = await api.get('/api/Contracts/search', { params });
+    return response.data;
+  },
+
+  /**
+   * Sözleşme güncelle
+   */
+  update: async (id: string, data: UpdateContractDto): Promise<ContractDetailDto> => {
+    const response = await api.put(`/api/Contracts/${id}`, data);
+    return response.data;
+  },
+
+  /**
+   * Sözleşme sil
+   */
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/api/Contracts/${id}`);
+  },
+
+  /**
+   * Ödeme evrakı girişi (Eski/Basit metod)
+   */
+  enterPayment: async (data: EnterPaymentDocumentDto): Promise<ContractDetailDto> => {
+    const response = await api.post(`/api/Contracts/${data.contractId}/enter-payment`, data);
+    return response.data;
+  },
+
+  /**
+   * Sözleşmeyi email ile gönder
+   */
+  sendEmail: async (data: SendContractEmailDto): Promise<void> => {
+    await api.post(`/api/Contracts/${data.contractId}/send-email`, data);
+  },
+
+  // --- Yeni Eklenen Ödeme Metotları ---
+
+  /**
+   * Ödeme kaydı oluştur (dosyasız)
+   */
+  createPayment: async (data: CreatePaymentDocumentDto): Promise<PaymentDocumentDto> => {
+    const response = await api.post(`/api/Contracts/${data.contractId}/payments`, data);
+    return response.data;
+  },
+
+  /**
+   * Ödeme kaydına dosya yükle
+   */
+  uploadPaymentFile: async (
+    paymentDocumentId: string,
+    file: File,
+    description?: string
+  ): Promise<UploadFileResponseDto> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (description) {
+      formData.append('description', description);
+    }
+    const response = await api.post(
+      `/api/Contracts/payments/${paymentDocumentId}/upload`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  },
+
+  /**
+   * Ödeme geçmişini getir
+   */
+  getPaymentHistory: async (contractId: string): Promise<PaymentHistoryDto> => {
+    const response = await api.get(`/api/Contracts/${contractId}/payments`);
+    return response.data;
+  },
+
+  /**
+   * Ödeme dosyasını indir
+   */
+  downloadPaymentFile: async (fileId: string): Promise<void> => {
+    try { // Hata yakalamayı ekleyelim
+      const response = await api.get(`/api/Contracts/payment-files/${fileId}/download`, {
+        responseType: 'blob', // Yanıtı blob olarak al (Bu doğru)
+      });
+
+      // --- Dosya Adını Alma (İyileştirilmiş) ---
+      const contentDisposition = response.headers['content-disposition'];
+      let fileName = 'indirilen_dosya'; // Başlık yoksa veya parse edilemezse varsayılan ad
+
+      if (contentDisposition) {
+        // Genellikle filename="dosyaadi.png" formatında gelir
+        const fileNameMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
+        if (fileNameMatch && fileNameMatch[1]) {
+          fileName = decodeURIComponent(fileNameMatch[1]); // URI decode etmeyi unutma (Türkçe karakterler vs. için)
+        } else {
+          // Daha karmaşık header formatları için fallback (nadiren gerekir)
+          const complexMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+          if (complexMatch && complexMatch[1]) {
+            fileName = decodeURIComponent(complexMatch[1].replace(/['"]/g, ''));
+          }
+        }
+      } else {
+        console.warn('Content-Disposition başlığı eksik/geçersiz. Varsayılan dosya adı kullanılıyor.');
+        // Başlık yoksa Content-Type'dan uzantıyı tahmin etmeye çalışabiliriz (opsiyonel)
+        const contentType = response.headers['content-type'];
+        if (contentType) {
+          if (contentType.includes('png')) fileName += '.png';
+          else if (contentType.includes('jpeg')) fileName += '.jpg';
+          else if (contentType.includes('pdf')) fileName += '.pdf';
+          else if (contentType.includes('text')) fileName += '.txt';
+          else if (contentType.includes('csv')) fileName += '.csv';
+          else if (
+            contentType.includes('spreadsheet') ||
+            contentType.includes('excel') ||
+            contentType.includes('xls')
+          ) fileName += '.xlsx';
+          else if (contentType.includes('word') || contentType.includes('doc')) fileName += '.docx';
+        }
+      }
+
+
+      const url = window.URL.createObjectURL(response.data); 
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', fileName); // Alınan veya varsayılan dosya adı
+      document.body.appendChild(link);
+      link.click(); // İndirmeyi tetikle
+
+      // Temizlik
+      document.body.removeChild(link); 
+      window.URL.revokeObjectURL(url); // Belleği serbest bırak
+
+    } catch (error: any) {
+      console.error("Dosya indirme hatası:", error);
+      throw error; // Hatanın çağrıldığı yere iletilmesi (gerekirse)
+    }
+  },
+
+  /**
+   * Ödeme dosyasını sil
+   */
+  deletePaymentFile: async (fileId: string): Promise<void> => {
+    await api.delete(`/api/Contracts/payment-files/${fileId}`);
+  },
+
+  /**
+   * Ödeme kaydını sil
+   */
+  deletePayment: async (paymentDocumentId: string): Promise<void> => {
+    await api.delete(`/api/Contracts/payments/${paymentDocumentId}`);
+  },
+
+  /**
+   * Ödeme kaydı oluştur + dosya yükle (tek seferde)
+   */
+  createPaymentWithFiles: async (
+    contractId: string,
+    paymentData: {
+      paymentDocumentNumber: string;
+      paidAmount: number;
+      paymentDate?: string;
+      notes?: string;
+    },
+    files: File[]
+  ): Promise<PaymentDocumentDto> => {
+    const formData = new FormData();
+    formData.append('paymentDocumentNumber', paymentData.paymentDocumentNumber);
+    formData.append('paidAmount', paymentData.paidAmount.toString());
+
+    if (paymentData.paymentDate) {
+      formData.append('paymentDate', paymentData.paymentDate);
+    }
+
+    if (paymentData.notes) {
+      formData.append('notes', paymentData.notes);
+    }
+
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+
+    const response = await api.post(
+      `/api/Contracts/${contractId}/payments/with-files`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  },
+};
+
+// ==================== HELPER FUNCTIONS ====================
+
+/**
+ * Sözleşme durumunun Türkçe metnini döndürür
+ */
+export const getContractStatusText = (status: ContractStatus): string => {
+  const texts: Record<ContractStatus, string> = {
+    [ContractStatus.Active]: 'Aktif',
+    [ContractStatus.Pending]: 'Ödeme Bekliyor',
+    [ContractStatus.Cancelled]: 'İptal',
+    [ContractStatus.Completed]: 'Tamamlandı',
+    [ContractStatus.Expired]: 'Süresi Doldu'
+  };
+  return texts[status] || 'Bilinmeyen';
+};
+
+/**
+ * Sözleşme durumunun rengini döndürür (MUI Chip color)
+ */
+export const getContractStatusColor = (status: ContractStatus): 'default' | 'warning' | 'error' | 'success' | 'info' => {
+  const colors: Record<ContractStatus, any> = {
+    [ContractStatus.Active]: 'success',
+    [ContractStatus.Pending]: 'warning',
+    [ContractStatus.Cancelled]: 'error',
+    [ContractStatus.Completed]: 'info',
+    [ContractStatus.Expired]: 'default'
+  };
+  return colors[status] || 'default';
+};
+
+/**
+ * Dosya boyutunu okunabilir formata çevirir
+ */
+export const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+};
+
+/**
+ * Dosya türüne göre ikon döndürür
+ */
+export const getFileIcon = (contentType: string): string => {
+  if (contentType.includes('pdf')) return '📄';
+  if (contentType.includes('word') || contentType.includes('document')) return '📝';
+  if (contentType.includes('excel') || contentType.includes('spreadsheet')) return '📊';
+  if (contentType.includes('image')) return '🖼️';
+  return '📎';
+};
+
+export default contractApi;

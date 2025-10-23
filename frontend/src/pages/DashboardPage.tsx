@@ -43,12 +43,15 @@ const menuItems = [
     { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
     { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> },
     { text: 'Ürün Arama', icon: <Search sx={{ fontSize: 40 }} />, path: '/products' },
+    { text: 'Teklif Oluştur', icon: <Print sx={{ fontSize: 40 }} />,path: '/quotes/new' },
+    { text: 'Teklif Listesi', icon: <Payment sx={{ fontSize: 40 }} /> ,path:'/quotes'},
+    { text: 'Sözleşme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />,path: '/contracts' },
+
     { text: 'Sipariş Oluştur', icon: <AddShoppingCart sx={{ fontSize: 40 }} />,path: '/orders/new'  },
     { text: 'Sipariş Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />,path: '/orders'  },
-    { text: 'Sipariş Yazdır', icon: <Print sx={{ fontSize: 40 }} /> },
-    { text: 'Ödeme Al', icon: <Payment sx={{ fontSize: 40 }} /> },
-    { text: 'Ödeme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} /> },
+
     { text: 'Ödeme Onayla', icon: <MonetizationOn sx={{ fontSize: 40 }} /> },
+
     { text: 'Onaylanan Ödemeler', icon: <VerifiedUser sx={{ fontSize: 40 }} /> },
     { text: 'Sayım', icon: <Inventory sx={{ fontSize: 40 }} /> },
     { text: 'Kullanıcı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} /> },
