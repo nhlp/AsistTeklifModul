@@ -1,1279 +1,1499 @@
 // src/pages/Quotes/QuoteCreatePage.tsx
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/apiClient';
 import { quoteApi, CreateQuoteDto, CreateQuoteLineDto } from '../../api/quoteApi';
 import ProductGroupSelector from '../../components/ProductGroupSelector';
 import ModelSelector from '../../components/ModelSelector';
+import { useTheme } from '../../contexts/ThemeContext';
+import { alpha, createTheme, ThemeProvider } from '@mui/material/styles'; // ⬅️ createTheme ve ThemeProvider eklendi
 
 // ==================== INTERFACES ====================
 interface Customer {
-  id: string;
-  currAccCode?: string;
-  currAccDescription: string;
-  customerType: number;
-  creditLimit: number;
+  id: string;
+  currAccCode?: string;
+  currAccDescription: string;
+  customerType: number;
+  creditLimit: number;
 }
 
+// ✅ GÜNCELLENDİ: Satır bazlı para birimi, kur ve net fiyat eklendi
 interface QuoteLine {
-  id: string;
-  lineNumber: number;
-  itemDescription: string;
-  productGroupCode: string; 
-  productGroupDescription: string; 
-  modelCode: string; 
-  modelDescription: string; 
-  qty: number;
-  unitPrice: number;
-  discountRate: number;
-  vatRate: number;
-  lineAmount: number;
-  netAmount: number;
-  vatAmount: number;
-  totalAmount: number;
-  lineDescription?: string;
+  id: string;
+  lineNumber: number;
+
+  productGroupCode: string; 
+  productGroupDescription: string; 
+  modelCode: string; 
+  modelDescription: string; 
+  qty: number;
+  unitPrice: number;
+  netPrice: number; // ✅ YENİ: İskontolu birim fiyat
+  discountRate: number; // Otomatik hesaplanacak
+  vatRate: number;
+  currencyCode: string; // ✅ YENİ: Satır bazlı
+  exchangeRate: number; // ✅ YENİ: Satır bazlı
+  lineAmount: number; // Brüt (unitPrice * qty)
+  netAmount: number; // Net (netPrice * qty)
+  vatAmount: number;
+  totalAmount: number; // Net + KDV (Satırın kendi para biriminde)
+  totalAmountInTRY: number; // ✅ YENİ: Toplamlar için
 }
 
-// ==================== KDV ORANLARI ====================
-const TAX_RATES: Record<string, number> = {
-  '1': 20, // Dahil
-  '2': 20, // Hariç
-  '4': 0   // Muaf
-};
+// ✅ YENİ: Ödeme Planı arayüzü
+interface PaymentPlanItem {
+  id?: string;
+  installmentNumber: number;
+  dueDate: string; // Format: YYYY-MM-DD
+  amount: number;
+}
+
+// ✅ GÜNCELLENDİ: KDV Oranı sabit
+const VAT_RATE = 20; // Her zaman %20 KDV Dahil
 
 const QuoteCreatePage: React.FC = () => {
-  const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>();
-  const isEditMode = Boolean(id);
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const isEditMode = Boolean(id);
+const { theme } = useTheme();
 
-  // ==================== STATE ====================
-  const [customerSearch, setCustomerSearch] = useState('');
-  const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
-  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  // ==================== STATE ====================
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
-  // ✅ DEĞİŞİKLİK: Bu state'leri kaldırdık, satır bazında tutacağız
-  // const [productGroupCode, setProductGroupCode] = useState('');
-  // const [modelCode, setModelCode] = useState('');
+  // ✅ DEĞİŞİKLİK: Bu state'ler kaldırıldı
+  // const [taxTypeCode, setTaxTypeCode] = useState('4');
+  // const [currencyCode, setCurrencyCode] = useState('EUR');
 
-  const [taxTypeCode, setTaxTypeCode] = useState('4');
-  const [currencyCode, setCurrencyCode] = useState('EUR');
-  const [quoteDate, setQuoteDate] = useState(new Date().toISOString().split('T')[0]);
-  const [validUntil, setValidUntil] = useState('');
-  const [description, setDescription] = useState('');
-  const [notes, setNotes] = useState('');
+  const [quoteDate, setQuoteDate] = useState(new Date().toISOString().split('T')[0]);
+  const [validUntil, setValidUntil] = useState('');
+  const [description, setDescription] = useState('');
+  const [notes, setNotes] = useState('');
 
-  const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([]);
+  const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([]);
 
-  // ✅ YENİ: Yeni satır için state'ler
-  const [newLineDescription, setNewLineDescription] = useState('');
-  const [newLineProductGroupCode, setNewLineProductGroupCode] = useState('');
-  const [newLineProductGroupDesc, setNewLineProductGroupDesc] = useState('');
-  const [newLineModelCode, setNewLineModelCode] = useState('');
-  const [newLineModelDesc, setNewLineModelDesc] = useState('');
-  const [newLineQty, setNewLineQty] = useState<number>(1);
-  const [newLineUnitPrice, setNewLineUnitPrice] = useState<number>(0);
-  const [newLineDiscountRate, setNewLineDiscountRate] = useState<number>(0);
+  // ✅ YENİ: Yeni satır için state'ler güncellendi
 
-  const [grossAmount, setGrossAmount] = useState(0);
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [netAmount, setNetAmount] = useState(0);
-  const [vatAmount, setVatAmount] = useState(0);
-  const [totalAmount, setTotalAmount] = useState(0);
+  const [newLineProductGroupCode, setNewLineProductGroupCode] = useState('');
+  const [newLineProductGroupDesc, setNewLineProductGroupDesc] = useState('');
+  const [newLineModelCode, setNewLineModelCode] = useState('');
+  const [newLineModelDesc, setNewLineModelDesc] = useState('');
+  const [newLineQty, setNewLineQty] = useState<number>(1);
+  const [newLineUnitPrice, setNewLineUnitPrice] = useState<number>(0);
+  const [newLineNetPrice, setNewLineNetPrice] = useState<number>(0); // ✅ YENİ
+  const [newLineCurrencyCode, setNewLineCurrencyCode] = useState('TRY'); // ✅ YENİ
+  const [newLineExchangeRate, setNewLineExchangeRate] = useState<number>(1); // ✅ YENİ
+  // const [newLineDiscountRate, setNewLineDiscountRate] = useState<number>(0); // ✅ KALDIRILDI
 
-  const [loading, setLoading] = useState(false);
-  const [loadingQuote, setLoadingQuote] = useState(isEditMode);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  // ✅ YENİ: Ödeme Planı State'leri
+  const [paymentInstallmentCount, setPaymentInstallmentCount] = useState<number>(1);
+  const [paymentFirstDate, setPaymentFirstDate] = useState(new Date().toISOString().split('T')[0]);
+  const [paymentDayOfMonth, setPaymentDayOfMonth] = useState<number>(new Date().getDate());
+  const [paymentMethod, setPaymentMethod] = useState('Çek');
+  const [generatedPaymentPlan, setGeneratedPaymentPlan] = useState<PaymentPlanItem[]>([]);
 
-  const customerTimeoutRef = useRef<number | null>(null);
-  const customerDropdownRef = useRef<HTMLDivElement>(null);
-  const quoteDateRef = useRef<HTMLInputElement>(null);  // ← YENİ
-const validUntilRef = useRef<HTMLInputElement>(null); // ← YENİ
+  // ✅ GÜNCELLENDİ: Toplamlar her zaman TL olacak
+  const [grossAmount, setGrossAmount] = useState(0);
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [netAmount, setNetAmount] = useState(0);
+  const [vatAmount, setVatAmount] = useState(0);
+  const [totalAmount, setTotalAmount] = useState(0);
 
-  // ==================== HELPER FUNCTIONS ====================
-  const formatDateForInput = (dateString: string | null) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    const year = date.getUTCFullYear();
-    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(date.getUTCDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  const [loading, setLoading] = useState(false);
+  const [loadingQuote, setLoadingQuote] = useState(isEditMode);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
-  const formatDateForAPI = (dateString: string) => {
-    if (!dateString) return '';
-    return `${dateString}T12:00:00.000Z`;
-  };
+  const customerTimeoutRef = useRef<number | null>(null);
+  const customerDropdownRef = useRef<HTMLDivElement>(null);
+  const quoteDateRef = useRef<HTMLInputElement>(null);
+  const validUntilRef = useRef<HTMLInputElement>(null);
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(price);
-  };
+  // ==================== HELPER FUNCTIONS ====================
+  const formatDateForInput = (dateString: string | null | Date): string => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+const lightTheme = useMemo(() => createTheme({
+    palette: { mode: 'light' },
+  }), []);
+  const formatDateForAPI = (dateString: string) => {
+    if (!dateString) return '';
+    // Backend'in beklediği formata göre ayarlandı (eğer saat gerekiyorsa)
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return ''; // Geçersiz tarih
+    return `${dateString}T12:00:00.000Z`;
+  };
 
-  // ==================== QUOTE LOADING (EDIT MODE) ====================
-  const loadQuoteForEdit = async (quoteId: string) => {
-    setLoadingQuote(true);
-    try {
-      const quote = await quoteApi.getById(quoteId);
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('tr-TR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(price);
+  };
 
-      setSelectedCustomer({
-        id: quote.customerId || '',
-        currAccCode: quote.customerCode,
-        currAccDescription: quote.customerName,
-        customerType: 0,
-        creditLimit: 0,
-      });
+  // ==================== QUOTE LOADING (EDIT MODE) ====================
+  const loadQuoteForEdit = async (quoteId: string) => {
+    setLoadingQuote(true);
+    try {
+      const quote = await quoteApi.getById(quoteId);
 
-      setQuoteDate(formatDateForInput(quote.quoteDate));
-      setValidUntil(quote.validUntil ? formatDateForInput(quote.validUntil) : '');
-      setTaxTypeCode(quote.taxTypeCode);
-      setCurrencyCode(quote.currencyCode);
-      setDescription(quote.description || '');
-      setNotes(quote.notes || '');
+      setSelectedCustomer({
+        id: quote.customerId || '',
+        currAccCode: quote.customerCode,
+        currAccDescription: quote.customerName,
+        customerType: 0,
+        creditLimit: 0,
+      });
 
-      // ✅ NOT: Backend'den gelen satırlarda productGroup ve model bilgisi yoksa,
-      // sadece itemDescription var. Bu yüzden boş bırakıyoruz.
-      const lines: QuoteLine[] = quote.quoteLines.map((line) => ({
-        id: line.id,
-        lineNumber: line.lineNumber,
-        itemDescription: line.itemDescription,
-        productGroupCode: '',
-        productGroupDescription: '',
-        modelCode: '',
-        modelDescription: '',
-        qty: line.qty,
-        unitPrice: line.unitPrice,
-        discountRate: line.discountRate,
-        vatRate: line.vatRate,
-        lineAmount: line.lineAmount,
-        netAmount: line.netAmount,
-        vatAmount: line.vatAmount,
-        totalAmount: line.totalAmount,
-        lineDescription: line.lineDescription
-      }));
+      setQuoteDate(formatDateForInput(quote.quoteDate));
+      setValidUntil(quote.validUntil ? formatDateForInput(quote.validUntil) : '');
+      // ✅ taxTypeCode ve currencyCode kaldırıldı
+      setDescription(quote.description || '');
+      setNotes(quote.notes || '');
 
-      setQuoteLines(lines);
-      calculateTotals(lines);
-    } catch (err: any) {
-      console.error('❌ Quote load error:', err);
-      setError('Teklif yüklenemedi: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setLoadingQuote(false);
-    }
-  };
+      // ✅ GÜNCELLENDİ: Yeni satır yapısına göre map'leme
+      const lines: QuoteLine[] = quote.quoteLines.map((line) => {
+        // Backend DTO'dan (quoteApi.ts) gelen 'line' objesi
+        // C# Dtos.cs'teki 'QuoteLineDto' ile eşleşmeli
+        const lineVatRate = line.vatRate ?? VAT_RATE; // KDV oranı backend'den gelmiyorsa varsayılanı al
+        const lineNetAmount = line.netAmount ?? (line.qty * (line.netPrice ?? line.unitPrice));
+        const lineVatAmount = line.vatAmount ?? lineNetAmount * (lineVatRate / 100);
+        const totalAmount = line.totalAmount ?? lineNetAmount + lineVatAmount;
+        const exchangeRate = line.exchangeRate ?? 1;
+        const totalAmountInTRY = line.totalAmountInTRY ?? totalAmount * exchangeRate;
+        
+        return {
+          id: line.id,
+          lineNumber: line.lineNumber,
 
-  useEffect(() => {
-    if (isEditMode && id) {
-      loadQuoteForEdit(id);
-    }
-  }, [id, isEditMode]);
+          productGroupCode: line.productGroupCode || '',
+          productGroupDescription: line.productGroupDescription || '',
+          modelCode: line.modelCode || '',
+          modelDescription: line.modelDescription || '',
+          qty: line.qty,
+          unitPrice: line.unitPrice,
+          netPrice: line.netPrice ?? line.unitPrice, // netPrice yoksa unitPrice'ı kullan
+          discountRate: line.discountRate ?? 0,
+          vatRate: lineVatRate,
+          currencyCode: line.currencyCode || 'TRY',
+          exchangeRate: exchangeRate,
+          lineAmount: line.lineAmount ?? (line.qty * line.unitPrice),
+          netAmount: lineNetAmount,
+          vatAmount: lineVatAmount,
+          totalAmount: totalAmount,
+          totalAmountInTRY: totalAmountInTRY
 
-  // ==================== CUSTOMER SEARCH ====================
-  useEffect(() => {
-    if (customerTimeoutRef.current) clearTimeout(customerTimeoutRef.current);
-    if (customerSearch.length < 2) {
-      setCustomerSuggestions([]);
-      setShowCustomerDropdown(false);
-      return;
-    }
+        };
+      });
+      setQuoteLines(lines);
+      calculateTotals(lines); // Toplamları TL olarak hesapla
 
-    customerTimeoutRef.current = window.setTimeout(async () => {
-      try {
-        const response = await api.get('/api/Customers', {
-          params: { searchTerm: customerSearch, skip: 0, take: 10 },
-        });
-        const customers = response.data.customers || response.data || [];
-        setCustomerSuggestions(customers);
-        setShowCustomerDropdown(customers.length > 0);
-      } catch (err: any) {
-        setError('Müşteri arama hatası: ' + (err.response?.data?.message || err.message));
-      }
-    }, 500);
-  }, [customerSearch]);
+      // ✅ YENİ: Ödeme planını yükle
+      if (quote.paymentPlan && quote.paymentPlan.length > 0) {
+        const loadedPlan: PaymentPlanItem[] = quote.paymentPlan.map(item => ({
+          id: item.id?.toString(),
+          installmentNumber: item.installmentNumber,
+          dueDate: formatDateForInput(item.dueDate),
+          amount: item.amount,
+        }));
+        setGeneratedPaymentPlan(loadedPlan);
+        // Planın state'lerini de doldur (ilk satırdan)
+        setPaymentInstallmentCount(loadedPlan.length);
+        setPaymentFirstDate(loadedPlan[0].dueDate);
+        setPaymentDayOfMonth(new Date(loadedPlan[0].dueDate).getUTCDate());
+        setPaymentMethod(quote.paymentPlan[0].paymentMethod || 'Çek');
+      }
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (customerDropdownRef.current && !customerDropdownRef.current.contains(event.target as Node)) {
-        setShowCustomerDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    } catch (err: any) {
+      console.error('❌ Quote load error:', err);
+      setError('Teklif yüklenemedi: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setLoadingQuote(false);
+    }
+  };
 
-  useEffect(() => {
-    if (quoteLines.length > 0) {
-      const vatRate = TAX_RATES[taxTypeCode] || 0;
+  useEffect(() => {
+    if (isEditMode && id) {
+      loadQuoteForEdit(id);
+    }
+  }, [id, isEditMode]);
 
-      const updatedLines = quoteLines.map(line => {
-        const lineAmount = line.qty * line.unitPrice;
-        const lineDiscount = lineAmount * (line.discountRate / 100);
-        const lineNetAmount = lineAmount - lineDiscount;
-        const lineVatAmount = lineNetAmount * (vatRate / 100);
+  // ==================== CUSTOMER SEARCH ====================
+  useEffect(() => {
+    if (customerTimeoutRef.current) clearTimeout(customerTimeoutRef.current);
+    if (customerSearch.length < 2) {
+      setCustomerSuggestions([]);
+      setShowCustomerDropdown(false);
+      return;
+    }
 
-        return {
-          ...line,
-          vatRate: vatRate,
-          lineAmount,
-          netAmount: lineNetAmount,
-          vatAmount: lineVatAmount,
-          totalAmount: lineNetAmount + lineVatAmount
-        };
-      });
+    customerTimeoutRef.current = window.setTimeout(async () => {
+      try {
+        const response = await api.get('/api/Customers', {
+          params: { searchTerm: customerSearch, skip: 0, take: 10 },
+        });
+        const customers = response.data.customers || response.data || [];
+        setCustomerSuggestions(customers);
+        setShowCustomerDropdown(customers.length > 0);
+      } catch (err: any) {
+        setError('Müşteri arama hatası: ' + (err.response?.data?.message || err.message));
+      }
+    }, 500);
+  }, [customerSearch]);
 
-      setQuoteLines(updatedLines);
-      calculateTotals(updatedLines);
-    }
-  }, [taxTypeCode]);
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (customerDropdownRef.current && !customerDropdownRef.current.contains(event.target as Node)) {
+        setShowCustomerDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
-  // ==================== LINE ACTIONS ====================
-const selectCustomer = (customer: Customer) => {
-  setSelectedCustomer(customer);
-  setCustomerSearch(`${customer.currAccCode} - ${customer.currAccDescription}`);
-  setShowCustomerDropdown(false);
-};
+  // ✅ KALDIRILDI: taxTypeCode'a bağlı useEffect kaldırıldı.
+  // Hesaplama artık addLine ve updateLine içinde yapılıyor.
 
-  const addLine = () => {
-    if (!newLineDescription.trim()) {
-      setError('Ürün açıklaması giriniz');
-      setTimeout(() => setError(null), 3000);
-      return;
-    }
+  // ✅ YENİ: Kur seçimi değiştiğinde
+  useEffect(() => {
+    if (newLineCurrencyCode === 'TRY') {
+      setNewLineExchangeRate(1);
+    }
+    // Opsiyonel: API'den güncel kur çekme
+    // else { setNewLineExchangeRate(0); // veya kur API'sini çağır }
+  }, [newLineCurrencyCode]);
 
-    if (!newLineProductGroupCode) {
-      setError('Ürün ana grubu seçiniz');
-      setTimeout(() => setError(null), 3000);
-      return;
-    }
+  // ✅ YENİ: İlk ödeme tarihi değiştiğinde, ayın gününü güncelle
+  useEffect(() => {
+    if (paymentFirstDate) {
+      const day = new Date(paymentFirstDate + 'T12:00:00Z').getUTCDate();
+      setPaymentDayOfMonth(day);
+    }
+  }, [paymentFirstDate]);
 
-    if (!newLineModelCode) {
-      setError('Model seçiniz');
-      setTimeout(() => setError(null), 3000);
-      return;
-    }
+  // ==================== LINE ACTIONS ====================
+  const selectCustomer = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    setCustomerSearch(`${customer.currAccCode} - ${customer.currAccDescription}`);
+    setShowCustomerDropdown(false);
+  };
 
-    if (newLineQty <= 0 || newLineUnitPrice <= 0) {
-      setError('Miktar ve fiyat 0\'dan büyük olmalı');
-      setTimeout(() => setError(null), 3000);
-      return;
-    }
+  const addLine = () => {
 
-    const vatRate = TAX_RATES[taxTypeCode] || 0;
-    const lineAmount = newLineQty * newLineUnitPrice;
-    const lineDiscount = lineAmount * (newLineDiscountRate / 100);
-    const lineNetAmount = lineAmount - lineDiscount;
-    const lineVatAmount = lineNetAmount * (vatRate / 100);
+    if (!newLineProductGroupCode) {
+      setError('Ürün ana grubu seçiniz');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+    if (!newLineModelCode) {
+      setError('Model seçiniz');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+    if (newLineQty <= 0 || newLineUnitPrice <= 0) {
+      setError('Miktar ve Birim Fiyat 0\'dan büyük olmalı');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+    if (newLineNetPrice > newLineUnitPrice) {
+      setError('Net Fiyat, Birim Fiyattan büyük olamaz');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+    if (newLineCurrencyCode !== 'TRY' && newLineExchangeRate <= 0) {
+      setError('Döviz kuru 0\'dan büyük olmalı');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
 
-    const newLine: QuoteLine = {
-      id: Math.random().toString(36).substr(2, 9),
-      lineNumber: quoteLines.length + 1,
-      itemDescription: newLineDescription,
-      productGroupCode: newLineProductGroupCode,
-      productGroupDescription: newLineProductGroupDesc,
-      modelCode: newLineModelCode,
-      modelDescription: newLineModelDesc,
-      qty: newLineQty,
-      unitPrice: newLineUnitPrice,
-      discountRate: newLineDiscountRate,
-      vatRate: vatRate,
-      lineAmount: lineAmount,
-      netAmount: lineNetAmount,
-      vatAmount: lineVatAmount,
-      totalAmount: lineNetAmount + lineVatAmount
-    };
+    // ✅ GÜNCELLENDİ: Hesaplama mantığı
+    const vatRate = VAT_RATE;
+    const lineAmount = newLineQty * newLineUnitPrice; // Brüt
+    const lineNetAmount = newLineQty * newLineNetPrice; // Net
+    const lineVatAmount = lineNetAmount * (vatRate / 100);
+    const totalAmount = lineNetAmount + lineVatAmount;
+    const exchangeRate = newLineCurrencyCode === 'TRY' ? 1 : newLineExchangeRate;
+    const totalAmountInTRY = totalAmount * exchangeRate;
+    
+    // İskonto oranını hesapla (gösterim için)
+    const discountRate = (newLineUnitPrice > 0 && newLineNetPrice < newLineUnitPrice)
+      ? ((newLineUnitPrice - newLineNetPrice) / newLineUnitPrice) * 100
+      : 0;
 
-    const updated = [...quoteLines, newLine];
-    setQuoteLines(updated);
-    calculateTotals(updated);
+    const newLine: QuoteLine = {
+      id: Math.random().toString(36).substr(2, 9),
+      lineNumber: quoteLines.length + 1,
+      productGroupCode: newLineProductGroupCode,
+      productGroupDescription: newLineProductGroupDesc,
+      modelCode: newLineModelCode,
+      modelDescription: newLineModelDesc,
+      qty: newLineQty,
+      unitPrice: newLineUnitPrice,
+      netPrice: newLineNetPrice, // ✅ YENİ
+      discountRate: discountRate, // ✅ Hesaplandı
+      vatRate: vatRate,
+      currencyCode: newLineCurrencyCode, // ✅ YENİ
+      exchangeRate: exchangeRate, // ✅ YENİ
+      lineAmount: lineAmount,
+      netAmount: lineNetAmount,
+      vatAmount: lineVatAmount,
+      totalAmount: totalAmount,
+      totalAmountInTRY: totalAmountInTRY // ✅ YENİ
+    };
 
-    // Reset form
-    setNewLineDescription('');
-    setNewLineProductGroupCode('');
-    setNewLineProductGroupDesc('');
-    setNewLineModelCode('');
-    setNewLineModelDesc('');
-    setNewLineQty(1);
-    setNewLineUnitPrice(0);
-    setNewLineDiscountRate(0);
-  };
+    const updated = [...quoteLines, newLine];
+    setQuoteLines(updated);
+    calculateTotals(updated); // Toplamları TL olarak yeniden hesapla
+    setGeneratedPaymentPlan([]); // Satır eklendi, ödeme planı bozuldu
 
-  const removeLine = (id: string) => {
-    const updated = quoteLines.filter(l => l.id !== id);
-    const renumbered = updated.map((line, index) => ({
-      ...line,
-      lineNumber: index + 1
-    }));
-    setQuoteLines(renumbered);
-    calculateTotals(renumbered);
-  };
+    // Reset form
 
-  const updateLine = (id: string, field: keyof QuoteLine, value: any) => {
-    const vatRate = TAX_RATES[taxTypeCode] || 0;
+    setNewLineProductGroupCode('');
+    setNewLineProductGroupDesc('');
+    setNewLineModelCode('');
+    setNewLineModelDesc('');
+    setNewLineQty(1);
+    setNewLineUnitPrice(0);
+    setNewLineNetPrice(0);
+    setNewLineCurrencyCode('TRY');
+    setNewLineExchangeRate(1);
+  };
 
-    const updated = quoteLines.map(line => {
-      if (line.id === id) {
-        const updatedLine = { ...line, [field]: parseFloat(value) || 0 };
+  const removeLine = (id: string) => {
+    const updated = quoteLines.filter(l => l.id !== id);
+    const renumbered = updated.map((line, index) => ({
+      ...line,
+      lineNumber: index + 1
+    }));
+    setQuoteLines(renumbered);
+    calculateTotals(renumbered);
+    setGeneratedPaymentPlan([]); // Satır silindi, ödeme planı bozuldu
+  };
 
-        const lineAmount = updatedLine.qty * updatedLine.unitPrice;
-        const lineDiscount = lineAmount * (updatedLine.discountRate / 100);
-        const lineNetAmount = lineAmount - lineDiscount;
-        const lineVatAmount = lineNetAmount * (vatRate / 100);
+  const updateLine = (id: string, field: keyof QuoteLine, value: any) => {
+    const vatRate = VAT_RATE;
 
-        return {
-          ...updatedLine,
-          vatRate,
-          lineAmount,
-          netAmount: lineNetAmount,
-          vatAmount: lineVatAmount,
-          totalAmount: lineNetAmount + lineVatAmount
-        };
-      }
-      return line;
-    });
+    const updated = quoteLines.map(line => {
+      if (line.id === id) {
+        const updatedLine = { ...line, [field]: value };
 
-    setQuoteLines(updated);
-    calculateTotals(updated);
-  };
+        // Değerleri sayıya çevir
+        updatedLine.qty = parseFloat(updatedLine.qty.toString()) || 0;
+        updatedLine.unitPrice = parseFloat(updatedLine.unitPrice.toString()) || 0;
+        updatedLine.netPrice = parseFloat(updatedLine.netPrice.toString()) || 0;
+        updatedLine.exchangeRate = parseFloat(updatedLine.exchangeRate.toString()) || 1;
 
-  const calculateTotals = (lines: QuoteLine[]) => {
-    const gross = lines.reduce((sum, l) => sum + l.lineAmount, 0);
-    const discount = lines.reduce((sum, l) => sum + (l.lineAmount - l.netAmount), 0);
-    const net = lines.reduce((sum, l) => sum + l.netAmount, 0);
-    const vat = lines.reduce((sum, l) => sum + l.vatAmount, 0);
-    const total = net + vat;
+        // ✅ GÜNCELLENDİ: Net Fiyata göre yeniden hesapla
+        const lineAmount = updatedLine.qty * updatedLine.unitPrice;
+        const lineNetAmount = updatedLine.qty * updatedLine.netPrice;
+        const lineVatAmount = lineNetAmount * (vatRate / 100);
+        const totalAmount = lineNetAmount + lineVatAmount;
+        const exchangeRate = updatedLine.currencyCode === 'TRY' ? 1 : updatedLine.exchangeRate;
+        const totalAmountInTRY = totalAmount * exchangeRate;
+        
+        const discountRate = (updatedLine.unitPrice > 0 && updatedLine.netPrice < updatedLine.unitPrice)
+          ? ((updatedLine.unitPrice - updatedLine.netPrice) / updatedLine.unitPrice) * 100
+          : 0;
 
-    setGrossAmount(gross);
-    setDiscountAmount(discount);
-    setNetAmount(net);
-    setVatAmount(vat);
-    setTotalAmount(total);
-  };
+        return {
+          ...updatedLine,
+          vatRate,
+          exchangeRate,
+          discountRate,
+          lineAmount,
+          netAmount: lineNetAmount,
+          vatAmount: lineVatAmount,
+          totalAmount: totalAmount,
+          totalAmountInTRY: totalAmountInTRY
+        };
+      }
+      return line;
+    });
 
-  // ==================== SUBMIT ====================
-  const handleSubmit = async () => {
-    if (!selectedCustomer || !selectedCustomer.currAccCode) {
-      setError('Lütfen müşteri seçin');
-      return;
-    }
-    if (quoteLines.length === 0) {
-      setError('En az 1 ürün ekleyin');
-      return;
-    }
+    setQuoteLines(updated);
+    calculateTotals(updated);
+    setGeneratedPaymentPlan([]); // Satır güncellendi, ödeme planı bozuldu
+  };
 
-    // ✅ İlk satırdan productGroup ve model bilgisini al
-    const firstLine = quoteLines[0];
+  // ✅ GÜNCELLENDİ: Toplamları TL olarak hesapla
+  const calculateTotals = (lines: QuoteLine[]) => {
+    const gross = lines.reduce((sum, l) => sum + (l.lineAmount * (l.currencyCode === 'TRY' ? 1 : l.exchangeRate)), 0);
+    const net = lines.reduce((sum, l) => sum + (l.netAmount * (l.currencyCode === 'TRY' ? 1 : l.exchangeRate)), 0);
+    const discount = gross - net;
+    const vat = lines.reduce((sum, l) => sum + (l.vatAmount * (l.currencyCode === 'TRY' ? 1 : l.exchangeRate)), 0);
+    const total = net + vat;
 
-    setLoading(true);
-    setError(null);
+    setGrossAmount(gross);
+    setDiscountAmount(discount);
+    setNetAmount(net);
+    setVatAmount(vat);
+    setTotalAmount(total);
+  };
 
-    try {
-      const quoteData: CreateQuoteDto = {
-        customerCode: selectedCustomer.currAccCode,
-        customerName: selectedCustomer.currAccDescription,
-        productGroupCode: firstLine.productGroupCode,
-        productGroupDescription: firstLine.productGroupDescription,
-        modelCode: firstLine.modelCode,
-        modelDescription: firstLine.modelDescription,
-        quoteDate: formatDateForAPI(quoteDate),
-        validUntil: validUntil ? formatDateForAPI(validUntil) : undefined,
-        currencyCode: currencyCode,
-        taxTypeCode: taxTypeCode,
-        discountRate: 0,
-        isDiscountPercentage: true,
-        description: description || undefined,
-        notes: notes || undefined,
-        quoteLines: quoteLines.map(line => ({
-          itemDescription: line.itemDescription,
-          productGroupCode: line.productGroupCode,          
-          productGroupDescription: line.productGroupDescription, 
-          modelCode: line.modelCode,                         
-          modelDescription: line.modelDescription,     
-          qty: line.qty,
-          unitPrice: line.unitPrice,
-          discountRate: line.discountRate,
-          vatRate: line.vatRate,
-          lineDescription: line.lineDescription
-        }))
-      };
-   console.log('📤 Sending quote data:', JSON.stringify(quoteData, null, 2)); // Debug için
+  // ✅ YENİ: Ödeme Planı Oluşturma
+// ✅ YENİ: Ödeme Planı Oluşturma (Tarih mantığı UTC'ye göre düzeltildi)
+  const handleGeneratePaymentPlan = () => {
+    if (totalAmount <= 0 || paymentInstallmentCount <= 0) {
+      setError("Ödeme planı oluşturmak için toplam tutar ve taksit sayısı 0'dan büyük olmalı.");
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
 
-      if (isEditMode && id) {
-        await quoteApi.update(id, { id, ...quoteData });
-      } else {
-        await quoteApi.create(quoteData);
-      }
+    const plan: PaymentPlanItem[] = [];
+    const baseAmount = Math.floor((totalAmount / paymentInstallmentCount) * 100) / 100;
+    // Kuruş farkını son taksite eklemek için
+    let remainder = parseFloat((totalAmount - (baseAmount * paymentInstallmentCount)).toFixed(2));
 
-      setSuccess(true);
-      setTimeout(() => navigate('/quotes'), 2000);
+    // Düzeltme: `paymentFirstDate` (YYYY-MM-DD string) UTC olarak parse ediliyor
+    // T12:00:00Z ekleyerek tarayıcının yerel saat dilimi yorumlamasını engelliyoruz.
+    const firstDate = new Date(paymentFirstDate + 'T12:00:00Z');
+    const startYear = firstDate.getUTCFullYear();
+    const startMonth = firstDate.getUTCMonth(); // 0-11 (JavaScript'te aylar 0'dan başlar)
+    const targetDay = paymentDayOfMonth;
 
-    } catch (err: any) {
-      console.error('❌ Quote save error:', err.response?.data);
-      const errorMsg = err.response?.data?.errors
-        ? Object.values(err.response.data.errors).flat().join(', ')
-        : err.response?.data?.message || err.response?.data?.title || 'Teklif kaydedilemedi';
-      setError(errorMsg);
-    } finally {
-      setLoading(false);
-    }
-  };
+    for (let i = 0; i < paymentInstallmentCount; i++) {
+      // Düzeltme: Tutar hesaplaması
+      const amount = (i === paymentInstallmentCount - 1) 
+        ? baseAmount + remainder 
+        : baseAmount;
 
-  const canSubmit = Boolean(
-    selectedCustomer &&
-    selectedCustomer.currAccCode &&
-    quoteLines.length > 0 &&
-    !loading &&
-    !loadingQuote
-  );
+      // Düzeltme: Tüm tarih hesaplamaları UTC üzerinden yapılıyor
+      const currentMonth = startMonth + i;
+      const targetYear = startYear + Math.floor(currentMonth / 12);
+      const finalMonth = currentMonth % 12; // 0-11
 
-  // ==================== STYLES ====================
-  const styles = {
-    page: {
-      maxWidth: '1400px',
-      margin: '0 auto',
-      padding: '24px',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      backgroundColor: '#f8f9fa',
-      minHeight: '100vh'
-    } as React.CSSProperties,
+      // Ayın son gününü UTC olarak bul (Bir sonraki ayın 0. günü = bu ayın son günü)
+      const daysInMonth = new Date(Date.UTC(targetYear, finalMonth + 1, 0)).getUTCDate();
+      const paymentDay = Math.min(targetDay, daysInMonth);
+      
+      // Vade tarihini UTC olarak ayarla
+      const dueDate = new Date(Date.UTC(targetYear, finalMonth, paymentDay));
+      
+      plan.push({
+        installmentNumber: i + 1,
+        dueDate: formatDateForInput(dueDate), // formatDateForInput zaten UTC kullanıyor
+        amount: parseFloat(amount.toFixed(2)),
+      });
+    }
+    setGeneratedPaymentPlan(plan);
+  };
 
-    header: {
-      marginBottom: '24px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingBottom: '16px',
-      borderBottom: '2px solid #dee2e6'
-    } as React.CSSProperties,
+  // ==================== SUBMIT ====================
+  const handleSubmit = async () => {
+    if (!selectedCustomer || !selectedCustomer.currAccCode) {
+      setError('Lütfen müşteri seçin');
+      return;
+    }
+    if (quoteLines.length === 0) {
+      setError('En az 1 ürün ekleyin');
+      return;
+    }
+    if (generatedPaymentPlan.length > 0) {
+      const planTotal = generatedPaymentPlan.reduce((sum, item) => sum + item.amount, 0);
+      if (Math.abs(planTotal - totalAmount) > 0.01) {
+        setError('Ödeme planı toplamı ( ' + formatPrice(planTotal) + ' TL) ile teklif toplamı (' + formatPrice(totalAmount) + ' TL) eşleşmiyor. Lütfen planı yeniden oluşturun.');
+        return;
+      }
+    }
 
-    title: {
-      fontSize: '28px',
-      fontWeight: '700',
-      color: '#212529'
-    } as React.CSSProperties,
+    const firstLine = quoteLines[0];
 
-    card: {
-      backgroundColor: '#ffffff',
-      border: '1px solid #e9ecef',
-      borderRadius: '12px',
-      padding: '24px',
-      marginBottom: '20px',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-    } as React.CSSProperties,
+    setLoading(true);
+    setError(null);
 
-    sectionTitle: {
-      fontSize: '18px',
-      fontWeight: '600',
-      marginBottom: '20px',
-      color: '#343a40',
-      borderBottom: '2px solid #0d6efd',
-      paddingBottom: '10px'
-    } as React.CSSProperties,
+    try {
+      // ✅ YENİ: Ödeme planı DTO'sunu oluştur
+      const paymentPlanDto = generatedPaymentPlan.length > 0 ? {
+        installmentCount: paymentInstallmentCount,
+        dayOfMonth: paymentDayOfMonth,
+        firstPaymentDate: formatDateForAPI(paymentFirstDate),
+        paymentMethod: paymentMethod,
+        notes: '', // İstenirse eklenebilir
+      } : undefined;
 
-    label: {
-      display: 'block',
-      fontSize: '14px',
-      fontWeight: '500',
-      marginBottom: '8px',
-      color: '#495057'
-    } as React.CSSProperties,
+      // ✅ GÜNCELLENDİ: CreateQuoteDto
+      const quoteData: CreateQuoteDto = {
+        customerCode: selectedCustomer.currAccCode,
+        customerName: selectedCustomer.currAccDescription,
+        productGroupCode: firstLine.productGroupCode,
+        productGroupDescription: firstLine.productGroupDescription,
+        modelCode: firstLine.modelCode,
+        modelDescription: firstLine.modelDescription,
+        quoteDate: formatDateForAPI(quoteDate),
+        validUntil: validUntil ? formatDateForAPI(validUntil) : undefined,
+        // currencyCode: 'TRY', // ✅ KALDIRILDI
+        // taxTypeCode: '1', // ✅ KALDIRILDI
+        discountRate: 0, // Dip iskonto (şimdilik 0)
+        isDiscountPercentage: true,
+        description: description || undefined,
+        notes: notes || undefined,
+        quoteLines: quoteLines.map(line => ({
 
-    input: {
-      width: '100%',
-      padding: '12px 14px',
-      fontSize: '15px',
-      border: '2px solid #e5e7eb',
-      borderRadius: '8px',
-      backgroundColor: '#ffffff',
-      color: '#212529',
-      outline: 'none',
-      boxSizing: 'border-box',
-      transition: 'all 0.2s ease'
-    } as React.CSSProperties,
+          productGroupCode: line.productGroupCode,          
+          productGroupDescription: line.productGroupDescription, 
+          modelCode: line.modelCode,                         
+          modelDescription: line.modelDescription,     
+          qty: line.qty,
+          unitPrice: line.unitPrice,
+          netPrice: line.netPrice, // ✅ YENİ
+          vatRate: line.vatRate,
+          currencyCode: line.currencyCode, // ✅ YENİ
+ exchangeRate: line.currencyCode === 'TRY' ? undefined : line.exchangeRate,
+          // discountRate: line.discountRate, // ✅ DTO'da netPrice var, discountRate yok
+          // lineDescription: line.lineDescription // ✅ DTO'dan kaldırıldı
+        })),
+        paymentPlan: paymentPlanDto // ✅ YENİ
+      };
+    
+    console.log('📤 Sending quote data:', JSON.stringify(quoteData, null, 2)); // Debug için
+
+      if (isEditMode && id) {
+        await quoteApi.update(id, { id, ...quoteData });
+      } else {
+        await quoteApi.create(quoteData);
+      }
+
+      setSuccess(true);
+      setTimeout(() => navigate('/quotes'), 2000);
+
+    } catch (err: any) {
+      console.error('❌ Quote save error:', err.response?.data);
+      const errorMsg = err.response?.data?.errors
+        ? Object.values(err.response.data.errors).flat().join(', ')
+        : err.response?.data?.message || err.response?.data?.title || 'Teklif kaydedilemedi';
+      setError(errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const canSubmit = Boolean(
+    selectedCustomer &&
+    selectedCustomer.currAccCode &&
+    quoteLines.length > 0 &&
+    !loading &&
+    !loadingQuote
+  );
+
+  // ==================== STYLES ====================
+  // Stillerde değişiklik yok, aynı obje (styles) kullanılabilir
+  // ... (styles objesi kodun geri kalanında mevcut)
+  const styles = {
+    page: {
+      maxWidth: '1400px',
+      margin: '0 auto',
+      padding: '24px',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      backgroundColor: '#f8f9fa',
+      minHeight: '100vh'
+    } as React.CSSProperties,
+
+    header: {
+      marginBottom: '24px',
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingBottom: '16px',
+      borderBottom: '2px solid #dee2e6'
+    } as React.CSSProperties,
+
+    title: {
+      fontSize: '28px',
+      fontWeight: '700',
+      color: '#212529'
+    } as React.CSSProperties,
+
+    card: {
+      backgroundColor: '#ffffff',
+      border: '1px solid #e9ecef',
+      borderRadius: '12px',
+      padding: '24px',
+      marginBottom: '20px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
+    } as React.CSSProperties,
+
+    sectionTitle: {
+      fontSize: '18px',
+      fontWeight: '600',
+      marginBottom: '20px',
+      color: '#343a40',
+      borderBottom: '2px solid #0d6efd',
+      paddingBottom: '10px'
+    } as React.CSSProperties,
+
+    label: {
+      display: 'block',
+      fontSize: '14px',
+      fontWeight: '500',
+      marginBottom: '8px',
+      color: '#495057'
+    } as React.CSSProperties,
+
+    input: {
+      width: '100%',
+      padding: '12px 14px',
+      fontSize: '15px',
+      border: '2px solid #e5e7eb',
+      borderRadius: '8px',
+      backgroundColor: '#ffffff',
+      color: '#212529',
+      outline: 'none',
+      boxSizing: 'border-box',
+      transition: 'all 0.2s ease'
+    } as React.CSSProperties,
 
 
 dateInput: {
-  width: '100%',
-  padding: '12px 14px',
-  fontSize: '15px',
-  borderWidth: '2px',
-  borderStyle: 'solid',
-  borderColor: '#e5e7eb',
-  borderRadius: '8px',
-  backgroundColor: '#ffffff',
-  color: '#212529',
-  outline: 'none',
-  boxSizing: 'border-box',
-  transition: 'all 0.2s ease',
-  paddingRight: '44px',
-  cursor: 'pointer'
+  width: '100%',
+  padding: '12px 14px',
+  fontSize: '15px',
+  borderWidth: '2px',
+  borderStyle: 'solid',
+  borderColor: '#e5e7eb',
+  borderRadius: '8px',
+  backgroundColor: '#ffffff',
+  color: '#212529',
+  outline: 'none',
+  boxSizing: 'border-box',
+  transition: 'all 0.2s ease',
+  paddingRight: '44px',
+  cursor: 'pointer'
 } as React.CSSProperties,
 
 dateWrapper: {
-  position: 'relative',
-  width: '100%'
+  position: 'relative',
+  width: '100%'
 } as React.CSSProperties,
 
 dateIcon: {
-  position: 'absolute',
-  right: '14px',
-  top: '50%',
-  transform: 'translateY(-50%)',
-  pointerEvents: 'none',
-  fontSize: '20px',
-  userSelect: 'none'
+  position: 'absolute',
+  right: '14px',
+  top: '50%',
+  transform: 'translateY(-50%)',
+  pointerEvents: 'none',
+  fontSize: '20px',
+  userSelect: 'none'
 } as React.CSSProperties,
 
 
 
-    inputFocused: {
-      borderColor: '#0d6efd',
-      boxShadow: '0 0 0 4px rgba(13, 110, 253, 0.1)'
-    } as React.CSSProperties,
+    inputFocused: {
+      borderColor: '#0d6efd',
+      boxShadow: '0 0 0 4px rgba(13, 110, 253, 0.1)'
+    } as React.CSSProperties,
 
-    select: {
-      width: '100%',
-      padding: '12px 14px',
-      fontSize: '15px',
-      border: '2px solid #e5e7eb',
-      borderRadius: '8px',
-      backgroundColor: '#ffffff',
-      color: '#212529',
-      boxSizing: 'border-box',
-      cursor: 'pointer'
-    } as React.CSSProperties,
+    select: {
+      width: '100%',
+      padding: '12px 14px',
+      fontSize: '15px',
+      border: '2px solid #e5e7eb',
+      borderRadius: '8px',
+      backgroundColor: '#ffffff',
+      color: '#212529',
+      boxSizing: 'border-box',
+      cursor: 'pointer'
+    } as React.CSSProperties,
 
-    btn: {
-      padding: '12px 24px',
-      border: 'none',
-      borderRadius: '8px',
-      fontSize: '15px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease'
-    } as React.CSSProperties,
+    btn: {
+      padding: '12px 24px',
+      border: 'none',
+      borderRadius: '8px',
+      fontSize: '15px',
+      fontWeight: '600',
+      cursor: 'pointer',
+      transition: 'all 0.2s ease'
+    } as React.CSSProperties,
 
-    dropdown: {
-      position: 'absolute',
-      top: '100%',
-      left: 0,
-      right: 0,
-      marginTop: '8px',
-      backgroundColor: 'white',
-      border: '1px solid #e5e7eb',
-      borderRadius: '12px',
-      boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
-      maxHeight: '400px',
-      overflowY: 'auto',
-      zIndex: 1000
-    } as React.CSSProperties,
+    dropdown: {
+      position: 'absolute',
+      top: '100%',
+      left: 0,
+      right: 0,
+      marginTop: '8px',
+      backgroundColor: 'white',
+      border: '1px solid #e5e7eb',
+      borderRadius: '12px',
+      boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+      maxHeight: '400px',
+      overflowY: 'auto',
+      zIndex: 1000
+    } as React.CSSProperties,
 
-    dropdownItem: {
-      padding: '16px 20px',
-      cursor: 'pointer',
-      borderBottom: '1px solid #f3f4f6',
-      transition: 'background-color 0.15s ease'
-    } as React.CSSProperties,
+    dropdownItem: {
+      padding: '16px 20px',
+      cursor: 'pointer',
+      borderBottom: '1px solid #f3f4f6',
+      transition: 'background-color 0.15s ease'
+    } as React.CSSProperties,
 
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-      fontSize: '14px'
-    } as React.CSSProperties,
+    table: {
+      width: '100%',
+      borderCollapse: 'collapse',
+      fontSize: '14px',
+      tableLayout: 'auto' // ✅ Sütun genişliklerini ayarla
+    } as React.CSSProperties,
 
-    th: {
-      padding: '12px 10px',
-      textAlign: 'left',
-      borderBottom: '2px solid #dee2e6',
-      fontWeight: '600',
-      backgroundColor: '#f8f9fa',
-      color: '#495057'
-    } as React.CSSProperties,
+    th: {
+      padding: '12px 10px',
+      textAlign: 'left',
+      borderBottom: '2px solid #dee2e6',
+      fontWeight: '600',
+      backgroundColor: '#f8f9fa',
+      color: '#495057',
+      whiteSpace: 'nowrap'
+    } as React.CSSProperties,
 
-    td: {
-      padding: '12px 10px',
-      borderBottom: '1px solid #e9ecef',
-      color: '#212529'
-    } as React.CSSProperties,
+    td: {
+      padding: '12px 10px',
+      borderBottom: '1px solid #e9ecef',
+      color: '#212529',
+      verticalAlign: 'middle' // ✅ Dikey hizalama
+    } as React.CSSProperties,
+    
+    tdInput: { // ✅ YENİ: Tablo içi input stili
+      width: '100%',
+      minWidth: '80px',
+      padding: '8px',
+      fontSize: '14px',
+      border: '2px solid #e5e7eb',
+      borderRadius: '6px',
+      textAlign: 'right',
+      fontWeight: '600',
+      boxSizing: 'border-box'
+    } as React.CSSProperties,
 
-    grid2: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-      gap: '20px'
-    } as React.CSSProperties,
+    grid2: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+      gap: '20px'
+    } as React.CSSProperties,
 
-    grid3: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      gap: '20px'
-    } as React.CSSProperties,
+    grid3: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+      gap: '20px'
+    } as React.CSSProperties,
+    
+    grid4: { // ✅ YENİ: 4'lü grid
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+      gap: '12px'
+    } as React.CSSProperties,
 
-    totalsContainer: {
-      backgroundColor: '#f8f9fa',
-      padding: '24px',
-      borderRadius: '12px',
-      marginTop: '20px',
-      border: '2px solid #e9ecef'
-    } as React.CSSProperties,
+    grid5: { // ✅ YENİ: 5'li grid
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+      gap: '12px'
+    } as React.CSSProperties,
 
-    totalsRow: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      padding: '12px 0',
-      fontSize: '16px',
-      borderBottom: '1px solid #dee2e6'
-    } as React.CSSProperties,
+    totalsContainer: {
+      backgroundColor: '#f8f9fa',
+      padding: '24px',
+      borderRadius: '12px',
+      marginTop: '20px',
+      border: '2px solid #e9ecef'
+    } as React.CSSProperties,
 
-    grandTotalRow: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      paddingTop: '20px',
-      marginTop: '12px',
-      fontSize: '22px',
-      borderTop: '3px solid #0d6efd'
-    } as React.CSSProperties,
+    totalsRow: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      padding: '12px 0',
+      fontSize: '16px',
+      borderBottom: '1px solid #dee2e6'
+    } as React.CSSProperties,
 
-    spinner: {
-      width: '20px',
-      height: '20px',
-      border: '3px solid rgba(13, 110, 253, 0.2)',
-      borderTopColor: '#0d6efd',
-      borderRadius: '50%',
-      animation: 'spin 0.8s linear infinite'
-    } as React.CSSProperties
-  };
+    grandTotalRow: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      paddingTop: '20px',
+      marginTop: '12px',
+      fontSize: '22px',
+      borderTop: '3px solid #0d6efd'
+    } as React.CSSProperties,
 
-  if (loadingQuote) {
-    return (
-      <div style={styles.page}>
-        <div style={{ textAlign: 'center', padding: '100px 24px' }}>
-          <div style={styles.spinner}></div>
-          <p style={{ marginTop: '20px', fontSize: '18px', color: '#6c757d' }}>
-            Teklif bilgileri yükleniyor...
-          </p>
-        </div>
-      </div>
-    );
-  }
+    spinner: {
+      width: '20px',
+      height: '20px',
+      border: '3px solid rgba(13, 110, 253, 0.2)',
+      borderTopColor: '#0d6efd',
+      borderRadius: '50%',
+      animation: 'spin 0.8s linear infinite'
+    } as React.CSSProperties
+  };
+  
+  
+  if (loadingQuote) {
+    return (
+      <div style={styles.page}>
+        <div style={{ textAlign: 'center', padding: '100px 24px' }}>
+          <div style={{ ...styles.spinner, margin: '0 auto' }}></div>
+          <p style={{ marginTop: '20px', fontSize: '18px', color: '#6c757d' }}>
+            Teklif bilgileri yükleniyor...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-  return (
-    <div style={styles.page}>
-      <style>
-        {`
-          @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+  return (
+    <div style={styles.page}>
+      <style>
+        {`
+          @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+          
+          .dropdown-item:hover {
+            background-color: #f8f9fa;
+          }
+          
+          /* Tablo input'larına focus stili */
+          .table-input:focus {
+            border-color: #0d6efd;
+            background-color: #fefeff;
+            box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.1);
+            outline: none;
+          }
+
+          /* ✅ YENİ: Number input oklarını gizle (Chrome, Safari, Edge, Opera) */
+          input::-webkit-outer-spin-button,
+          input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
           }
-          
-          .dropdown-item:hover {
-            background-color: #f8f9fa;
+
+          /* ✅ YENİ: Number input oklarını gizle (Firefox) */
+          input[type=number] {
+            -moz-appearance: textfield;
           }
-        `}
-      </style>
+        `}
+      </style>
 
-      {/* HEADER */}
-      <div style={styles.header}>
-        <h1 style={styles.title}>
-          {isEditMode ? '📝 Teklif Düzenle' : '➕ Yeni Teklif Oluştur'}
-        </h1>
-        <button
-          onClick={() => navigate('/quotes')}
-          style={{ ...styles.btn, backgroundColor: '#6c757d', color: 'white' }}
-        >
-          ← Teklif Listesi
-        </button>
-      </div>
+      {/* HEADER */}
+      <div style={styles.header}>
+        <h1 style={styles.title}>
+          {isEditMode ? '📝 Teklif Düzenle' : '➕ Yeni Teklif Oluştur'}
+        </h1>
+        <button
+          onClick={() => navigate('/quotes')}
+          style={{ ...styles.btn, backgroundColor: '#6c757d', color: 'white' }}
+        >
+          ← Teklif Listesi
+        </button>
+      </div>
 
-      {/* ALERTS */}
-      {error && (
-        <div style={{
-          padding: '16px 20px',
-          backgroundColor: '#fee',
-          color: '#c00',
-          borderRadius: '8px',
-          marginBottom: '20px',
-          border: '2px solid #fcc',
-          fontSize: '15px',
-          fontWeight: '500'
-        }}>
-          ❌ {error}
-        </div>
-      )}
+      {/* ALERTS */}
+      {error && (
+        <div style={{
+          padding: '16px 20px',
+          backgroundColor: '#f8d7da',
+          color: '#721c24',
+          borderRadius: '8px',
+          marginBottom: '20px',
+          border: '2px solid #f5c6cb',
+          fontSize: '15px',
+          fontWeight: '500'
+        }}>
+          ❌ {error}
+        </div>
+      )}
 
-      {success && (
-        <div style={{
-          padding: '16px 20px',
-          backgroundColor: '#d1f2eb',
-          color: '#0f5132',
-          borderRadius: '8px',
-          marginBottom: '20px',
-          border: '2px solid #badbcc',
-          fontSize: '15px',
-          fontWeight: '500'
-        }}>
-          ✓ Teklif başarıyla {isEditMode ? 'güncellendi' : 'oluşturuldu'}!
-        </div>
-      )}
+      {success && (
+        <div style={{
+          padding: '16px 20px',
+          backgroundColor: '#d1f2eb',
+          color: '#0f5132',
+          borderRadius: '8px',
+          marginBottom: '20px',
+          border: '2px solid #badbcc',
+          fontSize: '15px',
+          fontWeight: '500'
+        }}>
+          ✓ Teklif başarıyla {isEditMode ? 'güncellendi' : 'oluşturuldu'}!
+        </div>
+      )}
 
-      {/* 1. MÜŞTERİ VE TEMEL BİLGİLER */}
-      <div style={styles.card}>
-        <h3 style={styles.sectionTitle}>1. Teklif Detayları</h3>
+      {/* 1. MÜŞTERİ VE TEMEL BİLGİLER */}
+      <div style={styles.card}>
+        <h3 style={styles.sectionTitle}>1. Teklif Detayları</h3>
 
-        <div style={styles.grid2}>
-          {/* Müşteri */}
-          <div>
-            <label style={styles.label}>Müşteri Ara *</label>
-            <div ref={customerDropdownRef} style={{ position: 'relative' }}>
-              <input
-                type="text"
-                placeholder="Müşteri adı veya kodu..."
-                value={customerSearch}
-                disabled={isEditMode}
-                onChange={(e) => setCustomerSearch(e.target.value)}
-                style={{
-                  ...styles.input,
-                  ...(showCustomerDropdown && customerSearch.length >= 2 ? styles.inputFocused : {})
-                }}
-              />
-              {showCustomerDropdown && customerSuggestions.length > 0 && (
-                <div style={styles.dropdown}>
-                  {customerSuggestions.map((c) => (
-                    <div
-                      key={c.id}
-                      onClick={() => selectCustomer(c)}
-                      style={styles.dropdownItem}
-                      className="dropdown-item"
-                    >
-                      <div>
-                        <div style={{ fontWeight: '700', color: '#0d6efd', fontSize: '14px', marginBottom: '4px' }}>
-                          {c.currAccCode}
-                        </div>
-                        <div style={{ fontSize: '13px', color: '#6c757d' }}>
-                          {c.currAccDescription}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-{selectedCustomer && !isEditMode && (
-  <button
-    onClick={() => {
-      setSelectedCustomer(null);
-      setCustomerSearch('');
-    }}
-    style={{
-      marginTop: '12px',
-      padding: '8px 16px',
-      backgroundColor: '#6c757d',
-      color: 'white',
-      border: 'none',
-      borderRadius: '6px',
-      cursor: 'pointer',
-      fontSize: '13px',
-      fontWeight: '600'
-    }}
-  >
-    ✕ Müşteriyi Değiştir
-  </button>
-)}
-          </div>
+        {/* ✅ GÜNCELLENDİ: grid2 (Müşteri) */}
+        <div style={styles.grid2}>
+          <div>
+            <label style={styles.label}>Müşteri Ara *</label>
+            <div ref={customerDropdownRef} style={{ position: 'relative' }}>
+              <input
+                type="text"
+                placeholder="Müşteri adı veya kodu..."
+                value={customerSearch}
+                disabled={isEditMode}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                style={{
+                  ...styles.input,
+                  ...(showCustomerDropdown && customerSearch.length >= 2 ? styles.inputFocused : {})
+               }}
+              />
+              {showCustomerDropdown && customerSuggestions.length > 0 && (
+                <div style={styles.dropdown}>
+                  {customerSuggestions.map((c) => (
+                    <div
+                      key={c.id}
+                      onClick={() => selectCustomer(c)}
+                      style={styles.dropdownItem}
+                      className="dropdown-item"
+                    >
+                      <div>
+                        <div style={{ fontWeight: '700', color: '#0d6efd', fontSize: '14px', marginBottom: '4px' }}>
+                          {c.currAccCode}
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#6c757d' }}>
+                          {c.currAccDescription}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            {selectedCustomer && !isEditMode && (
+              <button
+                onClick={() => {
+                  setSelectedCustomer(null);
+                  setCustomerSearch('');
+                }}
+                style={{
+                  marginTop: '12px',
+                  padding: '8px 16px',
+                  backgroundColor: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: '600'
+                }}
+              >
+                ✕ Müşteriyi Değiştir
+              </button>
+            )}
+          </div>
+        
+          {/* ✅ KALDIRILDI: Vergi Tipi */}
+          <div>
+            <label style={styles.label}>Vergi Durumu</label>
+            <div style={{
+              ...styles.input, 
+              backgroundColor: '#e9ecef', 
+              color: '#495057', 
+              fontWeight: '600'
+            }}>
+              ✓ KDV Dahil (%{VAT_RATE})
+            </div>
+          </div>
+        </div>
 
-          {/* Vergi Tipi */}
-          <div>
-            <label style={styles.label}>Vergi Tipi * 🔄</label>
-            <select
-              value={taxTypeCode}
-              onChange={(e) => setTaxTypeCode(e.target.value)}
-              style={{
-                ...styles.select,
-                borderColor: '#0d6efd',
-                borderWidth: '2px'
-              }}
-            >
-              <option value="">Seçiniz</option>
-              <option value="1">✓ Dahil (KDV %20)</option>
-              <option value="4">🆓 Muaf (KDV %0)</option>
-            </select>
-            <div style={{
-              marginTop: '8px',
-              fontSize: '12px',
-              color: '#6c757d',
-              fontStyle: 'italic'
-            }}>
-              💡 Vergi tipi değiştiğinde tüm satırlar otomatik güncellenir
-            </div>
-          </div>
-        </div>
+        {/* ✅ GÜNCELLENDİ: grid2 (Tarihler) */}
+        <div style={{ ...styles.grid2, marginTop: '20px' }}>
+          {/* ✅ KALDIRILDI: Para Birimi */}
 
-        <div style={{ ...styles.grid3, marginTop: '20px' }}>
-          <div>
-            <label style={styles.label}>Para Birimi *</label>
-            <select
-              value={currencyCode}
-              onChange={(e) => setCurrencyCode(e.target.value)}
-              style={styles.select}
-            >
-              <option value="EUR">🇪🇺 Euro (EUR)</option>
-              <option value="TRY">🇹🇷 Türk Lirası (TRY)</option>
-              <option value="USD">🇺🇸 Dolar (USD)</option>
-            </select>
-          </div>
+          <div>
+            <label style={styles.label}>Teklif Tarihi *</label>
+            <div style={styles.dateWrapper}>
+              <input
+                ref={quoteDateRef}
+                type="date"
+                value={quoteDate}
+                onChange={(e) => setQuoteDate(e.target.value)}
+                style={styles.dateInput}
+                onClick={() => quoteDateRef.current?.showPicker?.()}
+              />
+              <span style={styles.dateIcon}>📅</span>
+            </div>
+          </div>
 
-          <div>
-  <label style={styles.label}>Teklif Tarihi *</label>
-  <div style={styles.dateWrapper}>
-    <input
-      ref={quoteDateRef}
-      type="date"
-      value={quoteDate}
-      onChange={(e) => setQuoteDate(e.target.value)}
-      style={styles.dateInput}
-      onClick={() => quoteDateRef.current?.showPicker?.()}
-    />
-    <span style={styles.dateIcon}>📅</span>
-  </div>
-</div>
+          <div>
+            <label style={styles.label}>Geçerlilik Tarihi</label>
+            <div style={styles.dateWrapper}>
+              <input
+                ref={validUntilRef}
+                type="date"
+                value={validUntil}
+                onChange={(e) => setValidUntil(e.target.value)}
+                style={styles.dateInput}
+                onClick={() => validUntilRef.current?.showPicker?.()}
+              />
+              <span style={styles.dateIcon}>📅</span>
+            </div>
+          </div>
+        </div>
+      </div>
 
-<div>
-  <label style={styles.label}>Geçerlilik Tarihi</label>
-  <div style={styles.dateWrapper}>
-    <input
-      ref={validUntilRef}
-      type="date"
-      value={validUntil}
-      onChange={(e) => setValidUntil(e.target.value)}
-      style={styles.dateInput}
-      onClick={() => validUntilRef.current?.showPicker?.()}
-    />
-    <span style={styles.dateIcon}>📅</span>
-  </div>
-</div>
-        </div>
-      </div>
+      {/* 2. NOTLAR */}
+      <div style={styles.card}>
+        <h3 style={styles.sectionTitle}>2. Notlar</h3>
+        <div style={styles.grid2}>
+          <div>
+            <label style={styles.label}>Açıklama</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
+              placeholder="Teklif açıklaması..."
+            />
+          </div>
+          <div>
+            <label style={styles.label}>Notlar</label>
+            <textarea
+                value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
+              placeholder="İç notlar..."
+            />
+          </div>
+        </div>
+      </div>
 
-      {/* 2. NOTLAR */}
-      <div style={styles.card}>
-        <h3 style={styles.sectionTitle}>2. Notlar</h3>
+      {/* 3. ÜRÜN EKLEME - ✅ GÜNCELLENDİ */}
+      <div style={styles.card}>
+        <h3 style={styles.sectionTitle}>3. Ürün Ekle</h3>
 
-        <div style={styles.grid2}>
-          <div>
-            <label style={styles.label}>Açıklama</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              style={{
-                ...styles.input,
-                minHeight: '100px',
-                resize: 'vertical',
-                fontFamily: 'inherit'
-              }}
-              placeholder="Teklif açıklaması..."
-            />
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+<ThemeProvider theme={lightTheme}>
+            <div>
+              <ProductGroupSelector
+                value={newLineProductGroupCode}
+                onChange={(code, description) => {
+                  setNewLineProductGroupCode(code);
+                  setNewLineProductGroupDesc(description);
+                }}
+                required
+              />
+            </div>
+            <div>
+              <ModelSelector
+                value={newLineModelCode}
+                onChange={(code, description) => {
+                  setNewLineModelCode(code);
+                  setNewLineModelDesc(description);
+                }}
+                required
+              />
+            </div>
+          </ThemeProvider>
+        </div>
 
-          <div>
-            <label style={styles.label}>Notlar</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              style={{
-                ...styles.input,
-                minHeight: '100px',
-                resize: 'vertical',
-                fontFamily: 'inherit'
-              }}
-              placeholder="İç notlar..."
-            />
-          </div>
-        </div>
-      </div>
 
-      {/* 3. ÜRÜN EKLEME - ✅ YENİ: Ürün Grubu ve Model burada */}
-      <div style={styles.card}>
-        <h3 style={styles.sectionTitle}>3. Ürün Ekle</h3>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
-          {/* Ürün Ana Grubu */}
-          <div>
-            <ProductGroupSelector
-              value={newLineProductGroupCode}
-              onChange={(code, description) => {
-                setNewLineProductGroupCode(code);
-                setNewLineProductGroupDesc(description);
-              }}
-              required
-            />
-          </div>
+        {/* ✅ GÜNCELLENDİ: grid5 (Miktar, Fiyatlar, Kur) */}
+        <div style={styles.grid5}>
+          <div>
+            <label style={styles.label}>Miktar *</label>
+            <input
+              type="number"
+              value={newLineQty}
+              onChange={(e) => setNewLineQty(parseFloat(e.target.value) || 0)}
+              onFocus={(e) => e.target.select()} // ✅ YENİ: Otomatik seç
+              style={styles.input}
+              min="0.01"
+              step="1"
+            />
+          </div>
 
-          {/* Model */}
-          <div>
-            <ModelSelector
-              value={newLineModelCode}
-              onChange={(code, description) => {
-                setNewLineModelCode(code);
-                setNewLineModelDesc(description);
-              }}
-              required
-            />
-          </div>
-        </div>
+          <div>
+            <label style={styles.label}>Birim Fiyat (Liste) *</label>
+            <input
+              type="number"
+              value={newLineUnitPrice}
+              onChange={(e) => setNewLineUnitPrice(parseFloat(e.target.value) || 0)}
+              onFocus={(e) => e.target.select()} // ✅ YENİ: Otomatik seç
+              style={styles.input}
+              min="0"
+              step="0.01"
+            />
+          </div>
 
-        <div style={{ marginBottom: '20px' }}>
-          <label style={styles.label}>Ürün Açıklaması *</label>
-          <input
-            type="text"
-            placeholder="Ürün/hizmet açıklaması..."
-            value={newLineDescription}
-            onChange={(e) => setNewLineDescription(e.target.value)}
-            style={styles.input}
-            maxLength={200}
-          />
-        </div>
+          {/* ✅ YENİ: Net Fiyat */}
+          <div>
+            <label style={styles.label}>Net Fiyat (İskontolu) *</label>
+            <input
+              type="number"
+              value={newLineNetPrice}
+              onChange={(e) => setNewLineNetPrice(parseFloat(e.target.value) || 0)}
+              onFocus={(e) => e.target.select()}
+              style={styles.input}
+              min="0"
+              step="0.01"
+            />
+          </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-          <div>
-            <label style={styles.label}>Miktar *</label>
-            <input
-              type="number"
-              value={newLineQty}
-              onChange={(e) => setNewLineQty(parseFloat(e.target.value) || 0)}
-              style={styles.input}
-              min="0.01"
-              step="1"
-            />
-          </div>
+          {/* ✅ YENİ: Para Birimi */}
+          <div>
+            <label style={styles.label}>Para Birimi *</label>
+            <select
+              value={newLineCurrencyCode}
+              onChange={(e) => setNewLineCurrencyCode(e.target.value)}
+              style={styles.select}
+            >
+              <option value="TRY">🇹🇷 Türk Lirası (TRY)</option>
+              <option value="EUR">🇪🇺 Euro (EUR)</option>
+              <option value="USD">🇺🇸 Dolar (USD)</option>
+            </select>
+          </div>
 
-          <div>
-            <label style={styles.label}>Birim Fiyat *</label>
-            <input
-              type="number"
-              value={newLineUnitPrice}
-              onChange={(e) => setNewLineUnitPrice(parseFloat(e.target.value) || 0)}
-              style={styles.input}
-              min="0"
-              step="0.01"
-            />
-          </div>
+          {/* ✅ YENİ: Döviz Kuru (Koşullu) */}
+          {newLineCurrencyCode !== 'TRY' && (
+            <div>
+              <label style={styles.label}>Döviz Kuru (TRY) *</label>
+              <input
+                type="number"
+                value={newLineExchangeRate}
+                onChange={(e) => setNewLineExchangeRate(parseFloat(e.target.value) || 0)}
+                onFocus={(e) => e.target.select()}
+                style={{...styles.input, borderColor: '#0d6efd', borderWidth: '2px'}}
+                min="0.0001"
+                step="0.0001"
+              />
+            </div>
+          )}
+        </div>
 
-          <div>
-            <label style={styles.label}>İskonto %</label>
-            <input
-              type="number"
-              value={newLineDiscountRate}
-              onChange={(e) => setNewLineDiscountRate(parseFloat(e.target.value) || 0)}
-              style={styles.input}
-              min="0"
-              max="100"
-            />
-          </div>
-        </div>
+        <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            onClick={addLine}
+            style={{ ...styles.btn, backgroundColor: '#198754', color: 'white' }}
+          >
+            ➕ Satır Ekle
+          </button>
+        </div>
+      </div>
 
-        <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            onClick={addLine}
-            style={{
-              ...styles.btn,
-              backgroundColor: '#198754',
-              color: 'white'
-            }}
-          >
-            ➕ Satır Ekle
-          </button>
-        </div>
-      </div>
+      {/* 4. ÜRÜN LİSTESİ */}
+      {quoteLines.length > 0 && (
+        <div style={styles.card}>
+          <h3 style={styles.sectionTitle}>
+            📋 Teklif Satırları ({quoteLines.length})
+          </h3>
 
-      {/* 4. ÜRÜN LİSTESİ */}
-      {quoteLines.length > 0 && (
-        <div style={styles.card}>
-          <h3 style={styles.sectionTitle}>
-            📋 Teklif Satırları ({quoteLines.length})
-          </h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  <th style={styles.th}>#</th>
+                  <th style={styles.th}>Ürün Grubu</th>
+                  <th style={styles.th}>Model</th>
+          
+                  <th style={styles.th} align="right">Miktar</th>
+                  <th style={styles.th} align="right">Birim Fiyat</th>
+                  <th style={styles.th} align="right">Net Fiyat</th>
+                  <th style={styles.th} align="right">İsk %</th>
+                  <th style={styles.th}>Döviz Kuru</th>
+                  <th style={styles.th} align="right">Kur</th>
+                  <th style={styles.th} align="right">KDV %</th>
+                  <th style={styles.th} align="right">Toplam Tutar</th>
+                  <th style={styles.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {quoteLines.map(line => (
+                  <tr key={line.id}>
+                    <td style={styles.td}>{line.lineNumber}</td>
+                    <td style={styles.td}>{line.productGroupDescription || '-'}</td>
+                    <td style={styles.td}>{line.modelDescription || '-'}</td>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>#</th>
-                  <th style={styles.th}>Ürün Grubu</th>
-                  <th style={styles.th}>Model</th>
-                  <th style={styles.th}>Ürün Açıklaması</th>
-                  <th style={styles.th} align="right">Miktar</th>
-                  <th style={styles.th} align="right">Birim Fiyat</th>
-                  <th style={styles.th} align="right">İsk %</th>
-                  <th style={styles.th} align="right">KDV %</th>
-                  <th style={styles.th} align="right">Toplam</th>
-                  <th style={styles.th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {quoteLines.map(line => (
-                  <tr key={line.id}>
-                    <td style={styles.td}>
-                      <div style={{
-                        padding: '4px 8px',
-                        backgroundColor: '#e7f3ff',
-                        borderRadius: '6px',
-                        fontWeight: '700',
-                        fontSize: '13px',
-                        color: '#0d6efd',
-                        textAlign: 'center',
-                        display: 'inline-block'
-                      }}>
-                        {line.lineNumber}
-                      </div>
-                    </td>
-                    <td style={styles.td}>
-                      <div style={{ fontSize: '13px', color: '#6c757d' }}>
-                        {line.productGroupDescription || '-'}
-                      </div>
-                    </td>
-                    <td style={styles.td}>
-                      <div style={{ fontSize: '13px', color: '#6c757d' }}>
-                        {line.modelDescription || '-'}
-                      </div>
-                    </td>
-                    <td style={styles.td}>
-                      <div style={{
-                        fontSize: '14px',
-                        color: '#212529',
-                        fontWeight: '500'
-                      }}>
-                        {line.itemDescription}
-                      </div>
-                    </td>
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.qty}
-                        onChange={(e) => updateLine(line.id, 'qty', e.target.value)}
-                        style={{
-                          width: '80px',
-                          padding: '8px',
-                          fontSize: '14px',
-                          border: '2px solid #e5e7eb',
-                          borderRadius: '6px',
-                          textAlign: 'right',
-                          fontWeight: '600'
-                        }}
-                        min="0.01"
-                        step="1"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.unitPrice}
-                        onChange={(e) => updateLine(line.id, 'unitPrice', e.target.value)}
-                        style={{
-                          width: '100px',
-                          padding: '8px',
-                          fontSize: '14px',
-                          border: '2px solid #e5e7eb',
-                          borderRadius: '6px',
-                          textAlign: 'right',
-                          fontWeight: '600'
-                        }}
-                        step="0.01"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.discountRate}
-                        onChange={(e) => updateLine(line.id, 'discountRate', e.target.value)}
-                        style={{
-                          width: '70px',
-                          padding: '8px',
-                          fontSize: '14px',
-                          border: '2px solid #e5e7eb',
-                          borderRadius: '6px',
-                          textAlign: 'right',
-                          fontWeight: '600'
-                        }}
-                        min="0"
-                        max="100"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <div style={{
-                        padding: '8px 12px',
-                        backgroundColor: line.vatRate === 0 ? '#fef3c7' : '#e7f3ff',
-                        borderRadius: '6px',
-                        fontWeight: '700',
-                        fontSize: '14px',
-                        color: line.vatRate === 0 ? '#92400e' : '#0d6efd',
-                        textAlign: 'center'
-                      }}>
-                        {line.vatRate}%
-                      </div>
-                    </td>
-                    <td style={{
-                      ...styles.td,
-                      fontWeight: '700',
-                      color: '#198754',
-                      fontSize: '16px'
-                    }} align="right">
-                      {formatPrice(line.totalAmount)}
-                    </td>
-                    <td style={styles.td}>
-                      <button
-                        onClick={() => removeLine(line.id)}
-                        style={{
-                          padding: '8px 14px',
-                          backgroundColor: '#dc3545',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          transition: 'all 0.2s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bb2d3b'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dc3545'}
-                      >
-                        🗑️ Sil
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    <td style={styles.td} align="right">
+                      <input
+                        type="number"
+                        value={line.qty}
+                        onChange={(e) => updateLine(line.id, 'qty', e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        style={styles.tdInput}
+                        className="table-input"
+                        min="0.01" step="1"
+                      />
+                    </td>
+                    <td style={styles.td} align="right">
+                      <input
+                     type="number"
+                        value={line.unitPrice}
+                        onChange={(e) => updateLine(line.id, 'unitPrice', e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        style={{...styles.tdInput, minWidth: '100px'}}
+                        className="table-input"
+                        step="0.01"
+                      />
+                   </td>
+                    {/* ✅ YENİ: Net Fiyat Sütunu */}
+                    <td style={styles.td} align="right">
+                      <input
+                        type="number"
+                        value={line.netPrice}
+                        onChange={(e) => updateLine(line.id, 'netPrice', e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        style={{...styles.tdInput, minWidth: '100px', borderColor: '#198754'}}
+                        className="table-input"
+                      step="0.01"
+                     />
+                    </td>
+                    {/* ✅ YENİ: İskonto % (Sadece Gösterim) */}
+                    <td style={styles.td} align="right">
+                      <div style={{ 
+                        padding: '4px 8px', 
+                        backgroundColor: '#fff3cd', 
+                        borderRadius: '6px', 
+                        color: '#856404', 
+                        fontWeight: '700',
+                        fontSize: '13px'
+                      }}>
+                        {formatPrice(line.discountRate)}%
+                      </div>
+                    </td>
+                    {/* ✅ YENİ: Para Birimi */}
+                    <td style={styles.td}>
+                      <select
+                        value={line.currencyCode}
+                        onChange={(e) => updateLine(line.id, 'currencyCode', e.target.value)}
+                        style={{...styles.tdInput, width: '90px', minWidth: '90px', textAlign: 'left', padding: '8px 4px'}}
+                        className="table-input"
+                      >
+                        <option value="TRY">TRY</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                      </select>
+                    </td>
+                    {/* ✅ YENİ: Kur */}
+                    <td style={styles.td} align="right">
+                      {line.currencyCode !== 'TRY' ? (
+                        <input
+                          type="number"
+                          value={line.exchangeRate}
+                          onChange={(e) => updateLine(line.id, 'exchangeRate', e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          style={{...styles.tdInput, minWidth: '90px'}}
+                          className="table-input"
+                          step="0.0001"
+                        />
+                      ) : (
+                        <span style={{color: '#6c757d', fontSize: '13px'}}>1.00</span>
+                      )}
+                    </td>
+                    <td style={styles.td} align="right">
+                      <div style={{...styles.tdInput, border: 'none', backgroundColor: '#e7f3ff', color: '#0d6efd', fontWeight: '700', padding: '8px 0'}}>
+                        {line.vatRate}%
+                      </div>
+                    </td>
+                    <td style={{ ...styles.td, fontWeight: '700', color: '#198754', fontSize: '16px', minWidth: '150px' }} align="right">
+                     {formatPrice(line.totalAmount)} {line.currencyCode}
+                    </td>
+                    <td style={styles.td}>
+                      <button
+                        onClick={() => removeLine(line.id)}
+                        style={{ ...styles.btn, backgroundColor: '#dc3545', color: 'white', padding: '8px 14px', fontSize: '13px' }}
+                      >
+                        🗑️ Sil
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-          {/* TOTALS */}
-          <div style={styles.totalsContainer}>
-            <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Brüt Tutar:</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(grossAmount)} {currencyCode}
-              </span>
-            </div>
-            <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Toplam İskonto:</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
-                -{formatPrice(discountAmount)} {currencyCode}
-              </span>
-            </div>
-            <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Ara Toplam:</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(netAmount)} {currencyCode}
-              </span>
-            </div>
-            <div style={{
-              ...styles.totalsRow,
-              borderBottom: 'none',
-              backgroundColor: taxTypeCode === '4' ? '#fef3c7' : 'transparent',
-              borderRadius: '6px',
-              margin: '0 -12px',
-              padding: '12px'
-            }}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>
-                KDV Tutarı ({TAX_RATES[taxTypeCode] || 0}%):
-              </span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(vatAmount)} {currencyCode}
-              </span>
-            </div>
-            <div style={styles.grandTotalRow}>
-              <span style={{ fontWeight: '700', color: '#212529' }}>💰 GENEL TOPLAM:</span>
-              <span style={{ fontWeight: '800', color: '#198754', fontSize: '26px' }}>
-                {formatPrice(totalAmount)} {currencyCode}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+          {/* TOTALS - ✅ GÜNCELLENDİ: Artık her zaman TL */}
+          <div style={styles.totalsContainer}>
+            <div style={styles.totalsRow}>
+              <span style={{ color: '#6c757d', fontWeight: '500' }}>Brüt Tutar (TL Karşılığı):</span>
+              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+                {formatPrice(grossAmount)} TRY
+              </span>
+            </div>
+            <div style={styles.totalsRow}>
+              <span style={{ color: '#6c757d', fontWeight: '500' }}>Toplam İskonto (TL Karşılığı):</span>
+              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+                {formatPrice(discountAmount)} TRY
+              </span>
+            </div>
+            <div style={styles.totalsRow}>
+              <span style={{ color: '#6c757d', fontWeight: '500' }}>Ara Toplam (TL Karşılığı):</span>
+              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+                {formatPrice(netAmount)} TRY
+              </span>
+            </div>
+            <div style={styles.totalsRow}>
+              <span style={{ color: '#6c757d', fontWeight: '500' }}>
+                KDV Tutarı ({VAT_RATE}%) (TL Karşılığı):
+              </span>
+              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+                {formatPrice(vatAmount)} TRY
+              </span>
+            </div>
+            <div style={styles.grandTotalRow}>
+              <span style={{ fontWeight: '700', color: '#212529' }}>
+                Genel Toplam (TL Karşılığı):
+              </span>
+              <span style={{ fontWeight: '800', color: '#0d6efd', fontSize: '24px' }}>
+                {formatPrice(totalAmount)} TRY
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* ACTION BUTTONS */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '16px',
-        marginTop: '32px',
-        padding: '24px',
-        backgroundColor: '#ffffff',
-        borderRadius: '12px',
-        border: '2px solid #e9ecef'
-      }}>
-        <div style={{ fontSize: '14px', color: '#6c757d' }}>
-          {quoteLines.length > 0 && (
-            <>
-              <strong>{quoteLines.length}</strong> ürün •
-              <strong> {formatPrice(totalAmount)} {currencyCode}</strong>
-            </>
-          )}
-        </div>
+      {/* 5. ÖDEME PLANI (YENİ) */}
+      {totalAmount > 0 && (
+        <div style={styles.card}>
+          <h3 style={styles.sectionTitle}>5. Ödeme Planı (Opsiyonel)</h3>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button
-            onClick={() => navigate('/quotes')}
-            style={{
-              ...styles.btn,
-              backgroundColor: '#6c757d',
-              color: 'white'
-            }}
-          >
-            ❌ İptal
-          </button>
+          <div style={styles.grid4}>
+            <div>
+              <label style={styles.label}>Taksit Sayısı</label>
+              <input
+                type="number"
+                value={paymentInstallmentCount}
+                onChange={(e) => setPaymentInstallmentCount(parseInt(e.target.value) || 1)}
+                onFocus={(e) => e.target.select()}
+                style={styles.input}
+                min="1"
+                step="1"
+              />
+            </div>
+            <div>
+              <label style={styles.label}>İlk Vade Tarihi</label>
+              <input
+                type="date"
+                value={paymentFirstDate}
+                onChange={(e) => setPaymentFirstDate(e.target.value)}
+                style={styles.dateInput}
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Ödeme Günü (Ayın)</label>
+              <input
+                type="number"
+                value={paymentDayOfMonth}
+                onChange={(e) => setPaymentDayOfMonth(parseInt(e.target.value) || 1)}
+                onFocus={(e) => e.target.select()}
+                style={styles.input}
+                min="1" max="31"
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Ödeme Metodu</label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                style={styles.select}
+              >
+                <option value="Çek">Çek</option>
+                <option value="Havale/EFT">Havale/EFT</option>
+                <option value="Kredi Kartı">Kredi Kartı</option>
+                <option value="Diğer">Diğer</option>
+              </select>
+            </div>
+          </div>
 
-          <button
-            onClick={handleSubmit}
-            disabled={!canSubmit}
-            style={{
-              ...styles.btn,
-              backgroundColor: canSubmit ? '#198754' : '#dee2e6',
-              color: canSubmit ? 'white' : '#6c757d',
-              cursor: canSubmit ? 'pointer' : 'not-allowed',
-              opacity: canSubmit ? 1 : 0.6,
-              minWidth: '180px'
-            }}
-          >
-            {loading ? (
-              <>
-                <span style={{ display: 'inline-block', marginRight: '8px' }}>
-                  <div style={{ ...styles.spinner, borderColor: 'rgba(255,255,255,0.2)', borderTopColor: 'white', width: '16px', height: '16px' }}></div>
-                </span>
-                Kaydediliyor...
-              </>
-            ) : isEditMode ? (
-              '✏️ Güncelle'
-            ) : (
-              '✓ Teklifi Kaydet'
-            )}
-          </button>
-        </div>
-      </div>
+          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
+            <button
+              onClick={handleGeneratePaymentPlan}
+              style={{ ...styles.btn, backgroundColor: '#0d6efd', color: 'white', padding: '12px 32px' }}
+            >
+              🔄 Ödeme Planını Oluştur / Güncelle
+            </button>
+          </div>
 
-      {/* DEBUG INFO */}
-      {import.meta.env.DEV && (
-        <div style={{
-          marginTop: '24px',
-          padding: '16px',
-          backgroundColor: '#f8f9fa',
-          borderRadius: '8px',
-          fontSize: '12px',
-          fontFamily: 'monospace',
-          border: '1px solid #dee2e6'
-        }}>
-          <div style={{ fontWeight: '700', marginBottom: '8px' }}>🔧 Debug Info:</div>
-          <div>Mode: {isEditMode ? `EDIT (ID: ${id})` : 'CREATE'}</div>
-          <div>Customer: {selectedCustomer ? `✓ ${selectedCustomer.currAccCode}` : '✗ Not selected'}</div>
-          <div>Tax Type: {taxTypeCode} ({TAX_RATES[taxTypeCode] || 0}% KDV)</div>
-          <div>Lines: {quoteLines.length}</div>
-          <div>Can Submit: {canSubmit ? '✓ YES' : '✗ NO'}</div>
-          <div>Total: {formatPrice(totalAmount)} {currencyCode}</div>
-        </div>
-      )}
-    </div>
-  );
+          {generatedPaymentPlan.length > 0 && (
+            <div style={{ marginTop: '24px', overflowX: 'auto' }}>
+              <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#343a40' }}>
+                Oluşturulan Plan
+              </h4>
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    <th style={styles.th}>#</th>
+                    <th style={styles.th}>Vade Tarihi</th>
+                    <th style={{ ...styles.th, textAlign: 'right' }}>Tutar (TRY)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {generatedPaymentPlan.map(item => (
+                    <tr key={item.installmentNumber}>
+                      <td style={styles.td}>{item.installmentNumber}</td>
+                      <td style={styles.td}>{item.dueDate}</td>
+                      <td style={{ ...styles.td, fontWeight: '600', textAlign: 'right' }}>
+                        {formatPrice(item.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr style={{ backgroundColor: '#f8f9fa' }}>
+                    <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
+                      Plan Toplamı:
+                    </td>
+                    <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
+                      {formatPrice(generatedPaymentPlan.reduce((sum, item) => sum + item.amount, 0))} TRY
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 6. KAYDET BUTONU */}
+      <div style={{
+        marginTop: '30px',
+        padding: '24px',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e9ecef',
+        borderRadius: '12px',
+        textAlign: 'right',
+        boxShadow: '0 -4px 12px rgba(0,0,0,0.05)',
+        position: 'sticky',
+        bottom: 0,
+        zIndex: 100
+      }}>
+        <button
+          onClick={handleSubmit}
+          disabled={!canSubmit || loading}
+          style={{
+            ...styles.btn,
+            backgroundColor: canSubmit ? '#0d6efd' : '#adb5bd',
+            color: 'white',
+            width: '100%',
+            maxWidth: '300px',
+            padding: '16px 24px',
+            fontSize: '18px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px'
+          }}
+        >
+          {loading ? (
+            <>
+              <div style={styles.spinner}></div>
+              <span>Kaydediliyor...</span>
+            </>
+          ) : (
+            isEditMode ? '✓ Teklifi Güncelle' : '✓ Teklifi Kaydet'
+          )}
+        </button>
+      </div>
+
+    </div> // styles.page div'ini kapat
+  );
 };
 
 export default QuoteCreatePage;
+
+

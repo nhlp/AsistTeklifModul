@@ -1066,6 +1066,43 @@ namespace Renev.Api.Migrations
                     b.ToTable("PaymentDocumentFiles", (string)null);
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PaymentPlanItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("InstallmentNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuoteId");
+
+                    b.ToTable("PaymentPlanItems");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1281,11 +1318,6 @@ namespace Renev.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("CurrencyCode")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
                     b.Property<string>("CustomerCode")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1404,11 +1436,6 @@ namespace Renev.Api.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
-                    b.Property<string>("TaxTypeCode")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1459,8 +1486,10 @@ namespace Renev.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid?>("CustomerContractId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
@@ -1470,18 +1499,12 @@ namespace Renev.Api.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
-                    b.Property<string>("ItemDescription")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("LineAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("LineDescription")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("LineNumber")
                         .HasColumnType("int");
@@ -1498,6 +1521,9 @@ namespace Renev.Api.Migrations
 
                     b.Property<decimal>("NetAmount")
                         .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("NetPrice")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ProductGroupCode")
@@ -1521,6 +1547,9 @@ namespace Renev.Api.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("TotalAmountInTRY")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1537,8 +1566,6 @@ namespace Renev.Api.Migrations
                         .HasColumnType("decimal(5,2)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CustomerContractId");
 
                     b.HasIndex("QuoteId", "LineNumber")
                         .IsUnique();
@@ -1730,6 +1757,17 @@ namespace Renev.Api.Migrations
                     b.Navigation("PaymentDocument");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PaymentPlanItem", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.Quote", "Quote")
+                        .WithMany("PaymentPlanItems")
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Quote");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.ProductVariant", b =>
                 {
                     b.HasOne("Renev.Api.Domain.Entities.Product", "Product")
@@ -1753,17 +1791,11 @@ namespace Renev.Api.Migrations
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.QuoteLine", b =>
                 {
-                    b.HasOne("Renev.Api.Domain.Entities.CustomerContract", "CustomerContract")
-                        .WithMany()
-                        .HasForeignKey("CustomerContractId");
-
                     b.HasOne("Renev.Api.Domain.Entities.Quote", "Quote")
                         .WithMany("QuoteLines")
                         .HasForeignKey("QuoteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("CustomerContract");
 
                     b.Navigation("Quote");
                 });
@@ -1821,6 +1853,8 @@ namespace Renev.Api.Migrations
             modelBuilder.Entity("Renev.Api.Domain.Entities.Quote", b =>
                 {
                     b.Navigation("CustomerContract");
+
+                    b.Navigation("PaymentPlanItems");
 
                     b.Navigation("QuoteLines");
                 });

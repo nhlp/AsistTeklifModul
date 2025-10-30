@@ -512,7 +512,7 @@ namespace Renev.Api.Migrations
                         .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("ItemDescription")
-                        .IsRequired()
+
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
@@ -847,7 +847,7 @@ namespace Renev.Api.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("ItemDescription")
-                        .IsRequired()
+
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
@@ -1388,7 +1388,7 @@ namespace Renev.Api.Migrations
                         .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("ItemDescription")
-                        .IsRequired()
+
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 

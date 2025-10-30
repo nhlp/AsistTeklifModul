@@ -12,13 +12,13 @@ export interface QuoteListItemDto {
   modelDescription: string;
   quoteDate: string;
   validUntil?: string;
-  currencyCode: string;
   totalAmount: number;
   status: QuoteStatus;
   isConvertedToContract: boolean;
   lineCount: number;
   createdAt: string;
 }
+
 
 export interface QuoteDetailDto {
   id: string;
@@ -32,8 +32,6 @@ export interface QuoteDetailDto {
   modelDescription: string;
   quoteDate: string;
   validUntil?: string;
-  currencyCode: string;
-  taxTypeCode: string;
   grossAmount: number;
   discountAmount: number;
   netAmount: number;
@@ -62,25 +60,29 @@ export interface QuoteDetailDto {
   updatedAt?: string;
   updatedBy?: string;
   quoteLines: QuoteLineDto[];
+  paymentPlan?: PaymentPlanItemDto[];  // YENİ
 }
 
 export interface QuoteLineDto {
   id: string;
   lineNumber: number;
-  itemDescription: string;
-  productGroupDescription:string;
-  productGroupCode:string;
-  modelDescription:string;
-  modelCode:string;
+  productGroupCode: string;
+  productGroupDescription: string;
+  modelCode: string;
+  modelDescription: string;
   qty: number;
   unitPrice: number;
+  netPrice: number;              // YENİ
   discountRate: number;
+  discountAmount: number;
   lineAmount: number;
   netAmount: number;
   vatRate: number;
   vatAmount: number;
   totalAmount: number;
-  lineDescription?: string;
+  currencyCode: string;          // YENİ - satır bazında
+  exchangeRate?: number;         // YENİ
+  totalAmountInTRY: number;      // YENİ
 }
 
 export interface CreateQuoteDto {
@@ -92,27 +94,48 @@ export interface CreateQuoteDto {
   modelDescription: string;
   quoteDate: string;
   validUntil?: string;
-  currencyCode: string;
-  taxTypeCode: string;
   discountTypeCode?: string;
   discountRate: number;
   isDiscountPercentage: boolean;
   description?: string;
   notes?: string;
   quoteLines: CreateQuoteLineDto[];
+  paymentPlan?: CreatePaymentPlanDto;  // YENİ
 }
 
 export interface CreateQuoteLineDto {
-  itemDescription: string;
+
+  productGroupCode: string;
+  productGroupDescription: string;
+  modelCode: string;
+  modelDescription: string;
   qty: number;
   unitPrice: number;
-  discountRate: number;
+  netPrice: number;              // YENİ - kullanıcı girecek
   vatRate: number;
-  lineDescription?: string;
+  currencyCode: string;          // YENİ - satır bazında
+  exchangeRate?: number;         // YENİ
 }
 
 export interface UpdateQuoteDto extends CreateQuoteDto {
   id: string;
+}
+
+export interface PaymentPlanItemDto {
+  id?: string;
+  installmentNumber: number;
+  dueDate: string;
+  amount: number;
+  paymentMethod: string;
+  notes?: string;
+}
+
+export interface CreatePaymentPlanDto {
+  installmentCount: number;
+  dayOfMonth: number;
+  firstPaymentDate: string;
+  paymentMethod: string;
+  notes?: string;
 }
 
 export interface QuoteSearchParams {
@@ -130,7 +153,10 @@ export interface QuoteSearchParams {
 
 export interface QuoteSearchResult {
   quotes: QuoteListItemDto[];
-  total: number;
+  totalCount: number;
+  skip: number;
+  take: number;
+  hasMore: boolean;
 }
 
 export interface ChangeQuoteStatusDto {
@@ -145,11 +171,10 @@ export interface SendQuoteEmailDto {
   ccEmail?: string;
   subject?: string;
   customMessage?: string;
+  includePaymentPlan: boolean;   // YENİ
 }
 
 export interface CalculateQuoteDto {
-  taxTypeCode: string;
-  currencyCode: string;
   discountRate: number;
   isDiscountPercentage: boolean;
   quoteLines: CreateQuoteLineDto[];
@@ -157,10 +182,29 @@ export interface CalculateQuoteDto {
 
 export interface CalculateQuoteResult {
   grossAmount: number;
-  discountAmount: number;
+  lineDiscountAmount: number;
+  subTotal: number;
+  bottomDiscountAmount: number;
   netAmount: number;
   vatAmount: number;
   totalAmount: number;
+  lines: QuoteLineCalculationDto[];
+}
+
+export interface QuoteLineCalculationDto {
+  qty: number;
+  unitPrice: number;
+  netPrice: number;
+  lineAmount: number;
+  discountRate: number;
+  discountAmount: number;
+  netAmount: number;
+  vatRate: number;
+  vatAmount: number;
+  totalAmount: number;
+  currencyCode: string;
+  exchangeRate?: number;
+  totalAmountInTRY: number;
 }
 
 // ==================== ENUMS ====================
@@ -274,5 +318,26 @@ export const getQuoteStatusColor = (status: QuoteStatus): 'default' | 'warning' 
   };
   return colors[status] || 'default';
 };
+
+/**
+ * Para birimi listesi
+ */
+export const CURRENCIES = [
+  { code: 'TRY', label: 'TRY (₺)', symbol: '₺' },
+  { code: 'USD', label: 'USD ($)', symbol: '$' },
+  { code: 'EUR', label: 'EUR (€)', symbol: '€' },
+  { code: 'GBP', label: 'GBP (£)', symbol: '£' }
+];
+
+/**
+ * Ödeme yöntemleri
+ */
+export const PAYMENT_METHODS = [
+  'Çek',
+  'Senet',
+  'Nakit',
+  'Havale/EFT',
+  'Kredi Kartı'
+];
 
 export default quoteApi;

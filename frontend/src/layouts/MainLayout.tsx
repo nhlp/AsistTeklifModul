@@ -98,7 +98,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         icon: <Assignment />, 
          subItems: [
                 { text: 'Teklif Listesi',  path: '/quotes', icon: <ShoppingBag /> },
-                { text: 'Teklif Oluştur', path: '/orders/new', icon: <ShoppingCart /> },
+                { text: 'Teklif Oluştur', path: '/quotes/new', icon: <ShoppingCart /> },
 
             ]
        

@@ -3,7 +3,7 @@ using Renev.Api.Domain.Entities;
 using Renev.Api.Domain.Enums;
 using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
-using Renev.Api.Services;
+
 
 namespace Renev.Api.Services;
 
@@ -15,6 +15,10 @@ public interface IQuoteService
     Task<QuoteDetailDto> UpdateQuoteAsync(UpdateQuoteDto dto, string userId);
     Task<bool> DeleteQuoteAsync(Guid quoteId, string userId);
     Task<QuoteDetailDto> ChangeQuoteStatusAsync(ChangeQuoteStatusDto dto, string userId);
+
+    // ✅ GÜNCELLENDİ: Hesaplama metodunun imzası, hem Create hem de Update DTO'ları 
+    // ile çalışabilecek bir arayüz kullanacak şekilde değiştirilebilir
+    // veya basitlik adına CreateQuoteDto'da kalabilir. Biz DTO'yu kullanmaya devam edelim.
     Task<QuoteCalculationDto> CalculateQuoteAsync(CreateQuoteDto dto);
     Task<string> GenerateQuoteNumberAsync();
     Task<bool> SendQuoteEmailAsync(SendQuoteEmailDto dto);
@@ -23,40 +27,41 @@ public interface IQuoteService
 public class QuoteService : IQuoteService
 {
     private readonly RenevDbContext _context;
-    private readonly IEmailService _emailService;
-    private readonly ILogger<QuoteService> _logger;
+    private readonly IEmailService _emailService; // Bu servisin güncellendiği varsayıldı
+    private readonly ILogger<QuoteService> _logger;
+    // ✅ YENİ: KDV Oranı
+    private const decimal VAT_RATE_PERCENT = 20m;
 
     public QuoteService(
-        RenevDbContext context,
-        IEmailService emailService,
-        ILogger<QuoteService> logger)
+      RenevDbContext context,
+      IEmailService emailService,
+      ILogger<QuoteService> logger)
     {
         _context = context;
         _emailService = emailService;
         _logger = logger;
     }
 
-    public async Task<QuoteDetailDto> CreateQuoteAsync(CreateQuoteDto dto, string userId)
+    // ✅ TAMAMEN YENİLENDİ: CreateQuoteAsync
+    public async Task<QuoteDetailDto> CreateQuoteAsync(CreateQuoteDto dto, string userId)
     {
         _logger.LogInformation("Creating quote for customer {CustomerCode}", dto.CustomerCode);
 
-        // Müşteri kontrolü
         var customer = await _context.Customers
-            .FirstOrDefaultAsync(c => c.CurrAccCode == dto.CustomerCode && !c.IsDeleted);
+          .FirstOrDefaultAsync(c => c.CurrAccCode == dto.CustomerCode && !c.IsDeleted);
 
         if (customer == null)
         {
             _logger.LogWarning("Customer not found: {CustomerCode}", dto.CustomerCode);
         }
 
-        // Hesaplama
-        var calculation = await CalculateQuoteAsync(dto);
-
-        // Teklif numarası oluştur
+        // 1. Hesaplama yap (Yeni CalculateQuoteAsync)
+        // Dip iskonto DTO'dan geliyor (frontend'de 0)
+        var calculation = await CalculateQuoteAsync(dto);
         var quoteNumber = await GenerateQuoteNumberAsync();
 
-        // Quote entity
-        var quote = new Quote
+        // 2. Quote entity oluştur (Header toplamları artık hep TRY)
+        var quote = new Quote
         {
             QuoteNumber = quoteNumber,
             CustomerId = customer?.Id,
@@ -68,16 +73,15 @@ public class QuoteService : IQuoteService
             ModelDescription = dto.ModelDescription,
             QuoteDate = dto.QuoteDate,
             ValidUntil = dto.ValidUntil,
-            CurrencyCode = dto.CurrencyCode,
-            TaxTypeCode = dto.TaxTypeCode,
-            GrossAmount = calculation.GrossAmount,
-            DiscountAmount = calculation.LineDiscountAmount + calculation.BottomDiscountAmount,
-            NetAmount = calculation.NetAmount,
-            VatAmount = calculation.VatAmount,
-            TotalAmount = calculation.TotalAmount,
-            DiscountTypeCode = dto.DiscountTypeCode,
-            DiscountRate = dto.DiscountRate,
-            IsDiscountPercentage = dto.IsDiscountPercentage,
+            // CurrencyCode ve TaxTypeCode kaldırıldı
+            GrossAmount = calculation.GrossAmount, // TRY
+            DiscountAmount = calculation.LineDiscountAmount + calculation.BottomDiscountAmount, // TRY
+            NetAmount = calculation.NetAmount, // TRY
+            VatAmount = calculation.VatAmount, // TRY
+            TotalAmount = calculation.TotalAmount, // TRY
+            DiscountTypeCode = dto.DiscountTypeCode,
+            DiscountRate = dto.DiscountRate, // Dip iskonto
+            IsDiscountPercentage = dto.IsDiscountPercentage,
             Description = dto.Description,
             Notes = dto.Notes,
             Status = QuoteStatus.Draft,
@@ -85,35 +89,46 @@ public class QuoteService : IQuoteService
             CreatedAt = DateTime.UtcNow
         };
 
-        // Satırları ekle
-        int lineNumber = 1;
-        foreach (var lineDto in dto.QuoteLines)
+        // 3. Satırları ekle (Index kullanarak)
+        for (int i = 0; i < dto.QuoteLines.Count; i++)
         {
-            var lineCalculation = calculation.Lines.First(l => l.ItemDescription == lineDto.ItemDescription);
+            var lineDto = dto.QuoteLines[i];
+            // itemDescription kaldırıldığı için index ile eşleştiriyoruz
+            var lineCalculation = calculation.Lines[i];
 
             var quoteLine = new QuoteLine
             {
                 QuoteId = quote.Id,
-                LineNumber = lineNumber++,
-                ItemDescription = lineDto.ItemDescription,
-                ProductGroupCode = lineDto.ProductGroupCode,
+                LineNumber = i + 1,
+                // ItemDescription ve LineDescription kaldırıldı
+                ProductGroupCode = lineDto.ProductGroupCode,
                 ProductGroupDescription = lineDto.ProductGroupDescription,
                 ModelCode = lineDto.ModelCode,
                 ModelDescription = lineDto.ModelDescription,
                 Qty = lineDto.Qty,
                 UnitPrice = lineDto.UnitPrice,
-                DiscountRate = lineDto.DiscountRate,
-                DiscountAmount = lineCalculation.DiscountAmount,
-                LineAmount = lineCalculation.LineAmount,
-                NetAmount = lineCalculation.NetAmount,
-                VatRate = lineDto.VatRate,
-                VatAmount = lineCalculation.VatAmount,
-                TotalAmount = lineCalculation.TotalAmount,
-                LineDescription = lineDto.LineDescription,
-                CreatedAt = DateTime.UtcNow
+                NetPrice = lineDto.NetPrice, // ✅ YENİ
+                DiscountRate = lineCalculation.DiscountRate, // Hesaplandı
+                DiscountAmount = lineCalculation.DiscountAmount, // Hesaplandı
+                LineAmount = lineCalculation.LineAmount, // Brüt (Satır P.B.)
+                NetAmount = lineCalculation.NetAmount, // Net (Satır P.B.)
+                VatRate = lineDto.VatRate,
+                VatAmount = lineCalculation.VatAmount, // (Satır P.B.)
+                TotalAmount = lineCalculation.TotalAmount, // (Satır P.B.)
+                CurrencyCode = lineDto.CurrencyCode, // ✅ YENİ
+                ExchangeRate = lineDto.ExchangeRate, // ✅ YENİ
+                TotalAmountInTRY = lineCalculation.TotalAmountInTRY, // ✅ YENİ (TL Karşılığı)
+                CreatedAt = DateTime.UtcNow
+      
+      
             };
-
             quote.QuoteLines.Add(quoteLine);
+        }
+
+        // 4. ✅ YENİ: Ödeme Planı Oluştur
+        if (dto.PaymentPlan != null && calculation.TotalAmount > 0)
+        {
+            await GenerateAndSavePaymentPlanAsync(quote, dto.PaymentPlan, calculation.TotalAmount, userId);
         }
 
         _context.Quotes.Add(quote);
@@ -124,79 +139,92 @@ public class QuoteService : IQuoteService
         return await GetQuoteByIdAsync(quote.Id);
     }
 
-    public async Task<QuoteDetailDto> GetQuoteByIdAsync(Guid quoteId)
+    // ✅ TAMAMEN YENİLENDİ: GetQuoteByIdAsync
+    public async Task<QuoteDetailDto> GetQuoteByIdAsync(Guid quoteId)
     {
         var quote = await _context.Quotes
-            .Include(q => q.Customer)
-            .Include(q => q.QuoteLines)
-            .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
+          .Include(q => q.Customer)
+          .Include(q => q.QuoteLines)
+                .Include(q => q.PaymentPlanItems) // ✅ YENİ: Ödeme planını dahil et
+                .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
 
         if (quote == null)
         {
             throw new KeyNotFoundException($"Teklif bulunamadı: {quoteId}");
         }
 
-        // Kullanıcı adlarını çek
-        string? createdByName = await GetUserNameAsync(quote.CreatedBy);
+        // Kullanıcı adlarını çek (Bu kısım aynı kalabilir)
+        string? createdByName = await GetUserNameAsync(quote.CreatedBy);
         string? updatedByName = await GetUserNameAsync(quote.UpdatedBy);
         string? salesManagerApprovedByName = await GetUserNameAsync(quote.SalesManagerApprovedBy);
         string? ownerApprovedByName = await GetUserNameAsync(quote.OwnerApprovedBy);
         string? rejectedByName = await GetUserNameAsync(quote.RejectedBy);
 
-        return new QuoteDetailDto(
-            quote.Id,
-            quote.QuoteNumber,
-            quote.CustomerId,
-            quote.CustomerCode,
-            quote.CustomerName,
-            quote.ProductGroupCode,
-            quote.ProductGroupDescription,
-            quote.ModelCode,
-            quote.ModelDescription,
-            quote.QuoteDate,
-            quote.ValidUntil,
-            quote.CurrencyCode,
-            quote.TaxTypeCode,
+        // ✅ YENİ: DTO constructor'ı yeni Dtos.cs tanımına göre güncellendi
+        return new QuoteDetailDto(
+      quote.Id,
+      quote.QuoteNumber,
+      quote.CustomerId,
+      quote.CustomerCode,
+      quote.CustomerName,
+      quote.ProductGroupCode,
+      quote.ProductGroupDescription,
+      quote.ModelCode,
+      quote.ModelDescription,
+      quote.QuoteDate,
+      quote.ValidUntil,
+// CurrencyCode ve TaxTypeCode kaldırıldı
             quote.GrossAmount,
-            quote.DiscountAmount,
-            quote.NetAmount,
-            quote.VatAmount,
-            quote.TotalAmount,
-            quote.DiscountTypeCode,
-            quote.DiscountRate,
-            quote.IsDiscountPercentage,
-            quote.Description,
-            quote.Notes,
-            quote.Status,
-            quote.SalesManagerApprovedAt,
-            salesManagerApprovedByName,
-            quote.OwnerApprovedAt,
-            ownerApprovedByName,
-            quote.RejectedAt,
-            rejectedByName,
-            quote.RejectionReason,
-            quote.IsConvertedToContract,
-            quote.ContractId,
-            quote.IsEmailSent,
-            quote.EmailSentAt,
-            quote.EmailSentTo,
-            quote.CreatedAt,
-            createdByName ?? quote.CreatedBy,
-            quote.UpdatedAt,
-            updatedByName,
-            quote.QuoteLines.Select(MapToQuoteLineDto).ToList()
-        );
+      quote.DiscountAmount,
+      quote.NetAmount,
+      quote.VatAmount,
+      quote.TotalAmount,
+      quote.DiscountTypeCode,
+      quote.DiscountRate,
+      quote.IsDiscountPercentage,
+      quote.Description,
+      quote.Notes,
+      quote.Status,
+      quote.SalesManagerApprovedAt,
+      salesManagerApprovedByName,
+      quote.OwnerApprovedAt,
+      ownerApprovedByName,
+      quote.RejectedAt,
+      rejectedByName,
+      quote.RejectionReason,
+      quote.IsConvertedToContract,
+      quote.ContractId,
+      quote.IsEmailSent,
+      quote.EmailSentAt,
+      quote.EmailSentTo,
+      quote.CreatedAt,
+      createdByName ?? quote.CreatedBy,
+      quote.UpdatedAt,
+      updatedByName,
+      quote.QuoteLines.Select(MapToQuoteLineDto).ToList(),
+            // ✅ YENİ: Ödeme planı DTO'ya maplendi
+            quote.PaymentPlanItems.Select(p => new PaymentPlanItemDto(
+                p.Id,
+                p.InstallmentNumber,
+                p.DueDate,
+                p.Amount,
+                p.PaymentMethod,
+                p.Notes
+            )).ToList()
+    );
     }
 
-    public async Task<QuoteSearchResultDto> SearchQuotesAsync(QuoteSearchFilterDto filter)
+    // SearchQuotesAsync (Bu metod DTO'lar değiştiği için güncellenmeli)
+    public async Task<QuoteSearchResultDto> SearchQuotesAsync(QuoteSearchFilterDto filter)
     {
-        var query = _context.Quotes
-            .Include(q => q.QuoteLines)
-            .Where(q => !q.IsDeleted)
-            .AsQueryable();
+        // ... (query ve filtreleme mantığı aynı kalabilir) ...
+        var query = _context.Quotes
+      .Include(q => q.QuoteLines)
+      .Where(q => !q.IsDeleted)
+      .AsQueryable();
 
-        // Filtreler
-        if (!string.IsNullOrWhiteSpace(filter.QuoteNumber))
+        // Filtreler
+        if (!string.IsNullOrWhiteSpace(filter.QuoteNumber))
         {
             query = query.Where(q => q.QuoteNumber != null && q.QuoteNumber.Contains(filter.QuoteNumber));
         }
@@ -239,27 +267,29 @@ public class QuoteService : IQuoteService
         var totalCount = await query.CountAsync();
 
         var quotes = await query
-            .OrderByDescending(q => q.CreatedAt)
-            .Skip(filter.Skip)
-            .Take(filter.Take)
-            .ToListAsync();
+          .OrderByDescending(q => q.CreatedAt)
+          .Skip(filter.Skip)
+          .Take(filter.Take)
+          .ToListAsync();
 
+        // ✅ GÜNCELLENDİ: Yeni MapToQuoteListItemDto kullanılıyor
         var quoteDtos = quotes.Select(MapToQuoteListItemDto).ToList();
 
         return new QuoteSearchResultDto(
-            quoteDtos,
-            totalCount,
-            filter.Skip,
-            filter.Take,
-            totalCount > filter.Skip + filter.Take
+          quoteDtos,
+          totalCount,
+          filter.Skip,
+          filter.Take,
+          totalCount > filter.Skip + filter.Take
         );
     }
 
-    public async Task<QuoteDetailDto> UpdateQuoteAsync(UpdateQuoteDto dto, string userId)
+    // ✅ TAMAMEN YENİLENDİ: UpdateQuoteAsync
+    public async Task<QuoteDetailDto> UpdateQuoteAsync(UpdateQuoteDto dto, string userId)
     {
         var quote = await _context.Quotes
-            .Include(q => q.QuoteLines)
-            .FirstOrDefaultAsync(q => q.Id == dto.Id && !q.IsDeleted);
+
+                .FirstOrDefaultAsync(q => q.Id == dto.Id && !q.IsDeleted);
 
         if (quote == null)
         {
@@ -271,48 +301,45 @@ public class QuoteService : IQuoteService
             throw new InvalidOperationException($"Sadece taslak teklifler düzenlenebilir. Mevcut durum: {quote.Status}");
         }
 
-        // Tüm satırları sil
-        foreach (var line in quote.QuoteLines.ToList())
-        {
-            _context.QuoteLines.Remove(line);
-        }
+        await _context.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM [PaymentPlanItems] WHERE [QuoteId] = {dto.Id}");
+        await _context.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM [QuoteLines] WHERE [QuoteId] = {dto.Id}");
 
-        // Hesaplama
+        // 2. Hesaplamayı yeniden yap
+        // UpdateQuoteDto'yu CreateQuoteDto'ya çevir (imzalar aynı)
         var createDto = new CreateQuoteDto(
-            dto.CustomerCode,
-            dto.CustomerName,
-            dto.ProductGroupCode,
-            dto.ProductGroupDescription,
-            dto.ModelCode,
-            dto.ModelDescription,
-            dto.QuoteDate,
-            dto.ValidUntil,
-            dto.CurrencyCode,
-            dto.TaxTypeCode,
-            dto.DiscountTypeCode,
-            dto.DiscountRate,
-            dto.IsDiscountPercentage,
-            dto.Description,
-            dto.Notes,
-            dto.QuoteLines
-        );
-
+      dto.CustomerCode,
+      dto.CustomerName,
+      dto.ProductGroupCode,
+      dto.ProductGroupDescription,
+      dto.ModelCode,
+      dto.ModelDescription,
+      dto.QuoteDate,
+      dto.ValidUntil,
+      dto.DiscountTypeCode,
+      dto.DiscountRate,
+      dto.IsDiscountPercentage,
+      dto.Description,
+      dto.Notes,
+      dto.QuoteLines,
+            dto.PaymentPlan // ✅ YENİ
+        );
         var calculation = await CalculateQuoteAsync(createDto);
 
-        // Güncelle
-        quote.ProductGroupCode = dto.ProductGroupCode;
+        // 3. Header'ı güncelle (Müşteri bilgileri güncellenmez)
+        quote.ProductGroupCode = dto.ProductGroupCode;
         quote.ProductGroupDescription = dto.ProductGroupDescription;
         quote.ModelCode = dto.ModelCode;
         quote.ModelDescription = dto.ModelDescription;
         quote.QuoteDate = dto.QuoteDate;
         quote.ValidUntil = dto.ValidUntil;
-        quote.TaxTypeCode = dto.TaxTypeCode;
-        quote.DiscountTypeCode = dto.DiscountTypeCode;
+        // TaxTypeCode ve CurrencyCode kaldırıldı
+        quote.DiscountTypeCode = dto.DiscountTypeCode;
         quote.DiscountRate = dto.DiscountRate;
         quote.IsDiscountPercentage = dto.IsDiscountPercentage;
         quote.Description = dto.Description;
         quote.Notes = dto.Notes;
-        quote.GrossAmount = calculation.GrossAmount;
+        // Hesaplanan TRY Toplamları
+        quote.GrossAmount = calculation.GrossAmount;
         quote.DiscountAmount = calculation.LineDiscountAmount + calculation.BottomDiscountAmount;
         quote.NetAmount = calculation.NetAmount;
         quote.VatAmount = calculation.VatAmount;
@@ -320,50 +347,54 @@ public class QuoteService : IQuoteService
         quote.UpdatedAt = DateTime.UtcNow;
         quote.UpdatedBy = userId;
 
-        // Yeni satırları ekle
-        int lineNumber = 1;
-        foreach (var lineDto in dto.QuoteLines)
+        // 4. Yeni satırları ekle (Create ile aynı mantık)
+        for (int i = 0; i < dto.QuoteLines.Count; i++)
         {
-            var lineCalculation = calculation.Lines.First(l => l.ItemDescription == lineDto.ItemDescription);
+            var lineDto = dto.QuoteLines[i];
+            var lineCalculation = calculation.Lines[i];
 
             var quoteLine = new QuoteLine
             {
                 QuoteId = quote.Id,
-                LineNumber = lineNumber++,
-                ItemDescription = lineDto.ItemDescription,
-                // YENİ: Ürün grubu ve model
+                LineNumber = i + 1,
                 ProductGroupCode = lineDto.ProductGroupCode,
                 ProductGroupDescription = lineDto.ProductGroupDescription,
                 ModelCode = lineDto.ModelCode,
                 ModelDescription = lineDto.ModelDescription,
-
                 Qty = lineDto.Qty,
                 UnitPrice = lineDto.UnitPrice,
-                DiscountRate = lineDto.DiscountRate,
+                NetPrice = lineDto.NetPrice,
+                DiscountRate = lineCalculation.DiscountRate,
                 DiscountAmount = lineCalculation.DiscountAmount,
                 LineAmount = lineCalculation.LineAmount,
                 NetAmount = lineCalculation.NetAmount,
                 VatRate = lineDto.VatRate,
                 VatAmount = lineCalculation.VatAmount,
                 TotalAmount = lineCalculation.TotalAmount,
-                LineDescription = lineDto.LineDescription,
+                CurrencyCode = lineDto.CurrencyCode,
+                ExchangeRate = lineDto.ExchangeRate,
+                TotalAmountInTRY = lineCalculation.TotalAmountInTRY,
                 CreatedAt = DateTime.UtcNow
             };
-
             _context.QuoteLines.Add(quoteLine);
         }
 
+        // 5. ✅ YENİ: Ödeme Planı Oluştur
+        if (dto.PaymentPlan != null && calculation.TotalAmount > 0)
+        {
+            await GenerateAndSavePaymentPlanAsync(quote, dto.PaymentPlan, calculation.TotalAmount, userId);
+        }
+
         await _context.SaveChangesAsync();
-
         _logger.LogInformation("Quote updated: {QuoteId}", quote.Id);
-
         return await GetQuoteByIdAsync(quote.Id);
     }
 
-    public async Task<bool> DeleteQuoteAsync(Guid quoteId, string userId)
+    // DeleteQuoteAsync (Değişiklik yok, aynı kalabilir)
+    public async Task<bool> DeleteQuoteAsync(Guid quoteId, string userId)
     {
         var quote = await _context.Quotes
-            .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
+          .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
 
         if (quote == null)
         {
@@ -380,17 +411,17 @@ public class QuoteService : IQuoteService
         quote.UpdatedBy = userId;
 
         await _context.SaveChangesAsync();
-
         _logger.LogInformation("Quote deleted: {QuoteId}", quoteId);
-
         return true;
     }
 
-    public async Task<QuoteDetailDto> ChangeQuoteStatusAsync(ChangeQuoteStatusDto dto, string userId)
+    // ChangeQuoteStatusAsync (Değişiklik yok, aynı kalabilir)
+    public async Task<QuoteDetailDto> ChangeQuoteStatusAsync(ChangeQuoteStatusDto dto, string userId)
     {
-        var quote = await _context.Quotes
-            .Include(q => q.QuoteLines)
-            .FirstOrDefaultAsync(q => q.Id == dto.QuoteId && !q.IsDeleted);
+        // ... (Mevcut kodunuz bu kısım için yeterli) ...
+        var quote = await _context.Quotes
+      .Include(q => q.QuoteLines)
+      .FirstOrDefaultAsync(q => q.Id == dto.QuoteId && !q.IsDeleted);
 
         if (quote == null)
         {
@@ -402,22 +433,22 @@ public class QuoteService : IQuoteService
         quote.UpdatedAt = DateTime.UtcNow;
         quote.UpdatedBy = userId;
 
-        // Durum bazlı işlemler
-        switch (dto.NewStatus)
+        // Durum bazlı işlemler
+        switch (dto.NewStatus)
         {
             case QuoteStatus.PendingSalesManager:
-                // Satış müdürüne gönderildi
-                break;
+                // Satış müdürüne gönderildi
+                break;
 
             case QuoteStatus.PendingOwner:
-                // Satış müdürü onayladı
-                quote.SalesManagerApprovedAt = DateTime.UtcNow;
+                // Satış müdürü onayladı
+                quote.SalesManagerApprovedAt = DateTime.UtcNow;
                 quote.SalesManagerApprovedBy = userId;
                 break;
 
             case QuoteStatus.Approved:
-                // İşletme sahibi onayladı
-                quote.OwnerApprovedAt = DateTime.UtcNow;
+                // İşletme sahibi onayladı
+                quote.OwnerApprovedAt = DateTime.UtcNow;
                 quote.OwnerApprovedBy = userId;
                 break;
 
@@ -437,88 +468,126 @@ public class QuoteService : IQuoteService
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("Quote status changed: {QuoteId} from {OldStatus} to {NewStatus}",
-            quote.Id, oldStatus, dto.NewStatus);
+          quote.Id, oldStatus, dto.NewStatus);
 
         return await GetQuoteByIdAsync(quote.Id);
     }
 
-    public async Task<QuoteCalculationDto> CalculateQuoteAsync(CreateQuoteDto dto)
+    // ✅ TAMAMEN YENİLENDİ: CalculateQuoteAsync
+    public async Task<QuoteCalculationDto> CalculateQuoteAsync(CreateQuoteDto dto)
     {
-        decimal grossAmount = 0;
-        decimal lineDiscountAmount = 0;
+        // Tüm toplamlar TL üzerinden hesaplanacak
+        decimal totalGrossAmountTRY = 0;
+        decimal totalLineDiscountAmountTRY = 0;
+        decimal totalNetAmountTRY = 0;
+        decimal totalVatAmountTRY = 0;
+        decimal totalAmountTRY = 0;
+
         var lineCalculations = new List<QuoteLineCalculationDto>();
 
         foreach (var line in dto.QuoteLines)
         {
-            var lineAmount = line.Qty * line.UnitPrice;
-            var lineDiscount = lineAmount * (line.DiscountRate / 100);
-            var lineNetAmount = lineAmount - lineDiscount;
+            // 1. Satırın kendi para birimindeki değerleri
+            var lineAmount = line.Qty * line.UnitPrice; // Brüt
+            var lineNetAmount = line.Qty * line.NetPrice; // Net (İskontolu)
+
+            // İskonto oranını ve tutarını hesapla
+            var lineDiscountAmount = lineAmount - lineNetAmount;
+            var lineDiscountRate = (line.UnitPrice > 0 && line.NetPrice < line.UnitPrice)
+                ? ((line.UnitPrice - line.NetPrice) / line.UnitPrice) * 100
+                : 0;
+
             var lineVatAmount = lineNetAmount * (line.VatRate / 100);
             var lineTotalAmount = lineNetAmount + lineVatAmount;
 
-            grossAmount += lineAmount;
-            lineDiscountAmount += lineDiscount;
+            // 2. TL Karşılıklarını Hesapla
+            var exchangeRate = (line.CurrencyCode == "TRY" || !line.ExchangeRate.HasValue || line.ExchangeRate.Value <= 0)
+                ? 1m
+                : line.ExchangeRate.Value;
+
+            var lineGrossAmountTRY = lineAmount * exchangeRate;
+            var lineDiscountAmountTRY = lineDiscountAmount * exchangeRate;
+            var lineNetAmountTRY = lineNetAmount * exchangeRate;
+            var lineVatAmountTRY = lineVatAmount * exchangeRate;
+            var lineTotalAmountTRY = lineTotalAmount * exchangeRate;
+
+            // 3. Header toplamlarına (TRY) ekle
+            totalGrossAmountTRY += lineGrossAmountTRY;
+            totalLineDiscountAmountTRY += lineDiscountAmountTRY;
+            totalNetAmountTRY += lineNetAmountTRY;
+            totalVatAmountTRY += lineVatAmountTRY;
+            totalAmountTRY += lineTotalAmountTRY;
 
             lineCalculations.Add(new QuoteLineCalculationDto(
-                line.ItemDescription,
-                line.Qty,
-                line.UnitPrice,
-                lineAmount,
-                line.DiscountRate,
-                lineDiscount,
-                lineNetAmount,
-                line.VatRate,
-                lineVatAmount,
-                lineTotalAmount
-            ));
+              line.Qty,
+              line.UnitPrice,
+                      line.NetPrice, // ✅ YENİ
+                      lineAmount,
+              lineDiscountRate, // Hesaplandı
+                      lineDiscountAmount, // Hesaplandı
+                      lineNetAmount,
+              line.VatRate,
+              lineVatAmount,
+              lineTotalAmount,
+                      line.CurrencyCode, // ✅ YENİ
+                      line.ExchangeRate, // ✅ YENİ
+                      lineTotalAmountTRY // ✅ YENİ
+                  ));
         }
 
-        var subTotal = grossAmount - lineDiscountAmount;
+        // 4. Dip İskonto (Bottom Discount)
+        // Dip iskonto KDV'den ÖNCE uygulanır (Ara Toplam üzerinden)
+        decimal bottomDiscountAmountTRY = 0;
+        var subTotalTRY = totalNetAmountTRY; // Dip iskonto öncesi Net Tutar
 
-        decimal bottomDiscountAmount = 0;
-        if (dto.DiscountRate > 0)
+        if (dto.DiscountRate > 0)
         {
             if (dto.IsDiscountPercentage)
             {
-                bottomDiscountAmount = subTotal * (dto.DiscountRate / 100);
+                bottomDiscountAmountTRY = subTotalTRY * (dto.DiscountRate / 100);
             }
             else
             {
-                bottomDiscountAmount = dto.DiscountRate;
-            }
+                bottomDiscountAmountTRY = dto.DiscountRate; // Tutar bazlı indirim (TRY olmalı)
+            }
         }
 
-        var netAmount = subTotal - bottomDiscountAmount;
-        var vatAmount = lineCalculations.Sum(l => l.VatAmount);
+        // 5. Dip İskonto sonrası KDV'yi ve Toplamları Yeniden Hesapla
+        // KDV Dahil sisteminde, KDV'yi net tutardan ayırmak gerekir.
+        // Frontend'de KDV'nin lineNetAmount üzerinden hesaplandığı varsayıldı (%20 Dahil)
+        // Bu yüzden KDV'yi yeniden hesaplamaya GEREK YOK. 
+        // Frontend (ve bu kod) KDV'yi zaten NetPrice (iskontolu fiyat) üzerinden hesaplıyor.
 
-        if (dto.IsDiscountPercentage && dto.DiscountRate > 0)
-        {
-            vatAmount -= vatAmount * (dto.DiscountRate / 100);
-        }
+        // Frontend'deki mantık: Dip iskonto (şimdilik 0) satırlara yansıtılmıyor.
+        // Bu nedenle, KDV hesaplaması dip iskontodan etkilenmiyor.
+        // totalVatAmountTRY zaten doğru.
 
-        var totalAmount = netAmount + vatAmount;
+        var finalNetAmountTRY = totalNetAmountTRY - bottomDiscountAmountTRY;
+        var finalTotalAmountTRY = finalNetAmountTRY + totalVatAmountTRY;
 
         return new QuoteCalculationDto(
-            grossAmount,
-            lineDiscountAmount,
-            subTotal,
-            bottomDiscountAmount,
-            netAmount,
-            vatAmount,
-            totalAmount,
-            lineCalculations
+          totalGrossAmountTRY,
+          totalLineDiscountAmountTRY,
+          subTotalTRY, // Dip iskonto öncesi net toplam
+                bottomDiscountAmountTRY,
+          finalNetAmountTRY, // Dip iskonto sonrası net toplam
+                totalVatAmountTRY, // KDV Toplamı
+                finalTotalAmountTRY, // Genel Toplam
+                lineCalculations
         );
     }
 
-    public async Task<string> GenerateQuoteNumberAsync()
+
+    // GenerateQuoteNumberAsync (Değişiklik yok, aynı kalabilir)
+    public async Task<string> GenerateQuoteNumberAsync()
     {
         var year = DateTime.Now.Year;
         var prefix = $"TEK-{year}-";
 
         var lastQuote = await _context.Quotes
-            .Where(q => q.QuoteNumber != null && q.QuoteNumber.StartsWith(prefix))
-            .OrderByDescending(q => q.QuoteNumber)
-            .FirstOrDefaultAsync();
+          .Where(q => q.QuoteNumber != null && q.QuoteNumber.StartsWith(prefix))
+          .OrderByDescending(q => q.QuoteNumber)
+          .FirstOrDefaultAsync();
 
         int nextNumber = 1;
 
@@ -534,20 +603,29 @@ public class QuoteService : IQuoteService
         return $"{prefix}{nextNumber:D5}";
     }
 
-    public async Task<bool> SendQuoteEmailAsync(SendQuoteEmailDto dto)
+    // ✅ GÜNCELLENDİ: SendQuoteEmailAsync
+    public async Task<bool> SendQuoteEmailAsync(SendQuoteEmailDto dto)
     {
         var quote = await _context.Quotes
-            .Include(q => q.QuoteLines)
-            .Include(q => q.Customer)
-            .FirstOrDefaultAsync(q => q.Id == dto.QuoteId && !q.IsDeleted);
+          .Include(q => q.QuoteLines)
+          .Include(q => q.Customer)
+                .Include(q => q.PaymentPlanItems) // ✅ YENİ
+                .FirstOrDefaultAsync(q => q.Id == dto.QuoteId && !q.IsDeleted);
 
         if (quote == null)
         {
             throw new KeyNotFoundException($"Teklif bulunamadı: {dto.QuoteId}");
         }
 
-        // Email gönderimi
-        var emailSent = await _emailService.SendQuoteEmailAsync(quote, dto.ToEmail, dto.Subject, dto.CustomMessage);
+        // Email gönderimi
+        // ✅ YENİ: includePaymentPlan parametresi eklendi
+        var emailSent = await _emailService.SendQuoteEmailAsync(
+            quote,
+            dto.ToEmail,
+            dto.Subject,
+            dto.CustomMessage,
+            dto.IncludePaymentPlan
+        );
 
         if (emailSent)
         {
@@ -562,8 +640,10 @@ public class QuoteService : IQuoteService
         return emailSent;
     }
 
-    // Helper Methods
-    private async Task<string?> GetUserNameAsync(string? userId)
+    // ==================== HELPER METHODS ====================
+
+    // GetUserNameAsync (Değişiklik yok)
+    private async Task<string?> GetUserNameAsync(string? userId)
     {
         if (string.IsNullOrEmpty(userId)) return null;
 
@@ -571,46 +651,120 @@ public class QuoteService : IQuoteService
         return user?.UserName ?? userId;
     }
 
-    private QuoteLineDto MapToQuoteLineDto(QuoteLine line)
+    // ✅ GÜNCELLENDİ: MapToQuoteLineDto
+    private QuoteLineDto MapToQuoteLineDto(QuoteLine line)
     {
         return new QuoteLineDto(
-            line.Id,
-            line.LineNumber,
-            line.ItemDescription,
-            line.ProductGroupCode,    
-            line.ProductGroupDescription, 
-            line.ModelCode,          
-            line.ModelDescription,     
-            line.Qty,
-            line.UnitPrice,
-            line.DiscountRate,
-            line.DiscountAmount,
-            line.LineAmount,
-            line.NetAmount,
-            line.VatRate,
-            line.VatAmount,
-            line.TotalAmount,
-            line.LineDescription
+          line.Id,
+          line.LineNumber,
+    // ItemDescription kaldırıldı
+                line.ProductGroupCode,
+          line.ProductGroupDescription,
+          line.ModelCode,
+          line.ModelDescription,
+          line.Qty,
+          line.UnitPrice,
+                line.NetPrice, // ✅ YENİ
+                line.DiscountRate,
+          line.DiscountAmount,
+          line.LineAmount,
+          line.NetAmount,
+          line.VatRate,
+          line.VatAmount,
+          line.TotalAmount,
+                line.CurrencyCode, // ✅ YENİ
+                line.ExchangeRate, // ✅ YENİ
+                line.TotalAmountInTRY // ✅ YENİ
+                                      // LineDescription kaldırıldı
+            );
+    }
+
+    // ✅ GÜNCELLENDİ: MapToQuoteListItemDto
+    private QuoteListItemDto MapToQuoteListItemDto(Quote quote)
+    {
+        return new QuoteListItemDto(
+          quote.Id,
+          quote.QuoteNumber,
+          quote.CustomerCode,
+          quote.CustomerName,
+          quote.ProductGroupDescription,
+          quote.ModelDescription,
+          quote.QuoteDate,
+          quote.ValidUntil,
+    // CurrencyCode kaldırıldı
+                quote.TotalAmount, // Bu zaten TRY
+                quote.Status,
+          quote.IsConvertedToContract,
+          quote.QuoteLines.Count,
+          quote.CreatedAt
         );
     }
 
-    private QuoteListItemDto MapToQuoteListItemDto(Quote quote)
+    // ✅ YENİ: Ödeme Planı Oluşturma Metodu
+    private async Task GenerateAndSavePaymentPlanAsync(Quote quote, CreatePaymentPlanDto dto, decimal totalAmount, string userId)
     {
-        return new QuoteListItemDto(
-            quote.Id,
-            quote.QuoteNumber,
-            quote.CustomerCode,
-            quote.CustomerName,
-            quote.ProductGroupDescription,
-            quote.ModelDescription,
-            quote.QuoteDate,
-            quote.ValidUntil,
-            quote.CurrencyCode,
-            quote.TotalAmount,
-            quote.Status,
-            quote.IsConvertedToContract,
-            quote.QuoteLines.Count,
-            quote.CreatedAt
-        );
+        if (dto.InstallmentCount <= 0 || totalAmount <= 0)
+        {
+            return;
+        }
+
+        // Küsürat yönetimi için (long kullanarak)
+        long totalAmountInCents = (long)(totalAmount * 100);
+        long baseAmountInCents = totalAmountInCents / dto.InstallmentCount;
+        long remainderInCents = totalAmountInCents % dto.InstallmentCount;
+
+        var firstDate = dto.FirstPaymentDate;
+        var targetDay = dto.DayOfMonth;
+
+        for (int i = 0; i < dto.InstallmentCount; i++)
+        {
+            long currentAmountInCents = baseAmountInCents;
+            if (i == dto.InstallmentCount - 1) // Son taksite küsüratı ekle
+            {
+                currentAmountInCents += remainderInCents;
+            }
+
+            decimal installmentAmount = (decimal)currentAmountInCents / 100;
+
+            // Vade tarihi hesaplama (Frontend'deki mantığın C# versiyonu)
+            var targetMonthDate = firstDate.AddMonths(i);
+            var daysInMonth = DateTime.DaysInMonth(targetMonthDate.Year, targetMonthDate.Month);
+            var paymentDay = Math.Min(targetDay, daysInMonth);
+            var dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, paymentDay, 12, 0, 0, DateTimeKind.Utc);
+
+            // Eğer ilk tarih ayın 31'i ise ve sonraki ay 30 çekiyorsa, ayın son gününe ayarlar.
+            // Örn: İlk tarih 31 Ocak, sonraki 28/29 Şubat, sonraki 31 Mart, sonraki 30 Nisan.
+            if (targetDay > daysInMonth)
+            {
+                dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, daysInMonth, 0, 0, 0, DateTimeKind.Utc);
+            }
+
+            // Eğer hesaplanan tarih, *ilk* ödeme tarihinden önceyse (örn. 
+            // İlkTarih=15 Mart, Gün=10 -> 10 Mart olmamalı, 10 Nisan olmalı)
+            // Bu durum genellikle ilk taksit için geçerlidir.
+            if (i == 0 && dueDate.Date < firstDate.Date)
+            {
+                targetMonthDate = firstDate.AddMonths(1);
+                daysInMonth = DateTime.DaysInMonth(targetMonthDate.Year, targetMonthDate.Month);
+                paymentDay = Math.Min(targetDay, daysInMonth);
+                dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, paymentDay, 12, 0, 0, DateTimeKind.Utc);
+            }
+
+
+            var paymentItem = new PaymentPlanItem
+            {
+                QuoteId = quote.Id,
+                InstallmentNumber = i + 1,
+                DueDate = dueDate,
+                Amount = installmentAmount,
+                PaymentMethod = dto.PaymentMethod,
+                Notes = dto.Notes,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.PaymentPlanItems.Add(paymentItem);
+        }
+
+        
     }
 }

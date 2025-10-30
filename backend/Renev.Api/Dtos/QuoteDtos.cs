@@ -7,37 +7,61 @@ namespace Renev.Api.Dtos;
 // ============= QUOTE LINE DTOs =============
 
 public record CreateQuoteLineDto(
-    [MaxLength(200)] string ItemDescription,
-    string ProductGroupCode,    
+
+    string ProductGroupCode,
     string ProductGroupDescription,
-    string ModelCode,             
-    string ModelDescription,      
+    string ModelCode,
+    string ModelDescription,
     decimal Qty,
     decimal UnitPrice,
-    decimal DiscountRate,
+    decimal NetPrice,              // Kullanıcının girdiği indirimli fiyat
     decimal VatRate,
-    string? LineDescription
+    [Required][MaxLength(10)] string CurrencyCode,  // Satır bazında para birimi
+    decimal? ExchangeRate          // Kur bilgisi (TL dışında seçilirse)
+                                   // LineDescription KALDIRILDI
 );
 
 public record QuoteLineDto(
     Guid Id,
     int LineNumber,
-    string ItemDescription,
-    string ProductGroupCode,     
-    string ProductGroupDescription, 
-    string ModelCode,          
-    string ModelDescription,    
 
+    string ProductGroupCode,
+    string ProductGroupDescription,
+    string ModelCode,
+    string ModelDescription,
     decimal Qty,
     decimal UnitPrice,
-    decimal DiscountRate,
+    decimal NetPrice,              // İndirimli fiyat
+    decimal DiscountRate,          // Hesaplanmış iskonto yüzdesi
     decimal DiscountAmount,
     decimal LineAmount,
     decimal NetAmount,
     decimal VatRate,
     decimal VatAmount,
     decimal TotalAmount,
-    string? LineDescription
+    string CurrencyCode,           // Satır bazında para birimi
+    decimal? ExchangeRate,         // Kur bilgisi
+    decimal TotalAmountInTRY       // TL karşılığı (Nebim için)
+                                   // LineDescription KALDIRILDI
+);
+
+// ============= PAYMENT PLAN DTOs =============
+
+public record PaymentPlanItemDto(
+    Guid? Id,                      // Nullable - yeni kayıtlarda null olacak
+    int InstallmentNumber,
+    DateTime DueDate,
+    decimal Amount,
+    string PaymentMethod,          // Çek, Senet, Nakit
+    string? Notes
+);
+
+public record CreatePaymentPlanDto(
+    int InstallmentCount,          // Taksit sayısı (örn: 5, 10)
+    int DayOfMonth,                // Ayın hangi günü (örn: 30)
+    DateTime FirstPaymentDate,     // İlk ödeme tarihi
+    string PaymentMethod,          // Ödeme yöntemi
+    string? Notes
 );
 
 // ============= QUOTE HEADER DTOs =============
@@ -51,14 +75,15 @@ public record CreateQuoteDto(
     string ModelDescription,
     DateTime QuoteDate,
     DateTime? ValidUntil,
-    [Required] string CurrencyCode,
-    [Required] string TaxTypeCode,
     string? DiscountTypeCode,
     decimal DiscountRate,
     bool IsDiscountPercentage,
     string? Description,
     string? Notes,
-    [Required] List<CreateQuoteLineDto> QuoteLines
+    [Required] List<CreateQuoteLineDto> QuoteLines,
+    CreatePaymentPlanDto? PaymentPlan   // Ödeme planı (opsiyonel)
+                                        // CurrencyCode KALDIRILDI (satır bazında)
+                                        // TaxTypeCode KALDIRILDI (her zaman dahil)
 )
 {
     public bool IsValid() => QuoteLines != null && QuoteLines.Count > 0;
@@ -76,8 +101,6 @@ public record QuoteDetailDto(
     string ModelDescription,
     DateTime QuoteDate,
     DateTime? ValidUntil,
-    string CurrencyCode,
-    string TaxTypeCode,
     decimal GrossAmount,
     decimal DiscountAmount,
     decimal NetAmount,
@@ -105,7 +128,10 @@ public record QuoteDetailDto(
     string CreatedBy,
     DateTime? UpdatedAt,
     string? UpdatedBy,
-    List<QuoteLineDto> QuoteLines
+    List<QuoteLineDto> QuoteLines,
+    List<PaymentPlanItemDto>? PaymentPlan  // Ödeme planı
+                                           // CurrencyCode KALDIRILDI (satır bazında)
+                                           // TaxTypeCode KALDIRILDI (her zaman dahil)
 );
 
 public record QuoteListItemDto(
@@ -117,7 +143,6 @@ public record QuoteListItemDto(
     string ModelDescription,
     DateTime QuoteDate,
     DateTime? ValidUntil,
-    string CurrencyCode,
     decimal TotalAmount,
     QuoteStatus Status,
     bool IsConvertedToContract,
@@ -135,14 +160,15 @@ public record UpdateQuoteDto(
     string ModelDescription,
     DateTime QuoteDate,
     DateTime? ValidUntil,
-    string CurrencyCode,
-    string TaxTypeCode,
     string? DiscountTypeCode,
     decimal DiscountRate,
     bool IsDiscountPercentage,
     string? Description,
     string? Notes,
-    List<CreateQuoteLineDto> QuoteLines
+    List<CreateQuoteLineDto> QuoteLines,
+    CreatePaymentPlanDto? PaymentPlan   // Ödeme planı
+                                        // CurrencyCode KALDIRILDI (satır bazında)
+                                        // TaxTypeCode KALDIRILDI (her zaman dahil)
 );
 
 public record ChangeQuoteStatusDto(
@@ -186,16 +212,20 @@ public record QuoteCalculationDto(
 );
 
 public record QuoteLineCalculationDto(
-    string ItemDescription,
+
     decimal Qty,
     decimal UnitPrice,
+    decimal NetPrice,              // İndirimli fiyat
     decimal LineAmount,
-    decimal DiscountRate,
+    decimal DiscountRate,          // Hesaplanmış
     decimal DiscountAmount,
     decimal NetAmount,
     decimal VatRate,
     decimal VatAmount,
-    decimal TotalAmount
+    decimal TotalAmount,
+    string CurrencyCode,           // Satır bazında
+    decimal? ExchangeRate,         // Kur
+    decimal TotalAmountInTRY       // TL karşılığı
 );
 
 // ============= CONVERSION DTO =============
@@ -214,5 +244,6 @@ public record SendQuoteEmailDto(
     [Required][EmailAddress] string ToEmail,
     string? CcEmail,
     string? Subject,
-    string? CustomMessage
+    string? CustomMessage,
+    bool IncludePaymentPlan         // Ödeme planını email'e dahil et
 );

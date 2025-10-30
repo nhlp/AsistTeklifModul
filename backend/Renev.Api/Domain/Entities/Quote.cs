@@ -1,6 +1,5 @@
 ﻿using Renev.Api.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
-using System.Diagnostics.Contracts;
 
 namespace Renev.Api.Domain.Entities;
 
@@ -29,32 +28,27 @@ public class Quote
     // --- ÜRÜN ANA GRUBU VE MODEL (AttributeTypeCode=1 ve 5) ---
     [MaxLength(20)]
     [Required]
-    public string ProductGroupCode { get; set; } = string.Empty; // AttributeCode (AttributeTypeCode=1)
+    public string ProductGroupCode { get; set; } = string.Empty;
 
     [MaxLength(100)]
     public string ProductGroupDescription { get; set; } = string.Empty;
 
     [MaxLength(20)]
     [Required]
-    public string ModelCode { get; set; } = string.Empty; // AttributeCode (AttributeTypeCode=5)
+    public string ModelCode { get; set; } = string.Empty;
 
     [MaxLength(100)]
     public string ModelDescription { get; set; } = string.Empty;
 
     // --- TARİH BİLGİLERİ ---
     public DateTime QuoteDate { get; set; } = DateTime.Now;
-    public DateTime? ValidUntil { get; set; } // Geçerlilik süresi
+    public DateTime? ValidUntil { get; set; }
 
     // --- FİYATLANDIRMA ---
-    [MaxLength(10)]
-    [Required]
-    public string CurrencyCode { get; set; } = "TRY";
+    // NOT: CurrencyCode artık satır bazında olduğu için header'da yok
+    // NOT: TaxTypeCode kaldırıldı - KDV her zaman "dahil"
 
-    [MaxLength(10)]
-    [Required]
-    public string TaxTypeCode { get; set; } = string.Empty;
-
-    // Tutarlar
+    // Tutarlar (TL cinsinden - tüm satırlar TL'ye çevrilip toplanacak)
     public decimal GrossAmount { get; set; } = 0;
     public decimal DiscountAmount { get; set; } = 0;
     public decimal NetAmount { get; set; } = 0;
@@ -72,7 +66,7 @@ public class Quote
     public string? Description { get; set; }
 
     [MaxLength(500)]
-    public string? Notes { get; set; } // İç notlar
+    public string? Notes { get; set; }
 
     // --- DURUM YÖNETİMİ ---
     public QuoteStatus Status { get; set; } = QuoteStatus.Draft;
@@ -94,7 +88,7 @@ public class Quote
 
     // Sözleşmeye dönüştürüldü mü?
     public bool IsConvertedToContract { get; set; } = false;
-    public Guid? ContractId { get; set; } // İlişkili sözleşme
+    public Guid? ContractId { get; set; }
 
     // --- MAİL GÖNDERME ---
     public bool IsEmailSent { get; set; } = false;
@@ -116,7 +110,8 @@ public class Quote
     // --- İLİŞKİLER ---
     public Customer? Customer { get; set; }
     public ICollection<QuoteLine> QuoteLines { get; set; } = new List<QuoteLine>();
-    public CustomerContract? CustomerContract { get; set; } // 1-N ilişki için navigation
+    public ICollection<PaymentPlanItem> PaymentPlanItems { get; set; } = new List<PaymentPlanItem>();
+    public CustomerContract? CustomerContract { get; set; }
 }
 
 /// <summary>
@@ -132,10 +127,6 @@ public class QuoteLine
     public int LineNumber { get; set; }
 
     // --- ÜRÜN BİLGİLERİ ---
-    // NOT: Teklif aşamasında sadece ana grup ve model var, 
-    // ürün detayı sipariş aşamasında seçilecek
-    // Bu satırlar genel bilgi amaçlı (örn: paket içeriği açıklaması)
-    // YENİ: Ürün Ana Grubu ve Model (Quote'dan referans)
     [MaxLength(20)]
     public string ProductGroupCode { get; set; } = string.Empty;
 
@@ -148,32 +139,66 @@ public class QuoteLine
     [MaxLength(100)]
     public string ModelDescription { get; set; } = string.Empty;
 
-    [MaxLength(200)]
-    public string ItemDescription { get; set; } = string.Empty;
+
 
     // --- MİKTAR VE FİYAT ---
     public decimal Qty { get; set; } = 1;
-    public decimal UnitPrice { get; set; } = 0;
+    public decimal UnitPrice { get; set; } = 0;       // Liste fiyatı
+    public decimal NetPrice { get; set; } = 0;        // İndirimli fiyat (kullanıcı girecek)
 
-    // İskonto
-    public decimal DiscountRate { get; set; } = 0;
-    public decimal DiscountAmount { get; set; } = 0;
+    // İskonto (otomatik hesaplanacak)
+    public decimal DiscountRate { get; set; } = 0;    // Yüzde olarak
+    public decimal DiscountAmount { get; set; } = 0;  // Tutar olarak
 
-    // Tutarlar
-    public decimal LineAmount { get; set; } = 0;
-    public decimal NetAmount { get; set; } = 0;
+    // --- PARA BİRİMİ VE KUR (SATIR BAZINDA) ---
+    [MaxLength(10)]
+    [Required]
+    public string CurrencyCode { get; set; } = "TRY";
+
+    public decimal? ExchangeRate { get; set; }        // TL dışında seçilirse doldurulacak
+
+    // Tutarlar (satırın kendi para biriminde)
+    public decimal LineAmount { get; set; } = 0;      // Qty * UnitPrice
+    public decimal NetAmount { get; set; } = 0;       // Qty * NetPrice
     public decimal VatRate { get; set; } = 0;
     public decimal VatAmount { get; set; } = 0;
-    public decimal TotalAmount { get; set; } = 0;
+    public decimal TotalAmount { get; set; } = 0;     // NetAmount + VatAmount
 
-    [MaxLength(500)]
-    public string? LineDescription { get; set; }
+    // --- TL KARŞILIĞI (Nebim için) ---
+    public decimal TotalAmountInTRY { get; set; } = 0; // TotalAmount * ExchangeRate (ya da TotalAmount eğer TRY ise)
+
+    // NOT: LineDescription KALDIRILDI
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     // İlişki
     public Quote Quote { get; set; } = null!;
-    public CustomerContract? CustomerContract { get; set; } 
 }
 
+/// <summary>
+/// Ödeme Planı Satırı (PaymentPlanItem) Entity
+/// Teklif için ödeme planı yönetimi
+/// </summary>
+public class PaymentPlanItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required]
+    public Guid QuoteId { get; set; }
+
+    public int InstallmentNumber { get; set; }        // Taksit numarası (1, 2, 3...)
+    public DateTime DueDate { get; set; }             // Ödeme tarihi
+    public decimal Amount { get; set; }               // Taksit tutarı
+
+    [MaxLength(50)]
+    public string PaymentMethod { get; set; } = string.Empty; // Çek, Senet, Nakit vb.
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    // İlişki
+    public Quote Quote { get; set; } = null!;
+}

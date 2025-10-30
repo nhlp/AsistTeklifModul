@@ -9,6 +9,7 @@ using Renev.Api.Configuration;
 using Renev.Api.Filters;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Services;
+using Renev.Api.Services.Abstract;
 using Serilog;
 using System.IO;
 using System.Linq;
@@ -70,7 +71,9 @@ try
     builder.Services.AddScoped<IAuditService, AuditService>();
     builder.Services.AddScoped<AuditActionFilter>();
     builder.Services.AddHttpContextAccessor();
-
+    // PDF
+    builder.Services.AddScoped<IPdfService, PdfService>();
+    builder.Services.AddScoped<IEmailService, EmailService>();
 
     // Swagger + Bearer güvenliği
     builder.Services.AddSwaggerGen(options =>

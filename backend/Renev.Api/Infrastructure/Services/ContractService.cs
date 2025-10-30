@@ -106,8 +106,7 @@ public class ContractService : IContractService
             ContractDate = DateTime.Now,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
-            CurrencyCode = quote.CurrencyCode,
-            TaxTypeCode = quote.TaxTypeCode,
+
             GrossAmount = quote.GrossAmount,
             DiscountAmount = quote.DiscountAmount,
             NetAmount = quote.NetAmount,
@@ -132,7 +131,6 @@ public class ContractService : IContractService
             {
                 ContractId = contract.Id,
                 LineNumber = lineNumber++,
-                ItemDescription = quoteLine.ItemDescription,
                 ProductGroupCode = quoteLine.ProductGroupCode,
                 ProductGroupDescription = quoteLine.ProductGroupDescription,
                 ModelCode = quoteLine.ModelCode,
@@ -148,7 +146,6 @@ public class ContractService : IContractService
                 VatRate = quoteLine.VatRate,
                 VatAmount = quoteLine.VatAmount,
                 TotalAmount = quoteLine.TotalAmount,
-                LineDescription = quoteLine.LineDescription,
                 CreatedAt = DateTime.UtcNow
             };
 

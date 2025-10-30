@@ -30,6 +30,7 @@ public class RenevDbContext : DbContext
     public DbSet<ItemAttributeDesc> ItemAttributeDescs => Set<ItemAttributeDesc>();
     public DbSet<PaymentDocument> PaymentDocuments { get; set; }
     public DbSet<PaymentDocumentFile> PaymentDocumentFiles { get; set; }
+    public DbSet<PaymentPlanItem> PaymentPlanItems { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

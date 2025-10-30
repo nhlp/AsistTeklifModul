@@ -57,7 +57,6 @@ const exportToCSV = (quotes: QuoteListItemDto[], filename: string = 'teklifler.c
             `"${quote.modelDescription}"`,
             formatDate(quote.quoteDate),
             quote.totalAmount.toFixed(2),
-            quote.currencyCode,
             getQuoteStatusText(quote.status)
         ].join(','))
     ].join('\n');
@@ -108,7 +107,6 @@ const printTable = (quotes: QuoteListItemDto[]) => {
                             <td>${quote.productGroupDescription}</td>
                             <td>${quote.modelDescription}</td>
                             <td>${formatDate(quote.quoteDate)}</td>
-                            <td>${quote.totalAmount.toFixed(2)} ${quote.currencyCode}</td>
                             <td>${getQuoteStatusText(quote.status)}</td>
                         </tr>
                     `).join('')}
@@ -673,8 +671,7 @@ export default function QuoteListPage() {
                                     </TableCell>
                                     <TableCell sx={{ fontWeight: 'bold' }}>Teklif No</TableCell>
                                     <TableCell sx={{ fontWeight: 'bold' }}>Müşteri</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Ürün Grubu</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Model</TableCell>
+
                                     <TableCell sx={{ fontWeight: 'bold' }}>Tarih</TableCell>
                                     <TableCell sx={{ fontWeight: 'bold' }}>Tutar</TableCell>
                                     <TableCell sx={{ fontWeight: 'bold' }}>Durum</TableCell>
@@ -720,29 +717,18 @@ export default function QuoteListPage() {
                                             </Box>
                                         </TableCell>
 
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                {quote.productGroupDescription}
-                                            </Typography>
-                                        </TableCell>
-
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                {quote.modelDescription}
-                                            </Typography>
-                                        </TableCell>
 
                                         <TableCell>
                                             <Typography variant="body2">
                                                 {formatDate(quote.quoteDate)}
                                             </Typography>
                                         </TableCell>
-
                                         <TableCell>
-                                            <Typography variant="body2" fontWeight="bold">
-                                                {formatPrice(quote.totalAmount)} {quote.currencyCode}
+                                            <Typography variant="body2">
+                                                  {formatPrice(quote.totalAmount)}
                                             </Typography>
                                         </TableCell>
+
 
                                         <TableCell>
                                             <QuoteStatusChip status={quote.status} />
@@ -946,7 +932,7 @@ export default function QuoteListPage() {
                                     • Müşteri: {quoteToDelete.customerName}
                                 </Typography>
                                 <Typography variant="body2">
-                                    • Tutar: {formatPrice(quoteToDelete.totalAmount)} {quoteToDelete.currencyCode}
+                                    • Tutar: {formatPrice(quoteToDelete.totalAmount)} 
                                 </Typography>
                                 <Typography variant="body2">
                                     • Tarih: {formatDate(quoteToDelete.quoteDate)}
