@@ -197,8 +197,20 @@ public class PaymentPlanItem
     [MaxLength(500)]
     public string? Notes { get; set; }
 
+    // Döviz Bilgileri (Frontend'den gelen manuel veriyi saklamak için)
+    [Required]
+    [MaxLength(10)]
+    public string CurrencyCode { get; set; } = "TRY";
+
+    [Required]
+    public decimal ExchangeRate { get; set; } = 1m; // TL için 1.0, diğerleri için güncel kur
+
+    [Required]
+    public decimal AmountInTRY { get; set; } // Tutarın TL karşılığı (Amount * ExchangeRate)
+
+    // Audit
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // İlişki
+    // Navigation Property
     public Quote Quote { get; set; } = null!;
 }

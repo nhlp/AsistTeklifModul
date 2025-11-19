@@ -618,7 +618,10 @@ export default function ContractListPage() {
                     <TableContainer component={Paper}>
                         <Table>
                             <TableHead>
-                                <TableRow sx={{ backgroundColor: 'grey.50' }}>
+                                <TableRow sx={{
+
+        backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
+    }}>
                                     <TableCell padding="checkbox">
                                         <Checkbox
                                             checked={selectedRows.length === paginatedContracts.length && paginatedContracts.length > 0}

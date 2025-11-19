@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Renev.Api.Domain.Enums;
 using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Services;
@@ -249,29 +250,48 @@ public class ContractsController : ControllerBase
             return StatusCode(500, new { message = "Email gönderilirken hata oluştu." });
         }
     }
- // ============= PAYMENT DOCUMENT ENDPOINTS =============
-
+    // ============= PAYMENT DOCUMENT ENDPOINTS =============
     /// <summary>
-    /// Ödeme kaydı oluştur (dosyasız)
+    /// Ödeme kaydı oluştur VE dosya yükle (tek işlemde)
     /// </summary>
-    [HttpPost("{contractId}/payments")]
-    public async Task<ActionResult<PaymentDocumentDto>> CreatePaymentDocument(
+    // ContractsController.cs - CreatePaymentDocumentWithFiles metodunu düzeltelim
+    [HttpPost("{contractId}/payments/with-files")]
+    [RequestSizeLimit(20 * 1024 * 1024)] // Limit arttırıldı
+    public async Task<ActionResult<PaymentDocumentDto>> CreatePaymentDocumentWithFiles(
         Guid contractId,
-        [FromBody] CreatePaymentDocumentDto dto)
+        [FromForm] CreatePaymentFormDto dto, // YENİ: Tek DTO
+        [FromForm] List<IFormFile>? files) // 'files' ismi frontend'deki FormData key'i ile eşleşmeli
     {
+        _logger.LogInformation(
+     "Payment creation started. Method: {Method}, BankCode: {BankCode}, BranchCode: {BranchCode}, CurrAccCode: {CurrAccCode}",
+     dto.PaymentMethod,
+     dto.BankCode,
+     dto.BankBranchCode,
+     dto.CurrAccCode
+ );
         try
         {
-            if (contractId != dto.ContractId)
+            var userId = GetUserId();
+
+            // PaymentMethodType enum'a çevir
+            if (!Enum.IsDefined(typeof(PaymentMethodType), dto.PaymentMethod))
             {
-                return BadRequest(new { message = "Contract ID uyumsuzluğu" });
+                return BadRequest(new { message = "Geçersiz ödeme tipi" });
             }
 
-            var userId = GetUserId();
-            var payment = await _contractService.CreatePaymentDocumentAsync(dto, userId);
+            // Dosyaları service'e gönder
+            var filesList = files ?? new List<IFormFile>();
+
+            // YENİ SERVİS METODU
+            var payment = await _contractService.CreatePaymentWithFilesAsync(
+                contractId,
+                dto,
+                filesList,
+                userId);
 
             _logger.LogInformation(
-                "Payment document created: {PaymentId} for contract {ContractId}",
-                payment.Id, contractId);
+                "Payment document {PaymentId} created with {FileCount} files for contract {ContractId}",
+                payment.Id, filesList.Count, contractId);
 
             return CreatedAtAction(
                 nameof(GetPaymentHistory),
@@ -288,55 +308,12 @@ public class ContractsController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating payment document for contract {ContractId}", contractId);
+            _logger.LogError(ex, "Error creating payment with files for contract {ContractId}", contractId);
             return StatusCode(500, new { message = "Ödeme kaydı oluşturulurken hata oluştu.", detail = ex.Message });
         }
     }
 
-    /// <summary>
-    /// Ödeme kaydına dosya yükle
-    /// </summary>
-    [HttpPost("payments/{paymentDocumentId}/upload")]
-    [RequestSizeLimit(10 * 1024 * 1024)] // 10MB
-    public async Task<ActionResult<UploadFileResponseDto>> UploadPaymentDocumentFile(
-        Guid paymentDocumentId,
-       IFormFile file,
-         string? description)
-    {
-        try
-        {
-            if (file == null || file.Length == 0)
-            {
-                return BadRequest(new { message = "Dosya seçilmedi" });
-            }
 
-            var userId = GetUserId();
-            var uploadResult = await _contractService.UploadPaymentDocumentFileAsync(
-                paymentDocumentId,
-                file,
-                userId,
-                description);
-
-            _logger.LogInformation(
-                "File uploaded: {FileId} for payment {PaymentDocumentId}",
-                uploadResult.FileId, paymentDocumentId);
-
-            return Ok(uploadResult);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error uploading file for payment {PaymentDocumentId}", paymentDocumentId);
-            return StatusCode(500, new { message = "Dosya yüklenirken hata oluştu.", detail = ex.Message });
-        }
-    }
 
     /// <summary>
     /// Sözleşmenin ödeme geçmişini getir
@@ -457,79 +434,42 @@ public class ContractsController : ControllerBase
             return StatusCode(500, new { message = "Ödeme kaydı silinirken hata oluştu." });
         }
     }
+    // ============= BANKA / ŞUBE ENDPOINTS =============
 
     /// <summary>
-    /// Ödeme kaydı oluştur VE dosya yükle (tek işlemde)
+    /// Tüm Banka listesini getirir
     /// </summary>
-    [HttpPost("{contractId}/payments/with-files")]
-    [RequestSizeLimit(10 * 1024 * 1024)] // 10MB
-    public async Task<ActionResult<PaymentDocumentDto>> CreatePaymentDocumentWithFiles(
-        Guid contractId,
-        [FromForm] string paymentDocumentNumber,
-        [FromForm] decimal paidAmount,
-        [FromForm] DateTime? paymentDate,
-        [FromForm] string? notes,
-        [FromForm] List<IFormFile>? files)
+    [HttpGet("banks")]
+    public async Task<ActionResult<List<BankListItemDto>>> GetBanks()
     {
         try
         {
-            var userId = GetUserId();
-
-            // 1. Ödeme kaydı oluştur
-            var createDto = new CreatePaymentDocumentDto(
-                contractId,
-                paymentDocumentNumber,
-                paidAmount,
-                paymentDate,
-                notes
-            );
-
-            var payment = await _contractService.CreatePaymentDocumentAsync(createDto, userId);
-
-            // 2. Dosyaları yükle (varsa)
-            if (files != null && files.Any())
-            {
-                var uploadedFiles = new List<UploadFileResponseDto>();
-
-                foreach (var file in files)
-                {
-                    if (file.Length > 0)
-                    {
-                        var uploadResult = await _contractService.UploadPaymentDocumentFileAsync(
-                            payment.Id,
-                            file,
-                            userId);
-
-                        uploadedFiles.Add(uploadResult);
-                    }
-                }
-
-                _logger.LogInformation(
-                    "Payment created with {FileCount} files for contract {ContractId}",
-                    uploadedFiles.Count, contractId);
-            }
-
-            // 3. Güncel ödeme bilgisini getir
-            var history = await _contractService.GetPaymentHistoryAsync(contractId);
-            var createdPayment = history.Payments.FirstOrDefault(p => p.Id == payment.Id);
-
-            return CreatedAtAction(
-                nameof(GetPaymentHistory),
-                new { contractId },
-                createdPayment ?? payment);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
+            var banks = await _contractService.GetBankListAsync();
+            return Ok(banks);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating payment with files for contract {ContractId}", contractId);
-            return StatusCode(500, new { message = "Ödeme kaydı oluşturulurken hata oluştu.", detail = ex.Message });
+            _logger.LogError(ex, "Error getting bank list");
+            return StatusCode(500, new { message = "Banka listesi getirilirken hata oluştu." });
         }
     }
+
+    /// <summary>
+    /// Belirli bir Banka'ya ait şube listesini getirir
+    /// </summary>
+    [HttpGet("banks/{bankCode}/branches")]
+    public async Task<ActionResult<List<BankBranchListItemDto>>> GetBankBranches(string bankCode)
+    {
+        try
+        {
+            var branches = await _contractService.GetBankBranchesAsync(bankCode);
+            return Ok(branches);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting bank branches for code {BankCode}", bankCode);
+            return StatusCode(500, new { message = $"Banka şubeleri getirilirken hata oluştu: {bankCode}" });
+        }
+    }
+
 }

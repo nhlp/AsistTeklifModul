@@ -661,7 +661,10 @@ export default function QuoteListPage() {
                     <TableContainer component={Paper}>
                         <Table>
                             <TableHead>
-                                <TableRow sx={{ backgroundColor: 'grey.50' }}>
+                               <TableRow sx={{
+
+        backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
+    }}>
                                     <TableCell padding="checkbox">
                                         <Checkbox
                                             checked={selectedRows.length === paginatedQuotes.length && paginatedQuotes.length > 0}
@@ -924,7 +927,7 @@ export default function QuoteListPage() {
                                 <strong>{quoteToDelete.quoteNumber}</strong> silinecek. Emin misiniz?
                             </Typography>
 
-                            <Box sx={{ mt: 2, p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                            <Box sx={{ mt: 2, p: 2, bgcolor: 'background.default', borderRadius: 1 }}>
                                 <Typography variant="body2" color="text.secondary" gutterBottom>
                                     <strong>Teklif Detayları:</strong>
                                 </Typography>

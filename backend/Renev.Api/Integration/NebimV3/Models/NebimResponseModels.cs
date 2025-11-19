@@ -23,6 +23,7 @@ public class NebimApiResponse<T>
 	
 	   [JsonPropertyName("ExceptionMessage")]
     public string? ExceptionMessage { get; set; }
+    public string? RawResponse { get; set; }
 }
 
 // Müşteri oluşturma/güncelleme yanıtı için data modeli

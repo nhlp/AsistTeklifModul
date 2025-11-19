@@ -176,7 +176,7 @@ try
 
         client.BaseAddress = new Uri(nebimSettings.BaseUrl);
         client.DefaultRequestHeaders.Add("Accept", "application/json");
-        client.Timeout = TimeSpan.FromSeconds(120);
+        client.Timeout = TimeSpan.FromSeconds(180);
     });
     
     builder.Services.AddScoped<INebimV3Service, NebimV3Service>();

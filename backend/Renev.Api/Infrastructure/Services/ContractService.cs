@@ -5,6 +5,9 @@ using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
 using System.Diagnostics.Contracts;
 using Renev.Api.Services;
+using Renev.Api.Integration.NebimV3.Models;
+using Microsoft.Extensions.Configuration;
+using System.Globalization;
 
 namespace Renev.Api.Services;
 
@@ -19,19 +22,17 @@ public interface IContractService
     Task<string> GenerateContractNumberAsync();
     Task<bool> SendContractEmailAsync(SendContractEmailDto dto);
     Task<ContractDetailDto> GetContractByQuoteIdAsync(Guid quoteId);
-    /// <summary>
-    /// Ödeme kaydı oluştur (dosyasız)
-    /// </summary>
-    Task<PaymentDocumentDto> CreatePaymentDocumentAsync(CreatePaymentDocumentDto dto, string userId);
+    Task<List<BankListItemDto>> GetBankListAsync();
+    Task<List<BankBranchListItemDto>> GetBankBranchesAsync(string bankCode);
 
     /// <summary>
-    /// Ödeme kaydına dosya yükle
+    /// Ödeme kaydı ve dosyalarını tek seferde oluşturan yeni metod
     /// </summary>
-    Task<UploadFileResponseDto> UploadPaymentDocumentFileAsync(
-        Guid paymentDocumentId,
-        IFormFile file,
-        string userId,
-        string? description = null);
+    Task<PaymentDocumentDto> CreatePaymentWithFilesAsync(
+        Guid contractId,
+        CreatePaymentFormDto dto,
+        List<IFormFile> files,
+        string userId);
 
     /// <summary>
     /// Sözleşmenin ödeme geçmişini getir
@@ -55,18 +56,59 @@ public class ContractService : IContractService
     private readonly IEmailService _emailService;
     private readonly ILogger<ContractService> _logger;
     private readonly IFileStorageService _fileStorageService;
+    private readonly INebimV3Service _nebimService;
+    private readonly IConfiguration _configuration;
 
     public ContractService(
         RenevDbContext context,
         IEmailService emailService,
         ILogger<ContractService> logger,
-        IFileStorageService fileStorageService)
+        IFileStorageService fileStorageService,
+        INebimV3Service nebimService,
+        IConfiguration configuration)
     {
         _context = context;
         _emailService = emailService;
         _logger = logger;
         _fileStorageService = fileStorageService;
+        _nebimService = nebimService;
+        _configuration = configuration;
     }
+    // ============= BANKA / ŞUBE METOTLARI EKLENİYOR =============
+
+    // ContractService.cs
+
+    public async Task<List<BankListItemDto>> GetBankListAsync()
+    {
+        var banks = await _context.Bank
+            // Önce sıralama yapılır (Entity alanları kullanılır)
+            .OrderBy(b => b.BankDescription)
+            // Sonra DTO'ya dönüştürülür
+            .Select(b => new BankListItemDto(
+                b.BankCode,
+                b.BankDescription
+            ))
+            .ToListAsync();
+
+        return banks;
+    }
+
+    public async Task<List<BankBranchListItemDto>> GetBankBranchesAsync(string bankCode)
+    {
+        // BankBranch Entity'nizdeki IsBlocked bool olduğu için filtreyi düzelttim.
+        // Eğer veritabanında 0/1 (int) ise, 'b.IsBlocked == false' yerine 'b.IsBlocked == 0' kullanın.
+        var branches = await _context.BankBranch
+            .Where(b => b.BankCode == bankCode && b.IsBlocked == 0) // << IsBlocked: bool olarak varsayıldı
+            .OrderBy(b => b.Description)
+            .Select(b => new BankBranchListItemDto(
+                b.BankBranchCode,
+                b.Description
+            ))
+            .ToListAsync();
+
+        return branches;
+    }
+    // ============= STANDARD CONTRACT METHODS =============
 
     public async Task<ContractDetailDto> CreateContractFromQuoteAsync(ConvertQuoteToContractDto dto, string userId)
     {
@@ -118,7 +160,6 @@ public class ContractService : IContractService
             Description = quote.Description,
             Notes = dto.AdditionalNotes ?? quote.Notes,
             Status = ContractStatus.Pending, // Ödeme evrakı bekleniyor
-            //RemainingAmount = quote.TotalAmount,
             CreatedBy = userId,
             CreatedAt = DateTime.UtcNow
         };
@@ -172,6 +213,7 @@ public class ContractService : IContractService
     {
         var query = _context.CustomerContracts
             .Include(c => c.ContractLines)
+            .Include(c => c.PaymentDocuments)
             .Where(c => !c.IsDeleted)
             .AsQueryable();
 
@@ -180,60 +222,55 @@ public class ContractService : IContractService
         {
             query = query.Where(c => c.ContractNumber != null && c.ContractNumber.Contains(filter.ContractNumber));
         }
-
         if (!string.IsNullOrWhiteSpace(filter.QuoteNumber))
         {
             query = query.Where(c => c.QuoteNumber != null && c.QuoteNumber.Contains(filter.QuoteNumber));
         }
-
         if (!string.IsNullOrWhiteSpace(filter.CustomerCode))
         {
             query = query.Where(c => c.CustomerCode.Contains(filter.CustomerCode));
         }
-
         if (filter.ContractDateFrom.HasValue)
         {
             query = query.Where(c => c.ContractDate >= filter.ContractDateFrom.Value);
         }
-
         if (filter.ContractDateTo.HasValue)
         {
             query = query.Where(c => c.ContractDate <= filter.ContractDateTo.Value);
         }
-
         if (filter.Status.HasValue)
         {
             query = query.Where(c => c.Status == filter.Status.Value);
         }
-
         if (filter.IsPaymentDocumentEntered.HasValue)
         {
-            query = query.Where(c => c.IsPaymentDocumentEntered == filter.IsPaymentDocumentEntered.Value);
+            // Bu alanı dinamik olarak sorguluyoruz
+            if (filter.IsPaymentDocumentEntered.Value)
+                query = query.Where(c => c.PaymentDocuments.Any(p => !p.IsDeleted));
+            else
+                query = query.Where(c => !c.PaymentDocuments.Any(p => !p.IsDeleted));
         }
-
         if (filter.IsConvertedToOrder.HasValue)
         {
             query = query.Where(c => c.IsConvertedToOrder == filter.IsConvertedToOrder.Value);
         }
 
-
         var totalCount = await query.CountAsync();
 
         var contracts = await query
-            .OrderByDescending(c => c.CreatedAt)
-            .Skip(filter.Skip)
-            .Take(filter.Take)
-            .ToListAsync();
-
+               .OrderByDescending(c => c.CreatedAt)
+               .Skip(filter.Skip)
+               .Take(filter.Take)
+               .ToListAsync();
         var contractDtos = contracts.Select(MapToContractListItemDto).ToList();
 
         return new ContractSearchResultDto(
-            contractDtos,
-            totalCount,
-            filter.Skip,
-            filter.Take,
-            totalCount > filter.Skip + filter.Take
-        );
+                contractDtos, // DTO listesini buraya ver
+                totalCount,
+                filter.Skip,
+                filter.Take,
+                totalCount > filter.Skip + filter.Take
+            );
     }
 
     public async Task<ContractDetailDto> UpdateContractAsync(UpdateContractDto dto, string userId)
@@ -269,6 +306,7 @@ public class ContractService : IContractService
     public async Task<bool> DeleteContractAsync(Guid contractId, string userId)
     {
         var contract = await _context.CustomerContracts
+            .Include(c => c.PaymentDocuments) // IsPaymentDocumentEntered için eklendi
             .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
 
         if (contract == null)
@@ -276,7 +314,8 @@ public class ContractService : IContractService
             return false;
         }
 
-        if (contract.IsPaymentDocumentEntered)
+        // IsPaymentDocumentEntered'ı dinamik olarak kontrol et
+        if (contract.PaymentDocuments.Any(p => !p.IsDeleted))
         {
             throw new InvalidOperationException("Ödeme evrakı girilmiş sözleşmeler silinemez.");
         }
@@ -317,13 +356,16 @@ public class ContractService : IContractService
             throw new KeyNotFoundException($"Sözleşme bulunamadı: {dto.ContractId}");
         }
 
-        // Ödeme evrakı girişi
-        //contract.IsPaymentDocumentEntered = true;
-        //contract.PaymentDocumentEnteredAt = DateTime.UtcNow;
-        //contract.PaymentDocumentEnteredBy = userId;
-        //contract.PaymentDocumentNumber = dto.PaymentDocumentNumber;
-        //contract.PaidAmount = dto.PaidAmount;
-        //contract.RemainingAmount = contract.TotalAmount - dto.PaidAmount;
+        // BU METOD ARTIK KULLANILMIYOR OLMALI, YİNE DE ÇALIŞMASI İÇİN GÜNCELLENDİ
+        // Yeni sistemde bu metod yerine "CreatePaymentWithFilesAsync" kullanılmalı.
+        // Bu metod sadece sözleşmeyi "Aktif" hale getirir.
+
+        _logger.LogWarning("Eski 'EnterPaymentDocumentAsync' metodu çağrıldı. ContractId: {ContractId}. Bu metodun yerini 'CreatePaymentWithFilesAsync' almalıdır.", dto.ContractId);
+
+        // Eski ödeme mantığı (Artık PaymentDocument'a taşındı)
+        // contract.PaidAmount = dto.PaidAmount;
+        // contract.RemainingAmount = contract.TotalAmount - dto.PaidAmount;
+
         contract.Status = ContractStatus.Active; // Artık aktif
         contract.UpdatedAt = DateTime.UtcNow;
         contract.UpdatedBy = userId;
@@ -388,7 +430,776 @@ public class ContractService : IContractService
         return emailSent;
     }
 
-    // Helper Methods
+    public async Task<ContractDetailDto> GetContractByIdAsync(Guid contractId)
+    {
+        var contract = await _context.CustomerContracts
+            .Include(c => c.Customer)
+            .Include(c => c.Quote)
+            .Include(c => c.ContractLines)
+            .Include(c => c.PaymentDocuments) // Ödeme bilgilerini çekmek için eklendi
+            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
+
+        if (contract == null)
+        {
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {contractId}");
+        }
+
+        // Ödeme bilgilerini hesapla
+        var totalPaid = contract.PaymentDocuments.Where(p => !p.IsDeleted).Sum(p => p.PaidAmount);
+        var remainingAmount = contract.TotalAmount - totalPaid;
+        bool isPaymentEntered = totalPaid > 0;
+
+        // Kullanıcı adlarını çek
+        string? createdByName = await GetUserNameAsync(contract.CreatedBy);
+        string? updatedByName = await GetUserNameAsync(contract.UpdatedBy);
+        string? rejectedByName = await GetUserNameAsync(contract.RejectedBy);
+
+        return new ContractDetailDto(
+            contract.Id,
+            contract.ContractNumber,
+            contract.QuoteId,
+            contract.QuoteNumber,
+            contract.CustomerId,
+            contract.CustomerCode,
+            contract.CustomerName,
+            contract.ContractDate,
+            contract.StartDate,
+            contract.EndDate,
+            contract.CurrencyCode,
+            contract.TaxTypeCode,
+            contract.GrossAmount,
+            contract.DiscountAmount,
+            contract.NetAmount,
+            contract.VatAmount,
+            contract.TotalAmount,
+            contract.DiscountTypeCode,
+            contract.DiscountRate,
+            contract.IsDiscountPercentage,
+            contract.Description,
+            contract.Notes,
+            contract.Status,
+            isPaymentEntered, // Hesaplanan değer
+            totalPaid, // Hesaplanan değer
+            remainingAmount, // Hesaplanan değer
+            contract.IsConvertedToOrder,
+            contract.ConvertedOrderCount,
+            contract.RejectedAt,
+            rejectedByName,
+            contract.RejectionReason,
+            contract.IsEmailSent,
+            contract.EmailSentAt,
+            contract.EmailSentTo,
+            contract.CreatedAt,
+            createdByName ?? contract.CreatedBy,
+            contract.UpdatedAt,
+            updatedByName,
+            contract.ContractLines.Select(MapToContractLineDto).ToList()
+        );
+    }
+
+    public async Task<ContractDetailDto> GetContractByQuoteIdAsync(Guid quoteId)
+    {
+        var contract = await _context.CustomerContracts
+            .Include(c => c.Customer)
+            .Include(c => c.Quote)
+            .Include(c => c.ContractLines)
+            .FirstOrDefaultAsync(c => c.QuoteId == quoteId && !c.IsDeleted);
+
+        if (contract == null)
+        {
+            throw new KeyNotFoundException($"Bu teklife ait sözleşme bulunamadı: {quoteId}");
+        }
+
+        return await GetContractByIdAsync(contract.Id);
+    }
+
+    // ============= PAYMENT DOCUMENT IMPLEMENTATIONS =============
+
+  
+    private void ValidatePaymentMethodFields(CreatePaymentFormDto dto, PaymentMethodType paymentMethod)
+    {
+        switch (paymentMethod)
+        {
+            case PaymentMethodType.Cash: // 99
+                if (string.IsNullOrWhiteSpace(dto.CashAccountCode))
+                    throw new InvalidOperationException("Nakit ödeme için Kasa Hesap Kodu zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.CurrAccCode))
+                    throw new InvalidOperationException("Nakit ödeme için Cari Hesap Kodu zorunludur.");
+                break;
+
+            case PaymentMethodType.BankTransfer: // 160
+                if (string.IsNullOrWhiteSpace(dto.BankCurrAccCode))
+                    throw new InvalidOperationException("Banka havalesi için Banka Hesap Kodu (BankCurrAccCode) zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.Iban))
+                    throw new InvalidOperationException("Banka havalesi için IBAN zorunludur.");
+                if (dto.Iban.Length != 26 || !dto.Iban.StartsWith("TR"))
+                    throw new InvalidOperationException("Geçerli bir IBAN numarası giriniz (TR ile başlamalı, 26 karakter).");
+                if (string.IsNullOrWhiteSpace(dto.ReceiverBankCode))
+                    throw new InvalidOperationException("Banka havalesi için Alıcı Banka Kodu zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.CurrAccCode))
+                    throw new InvalidOperationException("Banka havalesi için Cari Hesap Kodu zorunludur.");
+                break;
+
+            case PaymentMethodType.CreditCard: // 91
+                if (string.IsNullOrWhiteSpace(dto.CreditCardTypeCode))
+                    throw new InvalidOperationException("Kredi kartı ödemesi için Kart Tipi zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.AcquirerBankCode))
+                    throw new InvalidOperationException("Kredi kartı ödemesi için Anlaşmalı Banka (POS) Kodu zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.IssuerBankCode))
+                    throw new InvalidOperationException("Kredi kartı ödemesi için Kart Sahibi Bankası Kodu zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.CurrAccCode))
+                    throw new InvalidOperationException("Kredi kartı ödemesi için Cari Hesap Kodu zorunludur.");
+                break;
+
+            case PaymentMethodType.Check: // 130
+                if (string.IsNullOrWhiteSpace(dto.BankCode))
+                    throw new InvalidOperationException("Çek için Banka Kodu zorunludur.");
+                if (!dto.DueDate.HasValue)
+                    throw new InvalidOperationException("Çek için Vade Tarihi zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.CurrAccCode))
+                    throw new InvalidOperationException("Çek için Cari Hesap Kodu zorunludur.");
+                break;
+
+            case PaymentMethodType.PromissoryNote: // 145
+                if (!dto.DueDate.HasValue)
+                    throw new InvalidOperationException("Senet için Vade Tarihi zorunludur.");
+                if (string.IsNullOrWhiteSpace(dto.CurrAccCode))
+                    throw new InvalidOperationException("Senet için Cari Hesap Kodu zorunludur.");
+                break;
+        }
+    }
+
+
+    public async Task<PaymentDocumentDto> CreatePaymentWithFilesAsync(
+        Guid contractId,
+        CreatePaymentFormDto dto,
+        List<IFormFile> files,
+        string userId)
+    {
+        var paymentMethod = (PaymentMethodType)dto.PaymentMethod;
+
+        _logger.LogInformation(
+            "Creating payment (with files) for contract {ContractId} with method {PaymentMethod}",
+            contractId, paymentMethod);
+
+        // 1. VALİDASYONLAR
+
+        // EKLENDİ: Validasyon metodu burada çağrılıyor
+        ValidatePaymentMethodFields(dto, paymentMethod);
+
+        var contract = await _context.CustomerContracts
+            .Include(c => c.PaymentDocuments)
+            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
+
+        if (contract == null)
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {contractId}");
+
+        var totalPaid = contract.PaymentDocuments.Where(p => !p.IsDeleted).Sum(p => p.PaidAmount);
+        var newTotalPaid = totalPaid + dto.PaidAmount;
+
+        if (newTotalPaid > contract.TotalAmount + 0.01m) // Kuruş farkları için küçük bir tolerans
+        {
+            throw new InvalidOperationException(
+                $"Ödenen tutar ({newTotalPaid:N2} {contract.CurrencyCode}) " +
+                $"toplam tutarı ({contract.TotalAmount:N2} {contract.CurrencyCode}) aşamaz.");
+        }
+
+        // 2. PAYMENT DOCUMENT OLUŞTUR (ENTITY)
+        var paymentDocument = new PaymentDocument
+        {
+            ContractId = contractId,
+            PaymentDocumentNumber = dto.PaymentDocumentNumber,
+            PaidAmount = dto.PaidAmount,
+            PaymentDate = dto.PaymentDate ?? DateTime.Now,
+            PaymentMethod = paymentMethod,
+            Notes = dto.Notes,
+            CreatedBy = userId,
+            CreatedAt = DateTime.UtcNow,
+
+            // Tüm detay alanları DTO'dan Entity'e maplenir
+            OfficeCode = dto.OfficeCode,
+            CurrAccCode = dto.CurrAccCode,
+            CurrAccTypeCode = dto.CurrAccTypeCode,
+            DocCurrencyCode = dto.DocCurrencyCode,
+            CashAccountCode = dto.CashAccountCode,
+            CashTransTypeCode = dto.CashTransTypeCode,
+            LocalCurrencyCode = dto.LocalCurrencyCode ?? dto.DocCurrencyCode ?? contract.CurrencyCode,
+            CreditCardTypeCode = dto.CreditCardTypeCode,
+            InstallmentCount = dto.InstallmentCount,
+            AcquirerBankCode = dto.AcquirerBankCode,
+            IssuerBankCode = dto.IssuerBankCode,
+            CreditCardPaymentTypeCode = dto.CreditCardPaymentTypeCode,
+            BankCurrAccCode = dto.BankCurrAccCode,
+            Iban = dto.Iban,
+            ReceiverBankCode = dto.ReceiverBankCode,
+            ReceiverBankBranchCode = dto.ReceiverBankBranchCode,
+            TransferDueDate = dto.TransferDueDate,
+            BankCode = dto.BankCode,
+            BankBranchCode = dto.BankBranchCode,
+            DueDate = dto.DueDate,
+            CurrencyCode = dto.CurrencyCode ?? contract.CurrencyCode,
+            // Çek/Senet no için Belge No kullanılıyor
+            ChequeCode = (paymentMethod == PaymentMethodType.Check || paymentMethod == PaymentMethodType.PromissoryNote)
+                ? dto.PaymentDocumentNumber
+                : null
+        };
+
+        _context.PaymentDocuments.Add(paymentDocument);
+        await _context.SaveChangesAsync(); // ID'yi almak için ilk kaydı yapıyoruz
+
+        // 3. DOSYALARI YÜKLE
+        if (files.Any())
+        {
+            _logger.LogInformation("Uploading {FileCount} files for PaymentId {PaymentId}", files.Count, paymentDocument.Id);
+            foreach (var file in files.Where(f => f.Length > 0))
+            {
+                try
+                {
+                    var (storedFileName, filePath, fileSize) = await _fileStorageService.SaveFileAsync(file);
+                    var paymentFile = new PaymentDocumentFile
+                    {
+                        PaymentDocumentId = paymentDocument.Id,
+                        OriginalFileName = file.FileName,
+                        StoredFileName = storedFileName,
+                        FilePath = filePath,
+                        ContentType = file.ContentType,
+                        FileSize = fileSize,
+                        UploadedBy = userId,
+                        UploadedAt = DateTime.UtcNow
+                    };
+                    _context.PaymentDocumentFiles.Add(paymentFile);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to upload file {FileName} for PaymentId {PaymentId}", file.FileName, paymentDocument.Id);
+                }
+            }
+        }
+
+        // 4. NEBİM İŞLEMLERİ (YENİ İŞ KURALINA GÖRE)
+        try
+        {
+            string nebimDate = $"/Date({new DateTimeOffset(paymentDocument.PaymentDate).ToUnixTimeMilliseconds()})/";
+
+            switch (paymentDocument.PaymentMethod)
+            {
+                case PaymentMethodType.Cash:
+                    var cashRequest = BuildNebimCashRequest(paymentDocument, contract);
+                    var cashResponse = await _nebimService.CreateCashPaymentAsync(cashRequest);
+                    paymentDocument.NebimDocumentNumber = cashResponse.Data?.HeaderID;
+                    break;
+
+                case PaymentMethodType.CreditCard:
+                    var ccRequest = BuildNebimCreditCardRequest(paymentDocument, contract, nebimDate);
+                    var ccResponse = await _nebimService.CreateCreditCardPaymentAsync(ccRequest);
+                    paymentDocument.NebimDocumentNumber = ccResponse.Data?.DocumentNumber ?? ccResponse.Data?.HeaderID;
+                    break;
+
+                case PaymentMethodType.BankTransfer:
+                    var bankRequest = BuildNebimBankRequest(paymentDocument, contract, nebimDate);
+                    var bankResponse = await _nebimService.CreateBankTransferAsync(bankRequest);
+                    paymentDocument.NebimDocumentNumber = bankResponse.Data?.DocumentNumber ?? bankResponse.Data?.HeaderID;
+                    break;
+
+                case PaymentMethodType.Check:
+                    await CreateNebimCheque(paymentDocument, contract.CustomerCode);
+                    break;
+
+                case PaymentMethodType.PromissoryNote:
+                    await CreateNebimPromissoryNote(paymentDocument, contract.CustomerCode);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Nebim integration failed for payment {PaymentId}", paymentDocument.Id);
+            paymentDocument.NebimDocumentNumber = $"HATA: {ex.Message.Substring(0, Math.Min(ex.Message.Length, 90))}";
+        }
+
+        // 5. DURUM GÜNCELLEMESİ VE SON KAYIT
+        if (newTotalPaid >= contract.TotalAmount)
+        {
+            contract.Status = ContractStatus.Completed;
+            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedBy = userId;
+        }
+        // Eğer ödeme yoksa ve yeni ödeme eklendiyse durumu 'Aktif' yap
+        else if (totalPaid == 0 && newTotalPaid > 0 && contract.Status == ContractStatus.Pending)
+        {
+            contract.Status = ContractStatus.Active;
+            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedBy = userId;
+        }
+
+        await _context.SaveChangesAsync(); // Dosyaları ve Nebim ref'i kaydet
+
+        // 6. DTO DÖNDÜR
+        var history = await GetPaymentHistoryAsync(contractId);
+        var createdPayment = history.Payments.FirstOrDefault(p => p.Id == paymentDocument.Id);
+
+        return createdPayment!;
+    }
+
+    // --- NEBIM REQUEST HAZIRLAMA METODLARI ---
+
+    private NebimCashPaymentRequest BuildNebimCashRequest(PaymentDocument p, CustomerContract c)
+    {
+        return new NebimCashPaymentRequest
+        {
+            ModelType = (int)PaymentMethodType.Cash,
+            DocumentNumber = p.PaymentDocumentNumber,
+            OfficeCode = p.OfficeCode ?? "M",
+            CashAccountCode = p.CashAccountCode!,
+            CashTransTypeCode = p.CashTransTypeCode ?? 1,
+            DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+            LocalCurrencyCode = p.LocalCurrencyCode ?? c.CurrencyCode,
+            Description = p.Notes ?? $"Sözleşme {c.ContractNumber} Nakit Ödeme",
+            Lines = new List<NebimPaymentLine>
+            {
+                new NebimPaymentLine
+                {
+                    CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
+                    CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
+                    Amount = p.PaidAmount,
+                    DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+                    CurrAccCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode
+                }
+            }
+        };
+    }
+    private NebimCreditCardPaymentRequest BuildNebimCreditCardRequest(PaymentDocument p, CustomerContract c, string nebimDate)
+    {
+        return new NebimCreditCardPaymentRequest
+        {
+            ModelType = (int)PaymentMethodType.CreditCard,
+            OfficeCode = p.OfficeCode ?? "M",
+            CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
+            CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
+            CreditCardPaymentTypeCode =  3,
+            DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+            Description = p.Notes ?? $"Sözleşme {c.ContractNumber} KK Ödeme",
+            DocumentNumber = p.PaymentDocumentNumber,
+            PaymentDate = nebimDate,
+            CompanyCode = 1,
+            ExchangeRate = 1,
+            IsCompleted = true,
+            IsLocked = false,
+            Lines = new List<NebimCreditCardLine>
+            {
+                new NebimCreditCardLine
+                {
+                    CreditCardNum = "",
+                    Amount = p.PaidAmount,
+                    AcquirerBankCode = p.AcquirerBankCode!,
+                    IssuerBankCode = p.IssuerBankCode!,
+                    CreditCardTypeCode = p.CreditCardTypeCode!,
+                    CreditCardInstallmentCount = (p.InstallmentCount ?? 1) - 1 // Nebim: 0=Peşin
+                }
+            }
+        };
+    }
+
+    private NebimBankTransferRequest BuildNebimBankRequest(PaymentDocument p, CustomerContract c, string nebimDate)
+    {
+        DateTime effectiveDueDate = p.TransferDueDate ?? p.PaymentDate;
+        if (effectiveDueDate <= DateTime.Today)
+        {
+            effectiveDueDate = effectiveDueDate.AddDays(1);
+        }
+
+        string transferDueDate = nebimDate;
+        if (p.TransferDueDate.HasValue)
+        {
+            transferDueDate = $"/Date({new DateTimeOffset(effectiveDueDate).ToUnixTimeMilliseconds()})/";
+        }
+
+        return new NebimBankTransferRequest
+        {
+            ModelType = (int)PaymentMethodType.BankTransfer,
+            OfficeCode = p.OfficeCode ?? "M",
+            BankCurrAccCode = p.BankCurrAccCode!,
+            Description = p.Notes ?? $"Sözleşme {c.ContractNumber} Banka Ödeme",
+            DocumentDate = nebimDate,
+            CreateWithDocCurrencyCode = false,
+            IsCompleted = true,
+            Lines = new List<NebimBankTransferLine>
+            {
+                new NebimBankTransferLine
+                {
+                    CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
+                    CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
+                    Amount = p.PaidAmount,
+                    DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+                    BankCode = p.ReceiverBankCode!,
+                    BankBranchCode = p.ReceiverBankBranchCode ?? "00001",
+                    IBAN = p.Iban!,
+                    DueDate = transferDueDate,
+                    BankAccNo = "",
+                    LineDescription = p.Notes ?? "Ödeme"
+                }
+            }
+        };
+    }
+
+  
+    private async Task CreateNebimCheque(PaymentDocument payment, string customerCode)
+    {
+        // --- ADIM 1: Model 130 ile Çek/Senet Kaydını Oluştur ---
+        var chequeRequest = new NebimChequeRequest
+        {
+            ModelType = (int)PaymentMethodType.Check, // 130
+            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+            CurrAccCode = payment.CurrAccCode ?? customerCode,
+            BankCode = payment.BankCode!,
+            BankBranchCode = payment.BankBranchCode ?? "00001",
+            Amount = payment.PaidAmount,
+            DueDate = payment.DueDate!.Value,
+            CurrencyCode = payment.CurrencyCode!
+        };
+
+        var response130 = await _nebimService.CreateChequeAsync(chequeRequest);
+
+
+        if (!response130.Success || response130.Data == null)
+        {
+            throw new Exception($"Nebim çek oluşturulamadı (Model 130): {response130.Message}");
+        }
+
+        // Geri dönen ChequeID/ChequeCode değerini alıyoruz (Bu, Line'daki ChequeCode olacak)
+        // İlk API'dan dönen, Nebim'deki yeni çekin referans numarasıdır.
+        string nebimChequeReference = response130.Data.ChequeCode
+            ?? response130.Data.ChequeID
+            ?? response130.Data.HeaderID
+            ?? throw new InvalidOperationException("Nebim Model 130'dan çek referansı (ChequeCode/ID/HeaderID) dönmedi.");
+        _logger.LogInformation(
+    "Cheque created - ChequeCode: {ChequeCode}, ChequeID: {ChequeID}, HeaderID: {HeaderID}",
+    response130.Data.ChequeCode,
+    response130.Data.ChequeID,
+    response130.Data.HeaderID
+);
+
+        payment.NebimChequeId = nebimChequeReference; // Veritabanına kaydet
+
+        _logger.LogInformation("Nebim cheque (Model 130) created. ChequeCode: {ChequeCode}", nebimChequeReference);
+
+        await Task.Delay(10000);
+
+
+        // --- ADIM 2: Model 131 ile Cari Hesap Hareketini Kaydet ---
+        var transactionRequest = new NebimChequeTransactionRequest
+        {
+            ModelType = 131,
+            ChequeTransTypeCode = 1, // 1: Alınan Çek (Tahsilat)
+            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+            CurrAccCode = payment.CurrAccCode ?? customerCode,
+  
+            Lines = new List<NebimChequeTransactionLine>
+        {
+            new NebimChequeTransactionLine
+            {
+                BankCode = payment.BankCode!,
+                BankBranchCode = payment.BankBranchCode ?? "00001",
+                ChequeTypeCode = 1, // 1: Çek 
+                ChequeCode = nebimChequeReference // Model 130'dan dönen değeri kullan
+
+            }
+        }
+        };
+        // RETRY MEKANİZMASI
+        int maxRetries = 5;
+        int delay = 10000; 
+        NebimApiResponse<NebimPaymentResponse> response131 = null;
+
+        for (int i = 0; i < maxRetries; i++)
+        {
+
+            response131 = await _nebimService.CreateChequeTransactionAsync(transactionRequest);
+
+            if (response131.Success)
+            {
+                break; // Başarılıysa döngüden çık
+            }
+
+            _logger.LogWarning(
+         "Nebim çek işlemi başarısız (Deneme {Try}/{Max}). Hata: {Error}. ChequeCode: {ChequeCode}",
+         i + 1,
+         maxRetries,
+         response131.Message,
+         nebimChequeReference
+     );
+
+            // Son denemede bile başarısız olursa döngü sonunda exception fırlatılacak
+            if (i < maxRetries - 1)
+            {
+                delay += 5000; // Her seferinde 5sn artır (5, 10, 15, 20sn)
+            }
+        }
+
+        if (response131 == null || !response131.Success)
+        {
+            var errorMsg = response131?.Message ?? "Bilinmeyen hata";
+            _logger.LogError(
+                "Nebim çek işlemi {MaxRetries} denemeden sonra başarısız. ChequeCode: {ChequeCode}, Hata: {Error}",
+                maxRetries,
+                nebimChequeReference,
+                errorMsg
+            );
+            throw new Exception($"Çek oluşturuldu (ID: {nebimChequeReference}) ancak işlem fişi {maxRetries} denemeden sonra atılamadı: {errorMsg}");
+        }
+
+        payment.NebimDocumentNumber = response131.Data?.HeaderID;
+        _logger.LogInformation("Nebim Cheque Transaction başarılı. DocNum: {DocNum}", payment.NebimDocumentNumber);
+    }
+
+
+    private async Task CreateNebimPromissoryNote(PaymentDocument payment, string customerCode)
+    {
+        // --- ADIM 1: Model 145 ile Senet Kaydını Oluştur ---
+        var noteRequest = new NebimPromissoryNoteRequest
+        {
+            ModelType = (int)PaymentMethodType.PromissoryNote, // 145
+            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+            CurrAccCode = payment.CurrAccCode ?? customerCode,
+            Amount = payment.PaidAmount,
+            DueDate = payment.DueDate!.Value,
+            CurrencyCode = payment.CurrencyCode!
+        };
+
+        var response145 = await _nebimService.CreatePromissoryNoteAsync(noteRequest);
+
+        if (!response145.Success || response145.Data == null)
+        {
+            throw new Exception($"Nebim senet oluşturulamadı (Model 145): {response145.Message}");
+        }
+
+        // Geri dönen ChequeID/ChequeCode değerini alıyoruz (Bu, Line'daki ChequeCode olacak)
+        string nebimNoteReference = response145.Data.ChequeCode
+            ?? response145.Data.ChequeID
+            ?? response145.Data.HeaderID
+            ?? throw new InvalidOperationException("Nebim Model 145'ten senet referansı (ChequeCode/ID/HeaderID) dönmedi.");
+
+        payment.NebimChequeId = nebimNoteReference; // Veritabanına kaydet
+
+        _logger.LogInformation("Nebim promissory note (Model 145) created. ChequeCode: {NoteCode}", nebimNoteReference);
+        await Task.Delay(5000);
+
+        // --- ADIM 2: Model 131 ile Cari Hesap Hareketini Kaydet ---
+        var transactionRequest = new NebimChequeTransactionRequest
+        {
+            ModelType = 131,
+            ChequeTransTypeCode = 1, // 2: Alınan Senet (Tahsilat).
+            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+            CurrAccCode = payment.CurrAccCode ?? customerCode,
+            Lines = new List<NebimChequeTransactionLine>
+        {
+            new NebimChequeTransactionLine
+            {
+                ChequeTypeCode = 2, // 2: Senet 
+                ChequeCode = nebimNoteReference, // Model 145'ten dönen değeri kullan
+            }
+        }
+        };
+
+        var response131 = await _nebimService.CreateChequeTransactionAsync(transactionRequest);
+
+        if (response131.Success)
+        {
+            payment.NebimDocumentNumber =response131.Data?.HeaderID;
+            _logger.LogInformation("Nebim Promissory Note Transaction (Model 131) created. DocNum: {DocNum}", payment.NebimDocumentNumber);
+        }
+        else
+        {
+            _logger.LogError("Nebim senet oluşturuldu (Model 145), ancak cari işlem (Model 131) başarısız oldu: {Message}", response131.Message);
+            payment.NebimDocumentNumber += $"; HATA: {response131.Message.Substring(0, Math.Min(response131.Message.Length, 50))}";
+        }
+    }
+
+
+    public async Task<PaymentHistoryDto> GetPaymentHistoryAsync(Guid contractId)
+    {
+        _logger.LogInformation("Getting payment history for contract {ContractId}", contractId);
+
+        var contract = await _context.CustomerContracts
+            .Include(c => c.PaymentDocuments.Where(p => !p.IsDeleted))
+                .ThenInclude(p => p.Files.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
+
+        if (contract == null)
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {contractId}");
+
+        var userIds = new HashSet<string>();
+        foreach (var payment in contract.PaymentDocuments)
+        {
+            if (!string.IsNullOrEmpty(payment.CreatedBy))
+                userIds.Add(payment.CreatedBy);
+            foreach (var file in payment.Files)
+            {
+                if (!string.IsNullOrEmpty(file.UploadedBy))
+                    userIds.Add(file.UploadedBy);
+            }
+        }
+
+        var userNames = new Dictionary<string, string>();
+        if (userIds.Any())
+        {
+            userNames = await _context.Users
+                .Where(u => userIds.Contains(u.Id.ToString()))
+                .ToDictionaryAsync(u => u.Id.ToString(), u => u.UserName ?? u.Email ?? u.Id.ToString());
+        }
+
+        string GetUserName(string userId) => userNames.TryGetValue(userId, out var name) ? name : userId;
+
+        var payments = contract.PaymentDocuments
+                .OrderByDescending(p => p.PaymentDate)
+                .Select(p => new PaymentDocumentDto(
+                    p.Id,
+                    p.ContractId,
+                    p.PaymentDocumentNumber,
+                    p.PaidAmount,
+                    p.PaymentDate,
+                    p.PaymentMethod,
+                    p.Notes,
+                    p.CreatedAt,
+                    p.CreatedBy,
+                    GetUserName(p.CreatedBy),
+                    p.OfficeCode,
+                    p.CurrAccCode,
+                    p.DocCurrencyCode,
+                    p.CashAccountCode,
+                    p.CreditCardTypeCode,
+                    p.AcquirerBankCode,
+                    p.IssuerBankCode,
+                    p.BankCurrAccCode,
+                    p.Iban,
+                    p.BankCode,
+                    p.BankBranchCode,
+                    p.DueDate,
+                    p.NebimDocumentNumber,
+                    p.NebimChequeId,
+                    p.Files.Select(f => new PaymentDocumentFileDto(
+                        f.Id,
+                        f.PaymentDocumentId,
+                        f.OriginalFileName,
+                        f.ContentType,
+                        f.FileSize,
+                        f.Description,
+                        f.UploadedAt,
+                        f.UploadedBy,
+                        GetUserName(f.UploadedBy)
+                    )).OrderBy(f => f.UploadedAt).ToList()
+                ))
+                .ToList();
+
+        var totalPaid = payments.Sum(p => p.PaidAmount);
+        var remaining = contract.TotalAmount - totalPaid;
+
+        return new PaymentHistoryDto(
+            payments,
+            totalPaid,
+            remaining,
+            payments.Count
+        );
+    }
+
+    public async Task<bool> DeletePaymentDocumentFileAsync(Guid fileId, string userId)
+    {
+        _logger.LogInformation("Deleting payment document file {FileId}", fileId);
+
+        var file = await _context.PaymentDocumentFiles
+            .FirstOrDefaultAsync(f => f.Id == fileId && !f.IsDeleted);
+
+        if (file == null)
+        {
+            _logger.LogWarning("File not found: {FileId}", fileId);
+            return false;
+        }
+
+        file.IsDeleted = true;
+        file.DeletedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _fileStorageService.DeleteFileAsync(file.FilePath, file.StoredFileName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting physical file: {FileId}", fileId);
+        }
+
+        _logger.LogInformation("File deleted successfully: {FileId}", fileId);
+        return true;
+    }
+
+    // ContractService.cs dosyasındaki DeletePaymentDocumentAsync metodunu bu blokla değiştirin.
+    public async Task<bool> DeletePaymentDocumentAsync(Guid paymentDocumentId, string userId)
+    {
+        _logger.LogInformation("Deleting payment document {PaymentDocumentId}", paymentDocumentId);
+
+        var payment = await _context.PaymentDocuments
+            .Include(p => p.Contract)
+            .Include(p => p.Files)
+            .FirstOrDefaultAsync(p => p.Id == paymentDocumentId && !p.IsDeleted);
+
+        if (payment == null)
+        {
+            _logger.LogWarning("Payment document not found: {PaymentDocumentId}", paymentDocumentId);
+            return false;
+        }
+
+        // 1. Soft Delete işlemini yap
+        payment.IsDeleted = true;
+        payment.DeletedAt = DateTime.UtcNow;
+
+        foreach (var file in payment.Files.Where(f => !f.IsDeleted))
+        {
+            file.IsDeleted = true;
+            file.DeletedAt = DateTime.UtcNow;
+        }
+
+        var contract = payment.Contract;
+
+        // 2. Kalan tüm geçerli ödemelerin toplamını hesapla (silinmekte olan hariç)
+        var remainingTotalPaid = await _context.PaymentDocuments
+            .Where(p => p.ContractId == contract.Id && !p.IsDeleted) // p.Id != paymentDocumentId kontrolü artık gerekmiyor çünkü zaten yukarıda 'IsDeleted' olarak işaretlendi.
+            .SumAsync(p => p.PaidAmount);
+
+        // 3. Sözleşme Durumunu Yeniden Hesapla ve Güncelle
+        var newStatus = ContractStatus.Pending; // Varsayılan: Hiç ödeme yoksa
+
+        if (remainingTotalPaid > 0)
+        {
+            if (remainingTotalPaid >= contract.TotalAmount)
+            {
+                newStatus = ContractStatus.Completed;
+            }
+            else
+            {
+                newStatus = ContractStatus.Active;
+            }
+        }
+
+        // Yalnızca durum değiştiyse güncelle
+        if (contract.Status != newStatus)
+        {
+            contract.Status = newStatus;
+            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedBy = userId;
+
+            _logger.LogInformation(
+                "Contract {ContractId} status changed from {OldStatus} to {NewStatus} after payment deletion. Remaining Paid: {RemainingPaid}",
+                contract.Id, contract.Status, newStatus, remainingTotalPaid);
+        }
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Payment document deleted successfully: {PaymentDocumentId}", paymentDocumentId);
+        return true;
+    }
+
+    // ============= HELPER METHODS =============
+
     private async Task<string?> GetUserNameAsync(string? userId)
     {
         if (string.IsNullOrEmpty(userId)) return null;
@@ -424,16 +1235,13 @@ public class ContractService : IContractService
 
     private ContractListItemDto MapToContractListItemDto(CustomerContract contract)
     {
-        // Ödeme geçmişinden toplam ödenen tutarı HESAPLA
-        var totalPaid = _context.PaymentDocuments
-                              .Where(p => p.ContractId == contract.Id && !p.IsDeleted)
-                              .Sum(p => (decimal?)p.PaidAmount) ?? 0m; // Null ise 0 al
+        // NOT: Bu metod artık Include(c => c.PaymentDocuments) gerektirir veya
+        // Mapleme sorgu içinde (Select) yapılmalıdır.
+        var totalPaid = contract.PaymentDocuments
+                              .Where(p => !p.IsDeleted)
+                              .Sum(p => p.PaidAmount);
         var remainingAmount = contract.TotalAmount - totalPaid;
-
-        // IsPaymentDocumentEntered durumunu da hesapla (artık NotMapped özellik yok)
-        bool isPaymentEntered = _context.PaymentDocuments
-                                        .Any(p => p.ContractId == contract.Id && !p.IsDeleted);
-
+        bool isPaymentEntered = totalPaid > 0;
 
         return new ContractListItemDto(
             contract.Id,
@@ -445,392 +1253,14 @@ public class ContractService : IContractService
             contract.EndDate,
             contract.CurrencyCode,
             contract.TotalAmount,
-            totalPaid,         // Hesaplanan değeri kullan
-            remainingAmount,   // Hesaplanan değeri kullan
+            totalPaid,        
+            remainingAmount,  
             contract.Status,
-            isPaymentEntered, // Hesaplanan değeri kullan (veya DTO'dan kaldırabilirsin, frontend'de paidAmount > 0 kontrolü yeterli olabilir)
+            isPaymentEntered,
             contract.IsConvertedToOrder,
             contract.ConvertedOrderCount,
-            contract.ContractLines.Count, // Hata vermemesi için kontrol et (Lazy Loading kapalıysa Include gerekebilir)
+            contract.ContractLines.Count,
             contract.CreatedAt
         );
-    }
-
-
-    public async Task<ContractDetailDto> GetContractByIdAsync(Guid contractId)
-    {
-        var contract = await _context.CustomerContracts
-            .Include(c => c.Customer)
-            .Include(c => c.Quote)
-            .Include(c => c.ContractLines)
-            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
-
-        if (contract == null)
-        {
-            throw new KeyNotFoundException($"Sözleşme bulunamadı: {contractId}");
-        }
-
-        // Kullanıcı adlarını çek
-        string? createdByName = await GetUserNameAsync(contract.CreatedBy);
-        string? updatedByName = await GetUserNameAsync(contract.UpdatedBy);
-        // string? paymentEnteredByName = await GetUserNameAsync(contract.PaymentDocumentEnteredBy);
-        string? rejectedByName = await GetUserNameAsync(contract.RejectedBy);
-
-        return new ContractDetailDto(
-            contract.Id,
-            contract.ContractNumber,
-            contract.QuoteId,
-            contract.QuoteNumber,
-            contract.CustomerId,
-            contract.CustomerCode,
-            contract.CustomerName,
-            contract.ContractDate,
-            contract.StartDate,
-            contract.EndDate,
-            contract.CurrencyCode,
-            contract.TaxTypeCode,
-            contract.GrossAmount,
-            contract.DiscountAmount,
-            contract.NetAmount,
-            contract.VatAmount,
-            contract.TotalAmount,
-            contract.DiscountTypeCode,
-            contract.DiscountRate,
-            contract.IsDiscountPercentage,
-            contract.Description,
-            contract.Notes,
-            contract.Status,
-            contract.IsPaymentDocumentEntered,
-            //contract.PaymentDocumentEnteredAt,
-            //paymentEnteredByName,
-            //contract.PaymentDocumentNumber,
-            contract.PaidAmount,
-            contract.RemainingAmount,
-            contract.IsConvertedToOrder,
-            contract.ConvertedOrderCount,
-            contract.RejectedAt,
-            rejectedByName,
-            contract.RejectionReason,
-            contract.IsEmailSent,
-            contract.EmailSentAt,
-            contract.EmailSentTo,
-            contract.CreatedAt,
-            createdByName ?? contract.CreatedBy,
-            contract.UpdatedAt,
-            updatedByName,
-            contract.ContractLines.Select(MapToContractLineDto).ToList()
-        );
-    }
-
-    public async Task<ContractDetailDto> GetContractByQuoteIdAsync(Guid quoteId)
-    {
-        var contract = await _context.CustomerContracts
-            .Include(c => c.Customer)
-            .Include(c => c.Quote)
-            .Include(c => c.ContractLines)
-            .FirstOrDefaultAsync(c => c.QuoteId == quoteId && !c.IsDeleted);
-
-        if (contract == null)
-        {
-            throw new KeyNotFoundException($"Bu teklife ait sözleşme bulunamadı: {quoteId}");
-        }
-
-        return await GetContractByIdAsync(contract.Id);
-    }
-    // ============= PAYMENT DOCUMENT IMPLEMENTATIONS =============
-
-    public async Task<PaymentDocumentDto> CreatePaymentDocumentAsync(
-        CreatePaymentDocumentDto dto,
-        string userId)
-    {
-        _logger.LogInformation(
-            "Creating payment document for contract {ContractId}",
-            dto.ContractId);
-
-        // Sözleşme var mı kontrol et
-        var contract = await _context.CustomerContracts
-            .Include(c => c.PaymentDocuments)
-            .FirstOrDefaultAsync(c => c.Id == dto.ContractId && !c.IsDeleted);
-
-        if (contract == null)
-            throw new KeyNotFoundException($"Sözleşme bulunamadı: {dto.ContractId}");
-
-        // Toplam ödenen tutarı hesapla
-        var totalPaid = contract.PaymentDocuments
-            .Where(p => !p.IsDeleted)
-            .Sum(p => p.PaidAmount);
-
-        var newTotalPaid = totalPaid + dto.PaidAmount;
-
-        // Ödenen tutar toplam tutarı aşıyor mu?
-        if (newTotalPaid > contract.TotalAmount)
-        {
-            throw new InvalidOperationException(
-                $"Ödenen tutar ({newTotalPaid:N2} {contract.CurrencyCode}) " +
-                $"toplam tutarı ({contract.TotalAmount:N2} {contract.CurrencyCode}) aşamaz. " +
-                $"Kalan tutar: {(contract.TotalAmount - totalPaid):N2} {contract.CurrencyCode}");
-        }
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id.ToString() == userId);
-        var createdByName = user?.UserName ?? user?.Email ?? userId;
-        // Ödeme kaydı oluştur
-        var paymentDocument = new PaymentDocument
-        {
-            ContractId = dto.ContractId,
-            PaymentDocumentNumber = dto.PaymentDocumentNumber,
-            PaidAmount = dto.PaidAmount,
-            PaymentDate = dto.PaymentDate ?? DateTime.Now,
-            Notes = dto.Notes,
-            CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _context.PaymentDocuments.Add(paymentDocument);
-
-        // Eğer ödeme tamamlandıysa sözleşme durumunu güncelle
-        if (newTotalPaid >= contract.TotalAmount)
-        {
-            contract.Status = ContractStatus.Completed;
-            contract.UpdatedAt = DateTime.UtcNow;
-            contract.UpdatedBy = userId;
-
-            _logger.LogInformation(
-                "Contract {ContractId} marked as Completed - fully paid",
-                contract.Id);
-        }
-
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation(
-            "Payment document created: {PaymentId} for contract {ContractId}",
-            paymentDocument.Id, dto.ContractId);
-
-        return new PaymentDocumentDto(
-            paymentDocument.Id,
-            paymentDocument.ContractId,
-            paymentDocument.PaymentDocumentNumber,
-            paymentDocument.PaidAmount,
-            paymentDocument.PaymentDate,
-            paymentDocument.Notes,
-            paymentDocument.CreatedAt,
-            paymentDocument.CreatedBy,
-            createdByName,
-            new List<PaymentDocumentFileDto>()
-        );
-    }
-
-    public async Task<UploadFileResponseDto> UploadPaymentDocumentFileAsync(
-        Guid paymentDocumentId,
-        IFormFile file,
-        string userId,
-        string? description = null)
-    {
-        _logger.LogInformation(
-            "Uploading file for payment document {PaymentDocumentId}",
-            paymentDocumentId);
-
-        // Ödeme kaydı var mı kontrol et
-        var paymentDocument = await _context.PaymentDocuments
-            .Include(p => p.Files)
-            .FirstOrDefaultAsync(p => p.Id == paymentDocumentId && !p.IsDeleted);
-
-        if (paymentDocument == null)
-            throw new KeyNotFoundException($"Ödeme kaydı bulunamadı: {paymentDocumentId}");
-
-        // Dosya sayısı kontrolü (maksimum 10 dosya)
-        if (paymentDocument.Files.Count(f => !f.IsDeleted) >= 10)
-        {
-            throw new InvalidOperationException(
-                "Bir ödeme kaydına maksimum 10 dosya yüklenebilir.");
-        }
-
-        // Dosyayı kaydet
-        var (storedFileName, filePath, fileSize) = await _fileStorageService
-            .SaveFileAsync(file);
-
-        // Database kaydı oluştur
-        var paymentFile = new PaymentDocumentFile
-        {
-            PaymentDocumentId = paymentDocumentId,
-            OriginalFileName = file.FileName,
-            StoredFileName = storedFileName,
-            FilePath = filePath,
-            ContentType = file.ContentType,
-            FileSize = fileSize,
-            Description = description,
-            UploadedBy = userId,
-            UploadedAt = DateTime.UtcNow
-        };
-
-        _context.PaymentDocumentFiles.Add(paymentFile);
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation(
-            "File uploaded successfully: {FileId} for payment {PaymentId}",
-            paymentFile.Id, paymentDocumentId);
-
-        return new UploadFileResponseDto(
-            paymentFile.Id,
-            paymentFile.OriginalFileName,
-            paymentFile.ContentType,
-            paymentFile.FileSize,
-            paymentFile.UploadedAt
-        );
-    }
-
-    public async Task<PaymentHistoryDto> GetPaymentHistoryAsync(Guid contractId)
-    {
-        _logger.LogInformation("Getting payment history for contract {ContractId}", contractId);
-
-        var contract = await _context.CustomerContracts
-            .Include(c => c.PaymentDocuments.Where(p => !p.IsDeleted))
-                .ThenInclude(p => p.Files.Where(f => !f.IsDeleted))
-            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsDeleted);
-
-        if (contract == null)
-            throw new KeyNotFoundException($"Sözleşme bulunamadı: {contractId}");
-        // 1. Gerekli tüm User ID'lerini topla (hem ödeme hem dosya yükleyenler)
-        var userIds = new HashSet<string>();
-        foreach (var payment in contract.PaymentDocuments)
-        {
-            if (!string.IsNullOrEmpty(payment.CreatedBy))
-                userIds.Add(payment.CreatedBy);
-            foreach (var file in payment.Files)
-            {
-                if (!string.IsNullOrEmpty(file.UploadedBy))
-                    userIds.Add(file.UploadedBy);
-            }
-        }
-
-        // 2. Toplanan ID'ler için Kullanıcı Adlarını TEK BİR sorgu ile çek
-        var userNames = new Dictionary<string, string>();
-        if (userIds.Any())
-        {
-            userNames = await _context.Users
-                .Where(u => userIds.Contains(u.Id.ToString())) // GUID'i string'e çevirerek karşılaştır
-                .ToDictionaryAsync(u => u.Id.ToString(), u => u.UserName ?? u.Email ?? u.Id.ToString()); // UserName yoksa Email, o da yoksa ID
-        }
-
-        // Helper fonksiyon: ID'ye göre ismi getirir, bulunamazsa ID'yi döndürür
-        string GetUserName(string userId) => userNames.TryGetValue(userId, out var name) ? name : userId;
-
-        var payments = contract.PaymentDocuments
-            .OrderByDescending(p => p.PaymentDate)
-            .Select(p => new PaymentDocumentDto(
-                p.Id,
-                p.ContractId,
-                p.PaymentDocumentNumber,
-                p.PaidAmount,
-                p.PaymentDate,
-                p.Notes,
-                p.CreatedAt,
-                p.CreatedBy,
-                GetUserName(p.CreatedBy),
-                p.Files.Select(f => new PaymentDocumentFileDto(
-                    f.Id,
-                    f.PaymentDocumentId,
-                    f.OriginalFileName,
-                    f.ContentType,
-                    f.FileSize,
-                    f.Description,
-                    f.UploadedAt,
-                    f.UploadedBy,
-                    GetUserName(f.UploadedBy) 
-                )).OrderBy(f => f.UploadedAt).ToList()
-            ))
-            .ToList();
-
-        var totalPaid = payments.Sum(p => p.PaidAmount);
-        var remaining = contract.TotalAmount - totalPaid;
-
-        return new PaymentHistoryDto(
-            payments,
-            totalPaid,
-            remaining,
-            payments.Count
-        );
-    }
-
-    public async Task<bool> DeletePaymentDocumentFileAsync(Guid fileId, string userId)
-    {
-        _logger.LogInformation("Deleting payment document file {FileId}", fileId);
-
-        var file = await _context.PaymentDocumentFiles
-            .FirstOrDefaultAsync(f => f.Id == fileId && !f.IsDeleted);
-
-        if (file == null)
-        {
-            _logger.LogWarning("File not found: {FileId}", fileId);
-            return false;
-        }
-
-        // Soft delete
-        file.IsDeleted = true;
-        file.DeletedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-
-        // Fiziksel dosyayı da sil (opsiyonel - isterseniz bunu yapmazsınız)
-        try
-        {
-            await _fileStorageService.DeleteFileAsync(file.FilePath, file.StoredFileName);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting physical file: {FileId}", fileId);
-            // Fiziksel dosya silme hatası database işlemini geri almaz
-        }
-
-        _logger.LogInformation("File deleted successfully: {FileId}", fileId);
-        return true;
-    }
-
-    public async Task<bool> DeletePaymentDocumentAsync(Guid paymentDocumentId, string userId)
-    {
-        _logger.LogInformation("Deleting payment document {PaymentDocumentId}", paymentDocumentId);
-
-        var payment = await _context.PaymentDocuments
-            .Include(p => p.Contract)
-            .Include(p => p.Files)
-            .FirstOrDefaultAsync(p => p.Id == paymentDocumentId && !p.IsDeleted);
-
-        if (payment == null)
-        {
-            _logger.LogWarning("Payment document not found: {PaymentDocumentId}", paymentDocumentId);
-            return false;
-        }
-
-        // Soft delete - ödeme kaydı
-        payment.IsDeleted = true;
-        payment.DeletedAt = DateTime.UtcNow;
-
-        // Soft delete - dosyalar
-        foreach (var file in payment.Files.Where(f => !f.IsDeleted))
-        {
-            file.IsDeleted = true;
-            file.DeletedAt = DateTime.UtcNow;
-        }
-
-        // Sözleşme durumunu kontrol et
-        var contract = payment.Contract;
-        var remainingPayments = await _context.PaymentDocuments
-            .Where(p => p.ContractId == contract.Id && !p.IsDeleted && p.Id != paymentDocumentId)
-            .SumAsync(p => p.PaidAmount);
-
-        // Eğer ödeme silindikten sonra toplam tutar tamamlanmamışsa, durumu güncelle
-        if (contract.Status == ContractStatus.Completed && remainingPayments < contract.TotalAmount)
-        {
-            contract.Status = ContractStatus.Active;
-            contract.UpdatedAt = DateTime.UtcNow;
-            contract.UpdatedBy = userId;
-
-            _logger.LogInformation(
-                "Contract {ContractId} status changed to Active after payment deletion",
-                contract.Id);
-        }
-
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Payment document deleted successfully: {PaymentDocumentId}", paymentDocumentId);
-        return true;
     }
 }

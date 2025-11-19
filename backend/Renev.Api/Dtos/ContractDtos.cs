@@ -142,32 +142,79 @@ public record EnterPaymentDocumentDto(
     [Required][MaxLength(100)] string PaymentDocumentNumber,
     [Required] decimal PaidAmount,
     string? Notes
-);// ============= PAYMENT DOCUMENT DTOs =============
-
-/// <summary>
-/// Ödeme kaydı oluşturma DTO
-/// </summary>
-public record CreatePaymentDocumentDto(
-    [Required] Guid ContractId,
-    [Required][MaxLength(100)] string PaymentDocumentNumber,
-    [Required] decimal PaidAmount,
-    DateTime? PaymentDate,
-    string? Notes
 );
 
 /// <summary>
-/// Ödeme kaydı detay DTO
+/// Controller'a [FromForm] ile gelen tüm verileri tutacak DTO.
 /// </summary>
+public record CreatePaymentFormDto(
+    [Required][MaxLength(100)] string PaymentDocumentNumber,
+    [Required] decimal PaidAmount,
+    [Required] int PaymentMethod, // PaymentMethodType enum
+    DateTime? PaymentDate,
+    string? Notes,
+
+    // Ortak
+    string? OfficeCode,
+    string? CurrAccCode,
+    int? CurrAccTypeCode,
+    string? DocCurrencyCode,
+
+    // Nakit (99)
+    string? CashAccountCode,
+    int? CashTransTypeCode,
+    string? LocalCurrencyCode,
+
+    // Kredi Kartı (91)
+    string? CreditCardTypeCode,
+    int? InstallmentCount,
+    string? AcquirerBankCode,
+    string? IssuerBankCode,
+    int? CreditCardPaymentTypeCode,
+
+    // Banka (160)
+    string? BankCurrAccCode,
+    string? Iban,
+    string? ReceiverBankCode,
+    string? ReceiverBankBranchCode,
+    DateTime? TransferDueDate,
+
+    // Çek (130) / Senet (145)
+    string? BankCode,
+    string? BankBranchCode,
+    DateTime? DueDate,
+    string? CurrencyCode
+);
+
+// PaymentDocumentDto güncelleme  
 public record PaymentDocumentDto(
     Guid Id,
     Guid ContractId,
     string PaymentDocumentNumber,
     decimal PaidAmount,
     DateTime PaymentDate,
+    PaymentMethodType PaymentMethod,
     string? Notes,
     DateTime CreatedAt,
     string CreatedBy,
     string CreatedByName,
+
+    // Detay Alanları (Frontend'de gerekirse)
+    string? OfficeCode,
+    string? CurrAccCode,
+    string? DocCurrencyCode,
+    string? CashAccountCode,
+    string? CreditCardTypeCode,
+    string? AcquirerBankCode,
+    string? IssuerBankCode,
+    string? BankCurrAccCode,
+    string? Iban,
+    string? BankCode,
+    string? BankBranchCode,
+    DateTime? DueDate,
+    string? NebimDocumentNumber, // Nebim Ref No
+    string? NebimChequeId, // Nebim Çek ID
+
     List<PaymentDocumentFileDto> Files
 );
 

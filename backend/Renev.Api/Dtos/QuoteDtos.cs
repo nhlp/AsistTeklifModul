@@ -48,21 +48,32 @@ public record QuoteLineDto(
 // ============= PAYMENT PLAN DTOs =============
 
 public record PaymentPlanItemDto(
-    Guid? Id,                      // Nullable - yeni kayıtlarda null olacak
+    Guid? Id,
     int InstallmentNumber,
     DateTime DueDate,
     decimal Amount,
-    string PaymentMethod,          // Çek, Senet, Nakit
-    string? Notes
+    string PaymentMethod,
+    string? Notes,
+    // Yeni Eklenen Alanlar:
+    [Required][MaxLength(10)] string CurrencyCode,
+    decimal ExchangeRate,
+    decimal AmountInTRY
 );
 
-public record CreatePaymentPlanDto(
-    int InstallmentCount,          // Taksit sayısı (örn: 5, 10)
-    int DayOfMonth,                // Ayın hangi günü (örn: 30)
-    DateTime FirstPaymentDate,     // İlk ödeme tarihi
-    string PaymentMethod,          // Ödeme yöntemi
-    string? Notes
+
+// ✅ YENİ: CreatePaymentPlanItemDto (Frontend'den Backend'e gelen giriş)
+// Frontend'in yönettiği listeyi kaybetmemek için bu yapıyı kullanıyoruz.
+public record CreatePaymentPlanItemDto(
+    int InstallmentNumber,
+    DateTime DueDate,
+    decimal Amount,
+    string PaymentMethod,
+    string? Notes,
+    [Required][MaxLength(10)] string CurrencyCode,
+    decimal? ExchangeRate,
+    decimal AmountInTRY // Frontend'in hesapladığı bakiye kontrolü için gerekli TL tutarı
 );
+
 
 // ============= QUOTE HEADER DTOs =============
 
@@ -81,9 +92,10 @@ public record CreateQuoteDto(
     string? Description,
     string? Notes,
     [Required] List<CreateQuoteLineDto> QuoteLines,
-    CreatePaymentPlanDto? PaymentPlan   // Ödeme planı (opsiyonel)
-                                        // CurrencyCode KALDIRILDI (satır bazında)
-                                        // TaxTypeCode KALDIRILDI (her zaman dahil)
+ 
+    List<CreatePaymentPlanItemDto>? PaymentPlanItems// Ödeme planı (opsiyonel)
+                                                    // CurrencyCode KALDIRILDI (satır bazında)
+                                                    // TaxTypeCode KALDIRILDI (her zaman dahil)
 )
 {
     public bool IsValid() => QuoteLines != null && QuoteLines.Count > 0;
@@ -166,9 +178,8 @@ public record UpdateQuoteDto(
     string? Description,
     string? Notes,
     List<CreateQuoteLineDto> QuoteLines,
-    CreatePaymentPlanDto? PaymentPlan   // Ödeme planı
-                                        // CurrencyCode KALDIRILDI (satır bazında)
-                                        // TaxTypeCode KALDIRILDI (her zaman dahil)
+  List<CreatePaymentPlanItemDto>? PaymentPlanItems
+
 );
 
 public record ChangeQuoteStatusDto(

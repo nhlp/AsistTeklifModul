@@ -19,6 +19,7 @@ import {
   Button,
   Tooltip,
   Collapse,
+  Grid
 } from '@mui/material';
 import {
   Download,
@@ -29,19 +30,30 @@ import {
   Description,
   DeleteOutline,PersonOutline
 } from '@mui/icons-material';
+
 import {
   PaymentHistoryDto,
   PaymentDocumentDto,
   contractApi,
   formatFileSize,
-  getFileIcon
+  getFileIcon,
+  PaymentMethodType
 } from '../../../api/contractApi';
+
 
 interface PaymentHistoryListProps {
   history: PaymentHistoryDto;
   currencyCode: string;
   onUpdate: () => void;
 }
+interface PaymentDetailModalProps {
+  open: boolean;
+  onClose: () => void;
+  payment: PaymentDocumentDto | null;
+  currencyCode: string;
+}
+
+
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('tr-TR', {
@@ -59,6 +71,215 @@ const formatDateTime = (dateString: string) => {
     minute: '2-digit'
   });
 };
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('tr-TR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+};
+
+const getPaymentMethodName = (method: PaymentMethodType): string => {
+  const names: Record<PaymentMethodType, string> = {
+    [PaymentMethodType.Cash]: 'Nakit',
+    [PaymentMethodType.CreditCard]: 'Kredi Kartı',
+    [PaymentMethodType.BankTransfer]: 'Havale/EFT',
+    [PaymentMethodType.Check]: 'Çek',
+    [PaymentMethodType.PromissoryNote]: 'Senet'
+  };
+  return names[method] || 'Bilinmeyen';
+};
+
+
+
+
+const PaymentDetailModal: React.FC<PaymentDetailModalProps> = ({ 
+  open, 
+  onClose, 
+  payment,
+  currencyCode 
+}) => {
+  if (!payment) return null;
+
+  // İlgili ödeme tipine göre başlık ve emoji belirleme
+  const getPaymentHeader = (method: PaymentMethodType) => {
+    switch (method) {
+      case PaymentMethodType.Cash:
+        return { emoji: '💵', title: 'Nakit Ödeme Detayları' };
+      case PaymentMethodType.CreditCard:
+        return { emoji: '💳', title: 'Kredi Kartı Detayları' };
+      case PaymentMethodType.BankTransfer:
+        return { emoji: '🏦', title: 'Havale/EFT Detayları' };
+      case PaymentMethodType.Check:
+        return { emoji: '📜', title: 'Çek Detayları' };
+      case PaymentMethodType.PromissoryNote:
+        return { emoji: '✍️', title: 'Senet Detayları' };
+      default:
+        return { emoji: '💰', title: 'Ödeme Detayları' };
+    }
+  };
+
+  const paymentHeader = getPaymentHeader(payment.paymentMethod);
+  
+  // Detay gösterme yardımcı bileşeni
+  const DetailItem: React.FC<{ label: string; value: string | number | undefined | null }> = ({ label, value }) => {
+    if (!value && value !== 0) return null; // Değer null, undefined veya boş string ise gösterme
+    return (
+      <Grid item xs={12} sm={6}>
+        <Typography variant="body2">
+          <strong>{label}:</strong> {value}
+        </Typography>
+      </Grid>
+    );
+  };
+
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle sx={{ 
+        backgroundColor: 'primary.main', 
+        color: 'white',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center'
+      }}>
+        <span>{paymentHeader.emoji} {paymentHeader.title} - {payment.paymentDocumentNumber}</span>
+        <Chip 
+          label={getPaymentMethodName(payment.paymentMethod)}
+          sx={{ backgroundColor: 'white', color: 'primary.main' }}
+          size="small"
+        />
+      </DialogTitle>
+      <DialogContent>
+        <Grid container spacing={2} sx={{ mt: 1 }}>
+          
+          {/* Genel Bilgiler */}
+          <Grid item xs={12}>
+            <Typography variant="subtitle2" color="primary" sx={{ fontWeight: 'bold' }}>
+              📋 Temel Bilgiler
+            </Typography>
+            <Divider sx={{ mb: 2 }} />
+          </Grid>
+          
+          {/* Temel alanlar */}
+          <DetailItem label="Belge No" value={payment.paymentDocumentNumber} />
+          <Grid item xs={12} sm={6}>
+            <Typography variant="body2">
+              <strong>Tutar:</strong> 
+              <Chip 
+                label={`${formatPrice(payment.paidAmount)} ${currencyCode}`}
+                color="success" 
+                size="small" 
+                sx={{ ml: 1 }}
+              />
+            </Typography>
+          </Grid>
+          <DetailItem label="Ödeme Tarihi" value={formatDateTime(payment.paymentDate)} />
+          <DetailItem label="Oluşturma Tarihi" value={formatDateTime(payment.createdAt)} />
+          <DetailItem label="Oluşturan Kullanıcı" value={payment.createdByName || payment.createdBy} />
+          <DetailItem label="Nebim Referans No" value={payment.nebimDocumentNumber} />
+
+
+
+          {/* Ödeme Tipine Özel Detaylar */}
+          <Grid item xs={12} sx={{ mt: 2 }}>
+            <Typography variant="subtitle2" color="primary" sx={{ fontWeight: 'bold' }}>
+              ⚙️ Finansal Detaylar
+            </Typography>
+            <Divider sx={{ mb: 2 }} />
+          </Grid>
+
+          {/* Ortak Finansal Alanlar */}
+          <DetailItem label="Ofis Kodu" value={payment.officeCode} />
+          <DetailItem label="Cari Hesap Kodu" value={payment.currAccCode} />
+          <DetailItem label="Belge Para Birimi" value={payment.docCurrencyCode} />
+
+          {/* 💵 Nakit Ödeme Detayları */}
+          {payment.paymentMethod === PaymentMethodType.Cash && (
+            <>
+              <DetailItem label="Kasa Hesap Kodu" value={payment.cashAccountCode} />
+            </>
+          )}
+
+          {/* 💳 Kredi Kartı Detayları */}
+          {payment.paymentMethod === PaymentMethodType.CreditCard && (
+            <>
+              <DetailItem label="Kart Tipi Kodu" value={payment.creditCardTypeCode} />
+              <DetailItem label="POS Bankası Kodu" value={payment.acquirerBankCode} />
+              <DetailItem label="Kart Bankası Kodu" value={payment.issuerBankCode} />
+            </>
+          )}
+
+          {/* 🏦 Havale/EFT Detayları */}
+          {payment.paymentMethod === PaymentMethodType.BankTransfer && (
+            <>
+              <DetailItem label="Banka Hsp. Kodu" value={payment.bankCurrAccCode} />
+              <DetailItem label="IBAN" value={payment.iban} />
+              <DetailItem label="Transfer Vade Tarihi" value={payment.transferDueDate ? formatDate(payment.transferDueDate) : undefined} />
+            </>
+          )}
+
+          {/* 📜 Çek Detayları */}
+          {payment.paymentMethod === PaymentMethodType.Check && (
+            <>
+              <DetailItem label="Bankası Kodu" value={payment.bankCode} />
+              <DetailItem label="Şube Kodu" value={payment.bankBranchCode} />
+              <DetailItem label="Vade Tarihi" value={payment.dueDate ? formatDate(payment.dueDate) : undefined} />
+              <DetailItem label="Nebim Çek ID" value={payment.nebimChequeId} />
+            </>
+          )}
+
+          {/* ✍️ Senet Detayları */}
+          {payment.paymentMethod === PaymentMethodType.PromissoryNote && (
+            <>
+              <DetailItem label="Vade Tarihi" value={payment.dueDate ? formatDate(payment.dueDate) : undefined} />
+              <DetailItem label="Nebim Senet ID" value={payment.nebimChequeId} />
+            </>
+          )}
+
+          {/* Notlar */}
+          {payment.notes && (
+            <Grid item xs={12}>
+              <Alert severity="info" icon={false} sx={{ mt: 1 }}>
+                <strong>Notlar:</strong> {payment.notes}
+              </Alert>
+            </Grid>
+          )}
+
+          {/* Dosyalar Bölümü */}
+          {payment.files && payment.files.length > 0 && (
+            <Grid item xs={12} sx={{ mt: 2 }}>
+              <Typography variant="subtitle2" color="primary" sx={{ fontWeight: 'bold' }}>
+                📎 Ekli Belgeler ({payment.files.length})
+              </Typography>
+              <Divider sx={{ mb: 1 }} />
+              <List dense>
+                {payment.files.map((file) => (
+                  <ListItem key={file.id} disablePadding sx={{ py: 0.5 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography fontSize="1rem">{getFileIcon(file.contentType)}</Typography>
+                      <Typography variant="body2" fontWeight="medium">
+                        {file.originalFileName} 
+                      </Typography>
+                      <Chip label={formatFileSize(file.fileSize)} size="small" variant="outlined" />
+                      <Typography variant="caption" color="text.secondary">
+                        ({file.uploadedByName} - {formatDate(file.uploadedAt)})
+                      </Typography>
+                    </Stack>
+                  </ListItem>
+                ))}
+              </List>
+            </Grid>
+          )}
+        </Grid>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} variant="contained">Kapat</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
 
 const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
   history,
@@ -75,6 +296,9 @@ const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+   const [selectedPayment, setSelectedPayment] = useState<PaymentDocumentDto | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+
   const toggleExpand = (paymentId: string) => {
     const newExpanded = new Set(expandedPayments);
     if (newExpanded.has(paymentId)) {
@@ -84,7 +308,10 @@ const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
     }
     setExpandedPayments(newExpanded);
   };
-
+  const handleShowDetails = (payment: PaymentDocumentDto) => {
+    setSelectedPayment(payment);
+    setDetailModalOpen(true);
+  };
   const handleDownloadFile = async (fileId: string, fileName: string) => {
     try {
       setError(null);
@@ -138,9 +365,16 @@ const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
           {error}
         </Alert>
       )}
-
+    <Alert severity="info" sx={{ mb: 2 }}>
+        💡 Ödeme detaylarını görmek için ödeme kaydına <strong>çift tıklayın</strong>
+      </Alert>
       {/* Özet Bilgiler */}
-      <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'primary.50' }}>
+     <Paper variant="outlined" sx={{ 
+    p: 2, 
+    mb: 2, 
+  
+    bgcolor: 'background.default' 
+}}>
         <Stack direction="row" spacing={3} justifyContent="space-around">
           <Box textAlign="center">
             <Typography variant="caption" color="text.secondary">
@@ -180,14 +414,17 @@ const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
             sx={{ mb: 2, overflow: 'hidden' }}
           >
             {/* Ödeme Header */}
-            <ListItem
-              sx={{
-                bgcolor: 'grey.50',
-                '&:hover': { bgcolor: 'grey.100' },
-                cursor: payment.files.length > 0 ? 'pointer' : 'default'
-              }}
-              onClick={() => payment.files.length > 0 && toggleExpand(payment.id)}
-            >
+        <ListItem
+    sx={{
+        // ✨ Düzeltme: Temaya uyumlu arka plan
+        bgcolor: 'background.default',
+        '&:hover': { bgcolor: 'action.hover' },
+        cursor: payment.files.length > 0 ? 'pointer' : 'default'
+    }}
+    onDoubleClick={() => handleShowDetails(payment)}
+    onClick={() => payment.files.length > 0 && toggleExpand(payment.id)}
+    style={{ cursor: 'pointer' }}
+>
               <Stack spacing={1} flex={1}>
                 <Stack direction="row" spacing={2} alignItems="center">
                   <Chip
@@ -369,8 +606,19 @@ const PaymentHistoryList: React.FC<PaymentHistoryListProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
+            <PaymentDetailModal
+        open={detailModalOpen}
+        onClose={() => {
+          setDetailModalOpen(false);
+          setSelectedPayment(null);
+        }}
+        payment={selectedPayment}
+        currencyCode={currencyCode}
+      />
     </Box>
+    
   );
+  
 };
 
 export default PaymentHistoryList;

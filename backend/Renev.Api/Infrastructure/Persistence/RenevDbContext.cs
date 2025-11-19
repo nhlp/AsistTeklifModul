@@ -9,7 +9,8 @@ public class RenevDbContext : DbContext
     public RenevDbContext(DbContextOptions<RenevDbContext> options) : base(options)
     {
     }
-
+    public DbSet<Bank> Bank { get; set; } = null!;
+    public DbSet<BankBranch> BankBranch { get; set; } = null!;
     public DbSet<User> Users { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
@@ -36,7 +37,24 @@ public class RenevDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+ 
+        modelBuilder.Entity<Bank>()
+            .HasKey(b => b.BankCode); 
+                                     
 
+        // Şube entity'si için yapılandırma
+        modelBuilder.Entity<BankBranch>()
+            .HasKey(bb => bb.BankBranchID); // Identity kolonu PK
+
+        modelBuilder.Entity<BankBranch>()
+            .HasOne(bb => bb.Bank)
+            .WithMany(b => b.Branches)
+            .HasForeignKey(bb => bb.BankCode); // Foreign Key
+
+      
+        modelBuilder.Entity<BankBranch>()
+             .HasIndex(bb => new { bb.BankCode, bb.BankBranchCode })
+             .IsUnique();
 
         modelBuilder.Entity<Customer>(entity =>
            {

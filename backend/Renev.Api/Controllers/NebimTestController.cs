@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Renev.Api.Infrastructure.Persistence;
+using Renev.Api.Services;
 
 namespace Renev.Api.Controllers;
 
@@ -10,17 +11,64 @@ namespace Renev.Api.Controllers;
 [Route("api/[controller]")]
 public class NebimTestController : ControllerBase
 {
+    private readonly INebimV3Service _nebimService;
+    private readonly IHostEnvironment _environment;
     private readonly RenevDbContext _context;
     private readonly ILogger<NebimTestController> _logger;
 
     public NebimTestController(
+        INebimV3Service nebimService,
+        IHostEnvironment environment,
         RenevDbContext context,
         ILogger<NebimTestController> logger)
     {
+        _nebimService = nebimService;
+        _environment = environment;
         _context = context;
         _logger = logger;
     }
+    /// <summary>
+    /// [TEST] Nebim V3'e doğrudan ham JSON gönder
+    /// Request Body'ye istediğiniz JSON'ı yapıştırın.
+    /// </summary>
+    [HttpPost("send-raw")]
+    public async Task<IActionResult> SendRawNebimRequest(
+        [FromBody] Dictionary<string, object> payload)
+    {
+        // GÜVENLİK: Bu endpoint'in production'da çalışmadığından emin ol
+        if (!_environment.IsDevelopment())
+        {
+            _logger.LogWarning(
+                "NebimTestController production ortamında çağrılmaya çalışıldı. Engellendi.");
+            return Forbid("Bu endpoint sadece geliştirme ortamında kullanılabilir.");
+        }
 
+        if (payload == null || payload.Count == 0)
+        {
+            return BadRequest(new { message = "JSON payload boş olamaz." });
+        }
+
+        try
+        {
+            _logger.LogInformation("[RAW TEST] Test endpoint'i çağrıldı.");
+
+            // Nebim'den gelen ham string yanıtı al
+            var nebimResponseString = await _nebimService.SendRawJsonToNebimAsync(payload);
+
+            // Yanıtı, JSON olarak parse ETMEDEN, olduğu gibi (ham string) geri döndür.
+            // Bu sayede Nebim'in hata JSON'ları bile düzgünce görüntülenir.
+            return Content(nebimResponseString, "application/json");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[RAW TEST] Controller seviyesinde hata.");
+            return StatusCode(500, new
+            {
+                message = "Test endpoint'inde hata oluştu.",
+                detail = ex.Message
+            });
+        }
+    }
     /// <summary>
     /// Müşterinin local adreslerini ve Nebim PostalAddressID'lerini göster
     /// </summary>

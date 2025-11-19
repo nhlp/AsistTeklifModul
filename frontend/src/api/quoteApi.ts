@@ -60,7 +60,9 @@ export interface QuoteDetailDto {
   updatedAt?: string;
   updatedBy?: string;
   quoteLines: QuoteLineDto[];
-  paymentPlan?: PaymentPlanItemDto[];  // YENİ
+  paymentPlan?: PaymentPlanItemDto[];  
+  currencyCode:string;
+  vatRate:string;
 }
 
 export interface QuoteLineDto {
@@ -100,7 +102,7 @@ export interface CreateQuoteDto {
   description?: string;
   notes?: string;
   quoteLines: CreateQuoteLineDto[];
-  paymentPlan?: CreatePaymentPlanDto;  // YENİ
+paymentPlanItems?: CreatePaymentPlanItemDto[];
 }
 
 export interface CreateQuoteLineDto {
@@ -111,10 +113,10 @@ export interface CreateQuoteLineDto {
   modelDescription: string;
   qty: number;
   unitPrice: number;
-  netPrice: number;              // YENİ - kullanıcı girecek
+  netPrice: number;           
   vatRate: number;
-  currencyCode: string;          // YENİ - satır bazında
-  exchangeRate?: number;         // YENİ
+  currencyCode: string;       
+  exchangeRate?: number;      
 }
 
 export interface UpdateQuoteDto extends CreateQuoteDto {
@@ -128,14 +130,20 @@ export interface PaymentPlanItemDto {
   amount: number;
   paymentMethod: string;
   notes?: string;
+  currencyCode:string;
+    exchangeRate: number; 
+  amountInTRY: number;  
 }
 
-export interface CreatePaymentPlanDto {
-  installmentCount: number;
-  dayOfMonth: number;
-  firstPaymentDate: string;
-  paymentMethod: string;
-  notes?: string;
+export interface CreatePaymentPlanItemDto {
+    installmentNumber: number;
+    dueDate: string;
+    amount: number;
+    paymentMethod: string;
+    notes?: string;
+    currencyCode: string;
+    exchangeRate?: number;
+    amountInTRY: number; // Frontend'in hesaplayıp gönderdiği TL karşılığı
 }
 
 export interface QuoteSearchParams {

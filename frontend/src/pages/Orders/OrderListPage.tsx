@@ -816,7 +816,10 @@ export default function OrderListPage() {
                     <TableContainer component={Paper}>
                         <Table>
                             <TableHead>
-                                <TableRow sx={{ backgroundColor: 'grey.50' }}>
+                                <TableRow sx={{
+
+        backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
+    }}>
                                     <TableCell padding="checkbox">
                                         <Checkbox
                                             checked={selectedRows.length === paginatedOrders.length && paginatedOrders.length > 0}
@@ -1051,7 +1054,8 @@ export default function OrderListPage() {
     }
   }}
 >
-  <DialogTitle sx={{ pb: 1, bgcolor: 'primary.main', color: 'white' }}>
+  <DialogTitle sx={{ pb: 1, bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.primary.main,
+    color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white' }}>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <Assignment fontSize="large" />
@@ -1113,7 +1117,12 @@ export default function OrderListPage() {
     ) : selectedOrder && (
       <Grid container spacing={0} sx={{ height: '100%' }}>
         {/* SOL PANEL - Genel Bilgiler */}
-        <Grid item xs={12} md={4} sx={{ borderRight: 1, borderColor: 'divider', bgcolor: 'grey.50' }}>
+    <Grid item xs={12} md={4} sx={{ 
+    borderRight: 1, 
+    borderColor: 'divider', 
+    // Önceden: bgcolor: 'grey.50' 
+    bgcolor: (theme) => theme.palette.background.default // Dark mode'da koyu, Light mode'da açık olur
+}}>
           <Box sx={{ p: 3 }}>
             {/* Müşteri Bilgileri */}
             <Card sx={{ mb: 2, boxShadow: 2 }}>
@@ -1360,41 +1369,74 @@ export default function OrderListPage() {
                   <Table stickyHeader size="small">
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                       <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           #
                         </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                             <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Ürün Kodu
                         </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                            <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Açıklama
                         </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                            <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Varyant
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                        <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Miktar
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                      <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Birim Fiyat
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                            <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           İsk %
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                    <TableCell sx={{ fontWeight: 'bold', 
+       
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+            color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+        }}>
                           Toplam
                         </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {selectedOrder.orderLines.map((line, index) => (
-                        <TableRow 
-                          key={line.id}
-                          sx={{ 
-                            '&:nth-of-type(odd)': { bgcolor: 'grey.50' },
-                            '&:hover': { bgcolor: 'action.hover' }
-                          }}
-                        >
+            <TableRow 
+    key={line.id}
+    sx={{ 
+        // Önceden: '&:nth-of-type(odd)': { bgcolor: 'grey.50' }, 
+        '&:nth-of-type(odd)': { bgcolor: (theme) => theme.palette.action.hover }, // Temanın hover rengi genellikle daha güvenlidir
+        '&:hover': { bgcolor: 'action.hover' }
+    }}
+>
                           <TableCell>
                             <Chip label={line.lineNumber} size="small" color="default" />
                           </TableCell>
@@ -1456,105 +1498,92 @@ export default function OrderListPage() {
               </CardContent>
             </Card>
 
-            {/* Tutarlar - Büyük ve Belirgin */}
-            <Card sx={{ boxShadow: 3, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
-              <CardContent sx={{ p: 4 }}>
-                <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ color: 'white', mb: 3 }}>
-                  💰 FİNANSAL ÖZET
+<Card sx={{ 
+    boxShadow: 3, 
+    // Gradyan yerine temaya uyumlu arka plan
+    bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.grey[100] 
+}}>
+    <CardContent sx={{ p: 4 }}>
+        <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ 
+            color: (theme) => theme.palette.text.primary, 
+            mb: 3 
+        }}>
+            💰 FİNANSAL ÖZET
+        </Typography>
+
+        <Stack spacing={2} divider={<Divider />}>
+            {/* Brüt Tutar */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    Brüt Tutar
                 </Typography>
-                
-                <Grid container spacing={3}>
-                  {/* Brüt Tutar */}
-                  <Grid item xs={6}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                        BRÜT TUTAR
-                      </Typography>
-                      <Typography variant="h5" fontWeight="bold" color="text.primary">
-                        {selectedOrder.grossAmount.toFixed(2)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedOrder.currencyCode}
-                      </Typography>
-                    </Paper>
-                  </Grid>
+                <Typography variant="body1" fontWeight="bold">
+                    {selectedOrder.grossAmount.toFixed(2)} {selectedOrder.currencyCode}
+                </Typography>
+            </Box>
 
-                  {/* İskonto */}
-                  <Grid item xs={6}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                        İSKONTO
-                      </Typography>
-                      <Typography variant="h5" fontWeight="bold" color="error.main">
-                        -{selectedOrder.discountAmount.toFixed(2)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedOrder.currencyCode}
-                      </Typography>
-                    </Paper>
-                  </Grid>
+            {/* İskonto */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    İskonto
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="error.main">
+                    -{selectedOrder.discountAmount.toFixed(2)} {selectedOrder.currencyCode}
+                </Typography>
+            </Box>
 
-                  {/* Net Tutar */}
-                  <Grid item xs={6}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                        NET TUTAR
-                      </Typography>
-                      <Typography variant="h5" fontWeight="bold" color="info.main">
-                        {selectedOrder.netAmount.toFixed(2)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedOrder.currencyCode}
-                      </Typography>
-                    </Paper>
-                  </Grid>
+            {/* Net Tutar */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    Net Tutar
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="info.main">
+                    {selectedOrder.netAmount.toFixed(2)} {selectedOrder.currencyCode}
+                </Typography>
+            </Box>
 
-                  {/* KDV */}
-                  <Grid item xs={6}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                      <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                        KDV
-                      </Typography>
-                      <Typography variant="h5" fontWeight="bold" color="warning.main">
-                        {selectedOrder.vatAmount.toFixed(2)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedOrder.currencyCode}
-                      </Typography>
-                    </Paper>
-                  </Grid>
+            {/* KDV */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    KDV 
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="warning.main">
+                    +{selectedOrder.vatAmount.toFixed(2)} {selectedOrder.currencyCode}
+                </Typography>
+            </Box>
 
-                  {/* GENEL TOPLAM - Büyük */}
-                  <Grid item xs={12}>
-                    <Paper 
-                      sx={{ 
-                        p: 3, 
-                        textAlign: 'center', 
-                        bgcolor: 'success.main',
-                        boxShadow: 4
-                      }}
-                    >
-                      <Typography variant="overline" sx={{ color: 'white', fontWeight: 'bold', fontSize: '1rem' }}>
-                        GENEL TOPLAM
-                      </Typography>
-                      <Typography variant="h3" fontWeight="bold" sx={{ color: 'white', my: 1 }}>
-                        {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currencyCode}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'white', opacity: 0.9 }}>
-                        KDV Dahil Son Tutar
-                      </Typography>
-                    </Paper>
-                  </Grid>
-                </Grid>
-              </CardContent>
-            </Card>
+            {/* GENEL TOPLAM - Büyük */}
+            <Box sx={{ 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                p: 2, 
+                mt: 2, 
+                bgcolor: (theme) => theme.palette.action.selected, // Temadan hafif vurgulu arka plan
+                borderRadius: 1
+            }}>
+                <Typography variant="h5" fontWeight="bold" color="success.main">
+                    GENEL TOPLAM
+                </Typography>
+                <Typography variant="h5" fontWeight="bold" color="success.main">
+                    {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currencyCode}
+                </Typography>
+            </Box>
+
+        </Stack>
+    </CardContent>
+</Card>
           </Box>
         </Grid>
       </Grid>
     )}
   </DialogContent>
 
-  <DialogActions sx={{ p: 2, bgcolor: 'grey.50', justifyContent: 'space-between' }}>
+<DialogActions sx={{ 
+    p: 2, 
+    // Önceden: bgcolor: 'grey.50' 
+    bgcolor: (theme) => theme.palette.background.default, 
+    justifyContent: 'space-between' 
+}}>
     <Box>
       <Button 
         onClick={() => setViewModalOpen(false)}

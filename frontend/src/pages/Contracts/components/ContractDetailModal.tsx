@@ -65,17 +65,24 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                 }
             }}
         >
-            <DialogTitle sx={{ pb: 1, bgcolor: 'primary.main', color: 'white' }}>
+           <DialogTitle sx={{ 
+    pb: 1, 
+    // Önceden: bgcolor: 'primary.main', color: 'white' 
+    bgcolor: 'background.paper', 
+    color: 'text.primary',
+    borderBottom: 1, 
+    borderColor: 'divider'
+}}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                        <Description fontSize="large" />
+                   <Description fontSize="large" color="primary" />
                         <Box>
-                            <Typography variant="h5" fontWeight="bold">
+                            <Typography variant="h5" fontWeight="bold" color="text.primary">
                                 Sözleşme Detayları
                             </Typography>
-                            <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                                {contract.contractNumber}
-                            </Typography>
+                       <Typography variant="body2" color="text.secondary">
+                    No: {contract.contractNumber}
+                </Typography>
                         </Box>
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1 }}>
@@ -84,12 +91,10 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                             <Chip
                                 icon={<CheckCircle />}
                                 label="Ödeme Girildi"
-                                sx={{
-                                    fontWeight: 'bold',
-                                    color: 'white',
-                                    bgcolor: 'rgba(76, 175, 80, 0.3)',
-                                    backdropFilter: 'blur(10px)'
-                                }}
+                       color="success" // Sadece renk paletini kullan
+                    variant="outlined" 
+                    size="medium"
+                    sx={{ fontWeight: 'bold' }}
                             />
                         )}
                     </Box>
@@ -99,7 +104,12 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
             <DialogContent dividers sx={{ p: 0 }}>
                 <Grid container spacing={0} sx={{ height: '100%' }}>
                     {/* SOL PANEL */}
-                    <Grid item xs={12} md={4} sx={{ borderRight: 1, borderColor: 'divider', bgcolor: 'grey.50' }}>
+                  <Grid item xs={12} md={4} sx={{ 
+    borderRight: 1, 
+    borderColor: 'divider', 
+    // Önceden: bgcolor: 'grey.50' 
+    bgcolor: 'background.default' 
+}}>
                         <Box sx={{ p: 3 }}>
                             {/* Müşteri */}
                             <Card sx={{ mb: 2, boxShadow: 2 }}>
@@ -252,38 +262,76 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                         <Table stickyHeader size="small">
                                             <TableHead>
                                                 <TableRow>
-                                                    <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                                 <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         #
                                                     </TableCell>
-                                                    <TableCell sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                             <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Açıklama
                                                     </TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                                   <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Miktar
                                                     </TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                                   <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Kalan
                                                     </TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                                  <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Kullanılan
                                                     </TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                              <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Birim Fiyat
                                                     </TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'primary.light', color: 'white' }}>
+                                                   <TableCell sx={{ 
+            fontWeight: 'bold', 
+            // Yeni tema uyumlu arka plan
+            bgcolor: 'action.hover', 
+            color: 'text.primary' // Metin rengi temadan çekiliyor
+        }}>
                                                         Toplam
                                                     </TableCell>
                                                 </TableRow>
                                             </TableHead>
                                             <TableBody>
                                                 {contract.contractLines.map((line) => (
-                                                    <TableRow
-                                                        key={line.id}
-                                                        sx={{
-                                                            '&:nth-of-type(odd)': { bgcolor: 'grey.50' },
-                                                            '&:hover': { bgcolor: 'action.hover' }
-                                                        }}
-                                                    >
+                                             <TableRow
+    key={line.id}
+    sx={{
+        '&:nth-of-type(odd)': { 
+            // Önceden: bgcolor: 'grey.50' 
+            bgcolor: 'action.hover' 
+        },
+        '&:hover': { bgcolor: 'action.selected' }
+    }}
+>
                                                         <TableCell>
                                                             <Chip label={line.lineNumber} size="small" color="default" />
                                                         </TableCell>
@@ -330,98 +378,92 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                             </Card>
 
                             {/* Tutarlar */}
-                            <Card sx={{ boxShadow: 3, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
-                                <CardContent sx={{ p: 4 }}>
-                                    <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ color: 'white', mb: 3 }}>
-                                        💰 FİNANSAL ÖZET
-                                    </Typography>
+                      
+{/* Tutarlar - Sade ve Profesyonel */}
+<Card sx={{ 
+    boxShadow: 3, 
+    // Temanın Paper/Card rengini kullanıyoruz
+    bgcolor: 'background.paper', 
+    border: 1, 
+    borderColor: 'divider' 
+}}>
+    <CardContent sx={{ p: 4 }}>
+        <Typography variant="h6" fontWeight="bold" gutterBottom color="text.primary" sx={{ mb: 3 }}>
+             FİNANSAL ÖZET
+        </Typography>
 
-                                    <Grid container spacing={3}>
-                                        <Grid item xs={6}>
-                                            <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                                                <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                                                    BRÜT TUTAR
-                                                </Typography>
-                                                <Typography variant="h5" fontWeight="bold" color="text.primary">
-                                                    {formatPrice(contract.grossAmount)}
-                                                </Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {contract.currencyCode}
-                                                </Typography>
-                                            </Paper>
-                                        </Grid>
+        <Stack spacing={2} divider={<Divider />}>
+            {/* Brüt Tutar */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    Brüt Tutar
+                </Typography>
+                <Typography variant="body1" fontWeight="bold">
+                    {formatPrice(contract.grossAmount)} {contract.currencyCode}
+                </Typography>
+            </Box>
 
-                                        <Grid item xs={6}>
-                                            <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                                                <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                                                    İSKONTO
-                                                </Typography>
-                                                <Typography variant="h5" fontWeight="bold" color="error.main">
-                                                    -{formatPrice(contract.discountAmount)}
-                                                </Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {contract.currencyCode}
-                                                </Typography>
-                                            </Paper>
-                                        </Grid>
+            {/* İskonto */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    Toplam İskonto
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="error.main">
+                    -{formatPrice(contract.discountAmount)} {contract.currencyCode}
+                </Typography>
+            </Box>
 
-                                        <Grid item xs={6}>
-                                            <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                                                <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                                                    NET TUTAR
-                                                </Typography>
-                                                <Typography variant="h5" fontWeight="bold" color="info.main">
-                                                    {formatPrice(contract.netAmount)}
-                                                </Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {contract.currencyCode}
-                                                </Typography>
-                                            </Paper>
-                                        </Grid>
+            {/* Net Tutar */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    Net Tutar (KDV Hariç)
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="info.main">
+                    {formatPrice(contract.netAmount)} {contract.currencyCode}
+                </Typography>
+            </Box>
 
-                                        <Grid item xs={6}>
-                                            <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'rgba(255,255,255,0.9)' }}>
-                                                <Typography variant="caption" color="text.secondary" fontWeight="bold">
-                                                    KDV
-                                                </Typography>
-                                                <Typography variant="h5" fontWeight="bold" color="warning.main">
-                                                    {formatPrice(contract.vatAmount)}
-                                                </Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {contract.currencyCode}
-                                                </Typography>
-                                            </Paper>
-                                        </Grid>
+            {/* KDV */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body1" color="text.secondary">
+                    KDV Tutarı
+                </Typography>
+                <Typography variant="body1" fontWeight="bold" color="warning.main">
+                    +{formatPrice(contract.vatAmount)} {contract.currencyCode}
+                </Typography>
+            </Box>
 
-                                        <Grid item xs={12}>
-                                            <Paper
-                                                sx={{
-                                                    p: 3,
-                                                    textAlign: 'center',
-                                                    bgcolor: 'success.main',
-                                                    boxShadow: 4
-                                                }}
-                                            >
-                                                <Typography variant="overline" sx={{ color: 'white', fontWeight: 'bold', fontSize: '1rem' }}>
-                                                    GENEL TOPLAM
-                                                </Typography>
-                                                <Typography variant="h3" fontWeight="bold" sx={{ color: 'white', my: 1 }}>
-                                                    {formatPrice(contract.totalAmount)} {contract.currencyCode}
-                                                </Typography>
-                                                <Typography variant="caption" sx={{ color: 'white', opacity: 0.9 }}>
-                                                    KDV Dahil Son Tutar
-                                                </Typography>
-                                            </Paper>
-                                        </Grid>
-                                    </Grid>
-                                </CardContent>
-                            </Card>
+            {/* GENEL TOPLAM - Büyük */}
+            <Box sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                p: 2,
+                mt: 2,
+                // Başarılı (Yeşil) rengi tema üzerinden çekiyoruz
+                bgcolor: 'success.dark',
+                borderRadius: 1
+            }}>
+                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white' }}>
+                    GENEL TOPLAM
+                </Typography>
+                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white' }}>
+                    {formatPrice(contract.totalAmount)} {contract.currencyCode}
+                </Typography>
+            </Box>
+        </Stack>
+    </CardContent>
+</Card>
                         </Box>
                     </Grid>
                 </Grid>
             </DialogContent>
 
-            <DialogActions sx={{ p: 2, bgcolor: 'grey.50', justifyContent: 'space-between' }}>
+           <DialogActions sx={{ 
+    p: 2, 
+    // Önceden: bgcolor: 'grey.50' 
+    bgcolor: 'background.default', 
+    justifyContent: 'space-between' 
+}}>
                 <Box>
                     <Button
                         onClick={onClose}

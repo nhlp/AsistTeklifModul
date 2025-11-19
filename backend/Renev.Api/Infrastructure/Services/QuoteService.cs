@@ -41,7 +41,30 @@ public class QuoteService : IQuoteService
         _emailService = emailService;
         _logger = logger;
     }
+    // ✅ YENİ: Otomatik plan oluşturmayı kaldırıp sadece kaydetme metodunu kullanacağız
+    private async Task SavePaymentPlanFromDtoAsync(Quote quote, List<CreatePaymentPlanItemDto> planItems)
+    {
+        // Eski mantıkta otomatik hesaplama vardı. Yeni mantıkta veriler front-end'den geliyor.
+        foreach (var itemDto in planItems.OrderBy(p => p.InstallmentNumber))
+        {
+            var paymentItem = new PaymentPlanItem
+            {
+                QuoteId = quote.Id,
+                InstallmentNumber = itemDto.InstallmentNumber,
+                DueDate = itemDto.DueDate,
+                Amount = itemDto.Amount,
+                PaymentMethod = itemDto.PaymentMethod,
+                Notes = itemDto.Notes,
+                // FRONTEND'DEN GELEN TAM VERİYİ KAYDET
+                CurrencyCode = itemDto.CurrencyCode,
+                ExchangeRate = itemDto.ExchangeRate ?? 1m, // Null ise 1 al
+                AmountInTRY = itemDto.AmountInTRY, // Frontend'in hesapladığı TL tutarı
+                CreatedAt = DateTime.UtcNow
+            };
 
+            _context.PaymentPlanItems.Add(paymentItem);
+        }
+    }
     // ✅ TAMAMEN YENİLENDİ: CreateQuoteAsync
     public async Task<QuoteDetailDto> CreateQuoteAsync(CreateQuoteDto dto, string userId)
     {
@@ -107,7 +130,7 @@ public class QuoteService : IQuoteService
                 ModelDescription = lineDto.ModelDescription,
                 Qty = lineDto.Qty,
                 UnitPrice = lineDto.UnitPrice,
-                NetPrice = lineDto.NetPrice, // ✅ YENİ
+                NetPrice = lineDto.NetPrice, 
                 DiscountRate = lineCalculation.DiscountRate, // Hesaplandı
                 DiscountAmount = lineCalculation.DiscountAmount, // Hesaplandı
                 LineAmount = lineCalculation.LineAmount, // Brüt (Satır P.B.)
@@ -115,9 +138,9 @@ public class QuoteService : IQuoteService
                 VatRate = lineDto.VatRate,
                 VatAmount = lineCalculation.VatAmount, // (Satır P.B.)
                 TotalAmount = lineCalculation.TotalAmount, // (Satır P.B.)
-                CurrencyCode = lineDto.CurrencyCode, // ✅ YENİ
-                ExchangeRate = lineDto.ExchangeRate, // ✅ YENİ
-                TotalAmountInTRY = lineCalculation.TotalAmountInTRY, // ✅ YENİ (TL Karşılığı)
+                CurrencyCode = lineDto.CurrencyCode,
+                ExchangeRate = lineDto.ExchangeRate, 
+                TotalAmountInTRY = lineCalculation.TotalAmountInTRY, 
                 CreatedAt = DateTime.UtcNow
       
       
@@ -125,10 +148,11 @@ public class QuoteService : IQuoteService
             quote.QuoteLines.Add(quoteLine);
         }
 
-        // 4. ✅ YENİ: Ödeme Planı Oluştur
-        if (dto.PaymentPlan != null && calculation.TotalAmount > 0)
+        // 4. Ödeme Planı Oluştur
+        if (dto.PaymentPlanItems != null && dto.PaymentPlanItems.Any())
         {
-            await GenerateAndSavePaymentPlanAsync(quote, dto.PaymentPlan, calculation.TotalAmount, userId);
+            // Artık SavePaymentPlanFromDtoAsync'i çağırıyoruz
+            await SavePaymentPlanFromDtoAsync(quote, dto.PaymentPlanItems);
         }
 
         _context.Quotes.Add(quote);
@@ -139,13 +163,13 @@ public class QuoteService : IQuoteService
         return await GetQuoteByIdAsync(quote.Id);
     }
 
-    // ✅ TAMAMEN YENİLENDİ: GetQuoteByIdAsync
+  
     public async Task<QuoteDetailDto> GetQuoteByIdAsync(Guid quoteId)
     {
         var quote = await _context.Quotes
           .Include(q => q.Customer)
           .Include(q => q.QuoteLines)
-                .Include(q => q.PaymentPlanItems) // ✅ YENİ: Ödeme planını dahil et
+                .Include(q => q.PaymentPlanItems) // YENİ: Ödeme planını dahil et
                 .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
 
         if (quote == null)
@@ -202,14 +226,17 @@ public class QuoteService : IQuoteService
       quote.UpdatedAt,
       updatedByName,
       quote.QuoteLines.Select(MapToQuoteLineDto).ToList(),
-            // ✅ YENİ: Ödeme planı DTO'ya maplendi
-            quote.PaymentPlanItems.Select(p => new PaymentPlanItemDto(
+  //  Ödeme planı DTO'ya maplendi
+  quote.PaymentPlanItems.Select(p => new PaymentPlanItemDto(
                 p.Id,
                 p.InstallmentNumber,
                 p.DueDate,
                 p.Amount,
                 p.PaymentMethod,
-                p.Notes
+                p.Notes,
+                p.CurrencyCode,
+                p.ExchangeRate,
+                p.AmountInTRY
             )).ToList()
     );
     }
@@ -321,7 +348,7 @@ public class QuoteService : IQuoteService
       dto.Description,
       dto.Notes,
       dto.QuoteLines,
-            dto.PaymentPlan // ✅ YENİ
+            dto.PaymentPlanItems // ✅ YENİ
         );
         var calculation = await CalculateQuoteAsync(createDto);
 
@@ -379,10 +406,10 @@ public class QuoteService : IQuoteService
             _context.QuoteLines.Add(quoteLine);
         }
 
-        // 5. ✅ YENİ: Ödeme Planı Oluştur
-        if (dto.PaymentPlan != null && calculation.TotalAmount > 0)
+        if (dto.PaymentPlanItems != null && dto.PaymentPlanItems.Any())
         {
-            await GenerateAndSavePaymentPlanAsync(quote, dto.PaymentPlan, calculation.TotalAmount, userId);
+            // UpdateQuoteDto'nun PaymentPlanItems alanı CreateQuoteDto ile aynı olmalı.
+            await SavePaymentPlanFromDtoAsync(quote, dto.PaymentPlanItems);
         }
 
         await _context.SaveChangesAsync();
@@ -700,71 +727,6 @@ public class QuoteService : IQuoteService
         );
     }
 
-    // ✅ YENİ: Ödeme Planı Oluşturma Metodu
-    private async Task GenerateAndSavePaymentPlanAsync(Quote quote, CreatePaymentPlanDto dto, decimal totalAmount, string userId)
-    {
-        if (dto.InstallmentCount <= 0 || totalAmount <= 0)
-        {
-            return;
-        }
-
-        // Küsürat yönetimi için (long kullanarak)
-        long totalAmountInCents = (long)(totalAmount * 100);
-        long baseAmountInCents = totalAmountInCents / dto.InstallmentCount;
-        long remainderInCents = totalAmountInCents % dto.InstallmentCount;
-
-        var firstDate = dto.FirstPaymentDate;
-        var targetDay = dto.DayOfMonth;
-
-        for (int i = 0; i < dto.InstallmentCount; i++)
-        {
-            long currentAmountInCents = baseAmountInCents;
-            if (i == dto.InstallmentCount - 1) // Son taksite küsüratı ekle
-            {
-                currentAmountInCents += remainderInCents;
-            }
-
-            decimal installmentAmount = (decimal)currentAmountInCents / 100;
-
-            // Vade tarihi hesaplama (Frontend'deki mantığın C# versiyonu)
-            var targetMonthDate = firstDate.AddMonths(i);
-            var daysInMonth = DateTime.DaysInMonth(targetMonthDate.Year, targetMonthDate.Month);
-            var paymentDay = Math.Min(targetDay, daysInMonth);
-            var dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, paymentDay, 12, 0, 0, DateTimeKind.Utc);
-
-            // Eğer ilk tarih ayın 31'i ise ve sonraki ay 30 çekiyorsa, ayın son gününe ayarlar.
-            // Örn: İlk tarih 31 Ocak, sonraki 28/29 Şubat, sonraki 31 Mart, sonraki 30 Nisan.
-            if (targetDay > daysInMonth)
-            {
-                dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, daysInMonth, 0, 0, 0, DateTimeKind.Utc);
-            }
-
-            // Eğer hesaplanan tarih, *ilk* ödeme tarihinden önceyse (örn. 
-            // İlkTarih=15 Mart, Gün=10 -> 10 Mart olmamalı, 10 Nisan olmalı)
-            // Bu durum genellikle ilk taksit için geçerlidir.
-            if (i == 0 && dueDate.Date < firstDate.Date)
-            {
-                targetMonthDate = firstDate.AddMonths(1);
-                daysInMonth = DateTime.DaysInMonth(targetMonthDate.Year, targetMonthDate.Month);
-                paymentDay = Math.Min(targetDay, daysInMonth);
-                dueDate = new DateTime(targetMonthDate.Year, targetMonthDate.Month, paymentDay, 12, 0, 0, DateTimeKind.Utc);
-            }
-
-
-            var paymentItem = new PaymentPlanItem
-            {
-                QuoteId = quote.Id,
-                InstallmentNumber = i + 1,
-                DueDate = dueDate,
-                Amount = installmentAmount,
-                PaymentMethod = dto.PaymentMethod,
-                Notes = dto.Notes,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            _context.PaymentPlanItems.Add(paymentItem);
-        }
-
-        
-    }
+  
+ 
 }

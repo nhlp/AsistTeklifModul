@@ -1,5 +1,6 @@
 // src/layouts/MainLayout.tsx
 import React, { useState } from 'react';
+import { Link } from "react-router-dom";
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -253,28 +254,18 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                         {menuItems.map((item) => (
                             <React.Fragment key={item.text}>
                                 <ListItem disablePadding>
+<ListItemButton
+    component={item.path ? Link : 'button'}
+    to={item.path}
+    onClick={ item.subItems ? () => handleMenuExpand(item.text) : undefined }
+    selected={isMenuItemActive(item)}
+    sx={{
+        minHeight: 48,
+        justifyContent: drawerOpen ? 'initial' : 'center',
+        px: 2.5,
+    }}
+>
 
-                                    <ListItemButton
-                                        selected={isMenuItemActive(item)}
-                                        onClick={() => {
-                                            if (item.path) {
-                                                navigate(item.path);
-                                            } else if (item.subItems && drawerOpen) {
-                                                handleMenuExpand(item.text);
-                                            } else if (item.subItems && !drawerOpen) {
-                                                // Panel kapalıysa önce paneli aç
-                                                setDrawerOpen(true);
-                                                setTimeout(() => {
-                                                    handleMenuExpand(item.text);
-                                                }, 200);
-                                            }
-                                        }}
-                                        sx={{
-                                            minHeight: 48,
-                                            justifyContent: drawerOpen ? 'initial' : 'center',
-                                            px: 2.5,
-                                        }}
-                                    >
                                         <ListItemIcon
                                             sx={{
                                                 minWidth: 0,
@@ -299,16 +290,17 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                                         <List component="div" disablePadding>
                                             {item.subItems.map((subItem) => (
                                                 <ListItemButton
-                                                    key={subItem.text}
-                                                    selected={isSubMenuItemActive(subItem.path)}
-                                                    onClick={() => navigate(subItem.path)}
-                                                    sx={{ pl: 4 }}
-                                                >
-                                                    <ListItemIcon sx={{ minWidth: 40 }}>
-                                                        {subItem.icon}
-                                                    </ListItemIcon>
-                                                    <ListItemText primary={subItem.text} />
-                                                </ListItemButton>
+    component={Link}
+    to={subItem.path}
+    selected={isSubMenuItemActive(subItem.path)}
+    sx={{ pl: 4 }}
+>
+    <ListItemIcon sx={{ minWidth: 40 }}>
+        {subItem.icon}
+    </ListItemIcon>
+    <ListItemText primary={subItem.text} />
+</ListItemButton>
+
                                             ))}
                                         </List>
                                     </Collapse>

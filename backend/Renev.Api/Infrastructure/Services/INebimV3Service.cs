@@ -1,28 +1,37 @@
 // Dosya: Renev.Api/Services/INebimV3Service.cs
-
 using Renev.Api.Domain.Entities;
 using Renev.Api.Dtos;
-using Renev.Api.Integration.NebimV3.Models; // Bu using ifadesi önemli
+using Renev.Api.Integration.NebimV3.Models;
 
 namespace Renev.Api.Services;
 
 public interface INebimV3Service
 {
-    // DEĞİŞTİ: Metotların dönüş tipleri, sınıf ile aynı olacak şekilde güncellendi.
-    // Artık ilkel bir tuple yerine, zengin NebimApiResponse nesnesi döndürecekler.
+    // === Müşteri Metodları ===
     Task<NebimApiResponse<CustomerActionResponse>?> CreateCustomerAsync(Customer customer);
     Task<NebimApiResponse<CustomerActionResponse>?> UpdateCustomerAsync(Customer customer);
-	Task<NebimApiResponse<CustomerActionResponse>?> DeactivateCustomerAsync(Customer customer);
-    // YENİ: Ürün arama için RunQuery metoduB
+    Task<NebimApiResponse<CustomerActionResponse>?> DeactivateCustomerAsync(Customer customer);
+    Task<List<NebimPostalAddressDto>> GetCustomerPostalAddressesAsync(string currAccCode);
+
+    // === Ödeme Metodları (Tümü NebimPaymentResponse döndürecek şekilde birleştirildi) ===
+    Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeAsync(NebimChequeRequest request);
+    Task<NebimApiResponse<NebimPaymentResponse>> CreatePromissoryNoteAsync(NebimPromissoryNoteRequest request);
+    Task<NebimApiResponse<NebimPaymentResponse>> CreateCashPaymentAsync(NebimCashPaymentRequest request);
+    Task<NebimApiResponse<NebimPaymentResponse>> CreateCreditCardPaymentAsync(NebimCreditCardPaymentRequest request);
+    Task<NebimApiResponse<NebimPaymentResponse>> CreateBankTransferAsync(NebimBankTransferRequest request);
+
+    // === Sipariş / Fatura Metodları ===
+    Task<NebimOrderResponseDto> CreateOrderInNebimAsync(NebimOrderRequestDto orderRequest);
+
+    // === Sorgu / Prosedür Metodları ===
     Task<NebimProductQueryResponseDto> RunQueryAsync(NebimProductQueryDto queryRequest);
-
-    // YENİ: Ürün arama için özel metod
     Task<ProductSearchResponseDto> SearchProductsAsync(ProductSearchFilterDto filter);
-
-    // YENİ: Ürün autocomplete için
     Task<List<ProductAutocompleteDto>> GetProductAutocompleteAsync(string searchTerm, int maxResults = 20);
     Task<NebimGenericResponseDto> RunProcedureAsync(NebimProcedureRequestDto procRequest);
-    // Sipariş için Nebim metodları
-    Task<NebimOrderResponseDto> CreateOrderInNebimAsync(NebimOrderRequestDto orderRequest);
-    Task<List<NebimPostalAddressDto>> GetCustomerPostalAddressesAsync(string currAccCode);
+
+    Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeTransactionAsync(NebimChequeTransactionRequest request);
+
+    // === Test Metodu ===
+    Task<string> SendRawJsonToNebimAsync(Dictionary<string, object> payload);
+
 }

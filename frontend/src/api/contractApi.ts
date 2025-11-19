@@ -137,11 +137,28 @@ export interface PaymentDocumentDto {
   paymentDocumentNumber: string;
   paidAmount: number;
   paymentDate: string;
+    paymentMethod: PaymentMethodType; 
   notes?: string;
   createdAt: string;
   createdBy: string;
   createdByName: string;
   files: PaymentDocumentFileDto[];
+
+    officeCode?: string;
+  currAccCode?: string;
+  docCurrencyCode?: string;
+  cashAccountCode?: string;
+  creditCardTypeCode?: string;
+  acquirerBankCode?: string;
+  issuerBankCode?: string;
+  bankCurrAccCode?: string;
+  iban?: string;
+  bankCode?: string;
+  bankBranchCode?: string;
+  dueDate?: string;
+  transferDueDate?: string;
+  nebimDocumentNumber?: string;
+  nebimChequeId?: string;
 }
 
 export interface PaymentDocumentFileDto {
@@ -187,6 +204,13 @@ export enum ContractStatus {
   Cancelled = 2,
   Completed = 3,
   Expired = 4
+}
+export enum PaymentMethodType {
+  Cash = 99,
+  CreditCard = 91,
+  BankTransfer = 160,
+  Check = 130,
+  PromissoryNote = 145
 }
 
 // ==================== API METHODS ====================
@@ -377,43 +401,38 @@ export const contractApi = {
   /**
    * Ödeme kaydı oluştur + dosya yükle (tek seferde)
    */
-  createPaymentWithFiles: async (
-    contractId: string,
-    paymentData: {
-      paymentDocumentNumber: string;
-      paidAmount: number;
-      paymentDate?: string;
-      notes?: string;
-    },
-    files: File[]
-  ): Promise<PaymentDocumentDto> => {
-    const formData = new FormData();
-    formData.append('paymentDocumentNumber', paymentData.paymentDocumentNumber);
-    formData.append('paidAmount', paymentData.paidAmount.toString());
-
-    if (paymentData.paymentDate) {
-      formData.append('paymentDate', paymentData.paymentDate);
+// contractApi.ts içinde createPaymentWithFiles metodunu güncelle
+createPaymentWithFiles: async (
+  contractId: string,
+  paymentData: any, // FormData olarak gideceği için any
+  files: File[]
+): Promise<PaymentDocumentDto> => {
+  const formData = new FormData();
+  
+  // Tüm alanları FormData'ya ekle
+  Object.keys(paymentData).forEach(key => {
+    const value = paymentData[key];
+    if (value !== undefined && value !== null) {
+      formData.append(key, value.toString());
     }
+  });
+  
+  // Dosyaları ekle
+  files.forEach((file) => {
+    formData.append('files', file);
+  });
 
-    if (paymentData.notes) {
-      formData.append('notes', paymentData.notes);
+  const response = await api.post(
+    `/api/Contracts/${contractId}/payments/with-files`,
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
     }
-
-    files.forEach((file) => {
-      formData.append('files', file);
-    });
-
-    const response = await api.post(
-      `/api/Contracts/${contractId}/payments/with-files`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
-    );
-    return response.data;
-  },
+  );
+  return response.data;
+},
 };
 
 // ==================== HELPER FUNCTIONS ====================
