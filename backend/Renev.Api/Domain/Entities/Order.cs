@@ -91,16 +91,33 @@ public class Order
 
     [MaxLength(500)]
     public string? RejectionReason { get; set; }
+
+
+
+    // Siparişin tipi. 5: Toptan Satış (Standart), 11: Mağaza Sipariş (Sözleşmeli)
+    public int NebimModelType { get; set; } = 5;
+
+    // Model 11 için zorunlu olan "Müşteri Depo Kodu" (Örn: IO_001)
+    [MaxLength(30)]
+    public string? CustomerWarehouseCode { get; set; }
+
+    // Model 11 için kredili satış bayrağı
+    public bool IsCreditSale { get; set; } = false;
+
+
+
+
     // Audit
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string CreatedBy { get; set; } = string.Empty;
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
-
-
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
+
+
+
 
 
     // İlişkiler
@@ -115,4 +132,5 @@ public class Order
     [MaxLength(50)]
     public string? ContractNumber { get; set; } // Referans
     public CustomerContract? CustomerContract { get; set; } // Navigation property
+
 }

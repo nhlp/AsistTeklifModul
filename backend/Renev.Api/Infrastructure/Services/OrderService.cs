@@ -3,6 +3,7 @@ using Renev.Api.Domain.Entities;
 using Renev.Api.Domain.Enums;
 using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
+using Renev.Api.Integration.NebimV3.Models;
 using System.Globalization;
 using System.Text.Json;
 
@@ -84,7 +85,11 @@ public class OrderService : IOrderService
 
 
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+
+            NebimModelType = dto.NebimModelType, // 5 veya 11
+            CustomerWarehouseCode = dto.CustomerWarehouseCode, // Model 11 için
+            IsCreditSale = dto.IsCreditSale
         };
 
         // 4. Satırları ekle
@@ -528,7 +533,11 @@ public class OrderService : IOrderService
                 new List<string> { "Sadece 'Onaylandı' durumundaki siparişler gönderilebilir." }
             );
         }
-
+        // Eğer bu bir Mağaza Siparişi (Model 11) ise özel metoda git
+        if (order.NebimModelType == 11)
+        {
+            return await SyncStoreOrderToNebimAsync(order); 
+        }
         try
         {
             const int modelType = 5;
@@ -754,7 +763,81 @@ public class OrderService : IOrderService
 
         return orders.Select(MapToOrderListItemDto).ToList();
     }
+    // Model 11 (Mağaza Sipariş) Gönderim Mantığı
+    private async Task<NebimOrderResponseDto> SyncStoreOrderToNebimAsync(Order order)
+    {
+        try
+        {
+            // 1. Nebim Request Modelini Hazırla
+            // Local DB'deki verileri Nebim'in istediği formata çeviriyoruz
+            var request = new NebimStoreOrderRequest
+            {
+                ModelType = 11,
+                CustomerCode = order.CustomerCode,
+                CustomerWarehouseCode = order.CustomerWarehouseCode ?? "IO_001", // Yoksa default
+                OrderDate = order.OrderDate.ToString("dd.MM.yyyy"), // Nebim formatı
+                IsCompleted = true,
+                IsCreditSale = order.IsCreditSale,
+                OfficeCode = order.OfficeCode,
+                WarehouseCode = order.WarehouseCode,
 
+                // Sadece Nebim'in ihtiyacı olan Barkod ve Miktarı alıyoruz
+                Lines = order.OrderLines.Select(line => new NebimStoreOrderLine
+                {
+                    UsedBarcode = line.Barcode ?? "",
+              
+                    Qty1 = (double)line.Qty
+                }).ToList()
+            };
+
+            // 2. Servisi Çağır
+            var result = await _nebimService.CreateStoreOrderAsync(request);
+
+            // 3. Sonucu İşle ve Local DB'yi Güncelle
+            if (result.Success)
+            {
+                order.IsSyncedWithNebim = true;
+                order.LastNebimSyncAt = DateTime.UtcNow;
+                order.LastNebimSyncError = null;
+
+                // Dönen Fiş Numarasını ve ID'yi kaydet
+                order.OrderNumber = result.Data?.DocumentNumber;
+                order.NebimOrderId = result.Data?.HeaderID;
+
+                order.Status = OrderStatus.Processing; // Veya Completed, iş akışına göre
+
+                _logger.LogInformation("Store Order {OrderId} synced successfully. DocNum: {DocNum}",
+                    order.Id, result.Data?.DocumentNumber);
+            }
+            else
+            {
+                order.LastNebimSyncError = result.Message;
+                order.LastNebimSyncAt = DateTime.UtcNow;
+                _logger.LogError("Store Order sync failed: {Error}", result.Message);
+            }
+
+            await _context.SaveChangesAsync();
+
+            // 4. Cevabı Dön
+            return new NebimOrderResponseDto(
+                result.Success,
+                result.Message,
+                result.Data?.DocumentNumber,
+                result.Data?.HeaderID,
+                result.Success ? null : new List<string> { result.Message ?? "Hata" }
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during store order sync for OrderId: {OrderId}", order.Id);
+
+            order.LastNebimSyncError = ex.Message;
+            order.LastNebimSyncAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            return new NebimOrderResponseDto(false, ex.Message, null, null, new List<string> { ex.Message });
+        }
+    }
     // Helper Methods
     private bool IsValidStatusTransition(OrderStatus currentStatus, OrderStatus newStatus)
     {

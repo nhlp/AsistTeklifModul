@@ -31,7 +31,15 @@ public interface INebimV3Service
 
     Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeTransactionAsync(NebimChequeTransactionRequest request);
 
+    Task<List<ProductAutocompleteDto>> GetProductsByContractCriteriaAsync(List<ProductContractCriteriaDto> criteriaList, string searchTerm = "", string warehouseCode = "1-1-1");
+    Task<NebimApiResponse<NebimStoreOrderResponse>> CreateStoreOrderAsync(NebimStoreOrderRequest request);
+
+    Task<List<NebimCustomerDto>> SearchNebimCustomersAsync(string searchTerm);
+    Task<List<NebimWarehouseDto>> GetCustomerWarehousesAsync(string currAccCode);
+
     // === Test Metodu ===
     Task<string> SendRawJsonToNebimAsync(Dictionary<string, object> payload);
+
+    
 
 }

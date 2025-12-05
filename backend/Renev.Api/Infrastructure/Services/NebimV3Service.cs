@@ -207,8 +207,7 @@ public class NebimV3Service : INebimV3Service
         }
     }
 
-    // Services/NebimV3Service.cs dosyasına eklenecek
-    public async Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeTransactionAsync(NebimChequeTransactionRequest request)
+      public async Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeTransactionAsync(NebimChequeTransactionRequest request)
     {
         var sessionId = await GetSessionIdAsync();
         if (string.IsNullOrEmpty(sessionId))
@@ -1000,12 +999,18 @@ public class NebimV3Service : INebimV3Service
             }
 
             return response.Data.Select(data => new ProductAutocompleteDto(
-                GetStringValue(data, "ItemCode"),
-                BuildDisplayName(data),
-                GetStringValue(data, "ProductAtt01Desc"), // Brand
-                GetStringValue(data, "ProductHierarchyLevel01"), // Category
-                GetIntValue(data, "ItemDimTypeCode") > 0 // HasVariants
-            )).ToList();
+             GetStringValue(data, "ItemCode"),
+             BuildDisplayName(data),
+             GetStringValue(data, "ProductAtt01Desc"), // Brand
+             GetStringValue(data, "ProductHierarchyLevel01"), // Category
+             GetIntValue(data, "ItemDimTypeCode") > 0,
+             0, // StockQty (Bu metod stok dönmüyor)
+             0, // SalePrice (Bu metod fiyat dönmüyor)
+
+             // --- EKLENEN KISIM ---
+             GetStringValue(data, "ProductAtt01"), // ProductGroupCode
+             GetStringValue(data, "ProductAtt05")  // ModelCode
+         )).ToList();
         }
         catch (Exception ex)
         {
@@ -1098,6 +1103,108 @@ public class NebimV3Service : INebimV3Service
             _logger.LogError(ex, "Exception during Nebim RunProc");
             return new NebimGenericResponseDto(false, ex.Message, null);
         }
+    }
+
+    // Nebimde müşteri arama
+
+    // NebimV3Service.cs içindeki SearchNebimCustomersAsync metodunu bununla değiştir:
+
+    public async Task<List<NebimCustomerDto>> SearchNebimCustomersAsync(string searchTerm)
+    {
+        // 1. Parametre kontrolü
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            return new List<NebimCustomerDto>();
+        }
+
+        // 2. Prosedür isteğini hazırla
+        // SQL tarafında SP adını ne koyduysan aynısı olmalı (örn: sp_Renev_CustomerSearch)
+        var procRequest = new NebimProcedureRequestDto(
+            "sp_Renev_CustomerSearch",
+            new Dictionary<string, object>
+            {
+            { "Search", searchTerm }
+            }
+        );
+
+        // 3. Mevcut RunProcedureAsync metodunu çağır (Session yönetimi vs. orada zaten var)
+        var response = await RunProcedureAsync(procRequest);
+
+        // 4. Yanıtı Kontrol Et
+        if (!response.Success || response.Data == null)
+        {
+            _logger.LogWarning("Customer search returned no data or failed. Message: {Message}", response.Message);
+            return new List<NebimCustomerDto>();
+        }
+
+        // 5. Yanıtı (Dictionary) senin DTO'na çevir
+        // Helper metodlarını (GetStringValue, GetDecimal vb.) kullanarak güvenli dönüşüm yapıyoruz.
+        var customers = response.Data.Select(row => new NebimCustomerDto
+        {
+            CurrAccCode = GetStringValue(row, "CurrAccCode"),
+            CurrAccDescription = GetStringValue(row, "CurrAccDescription"),
+            OfficeCode = GetStringValue(row, "OfficeCode"),
+            CreditLimit = GetDecimalValue(row, "CreditLimit") 
+        }).ToList();
+
+        _logger.LogInformation("Customer search found {Count} records via Nebim Integrator.", customers.Count);
+
+        return customers;
+    }
+    private decimal GetDecimalValue(Dictionary<string, object?> data, string key)
+    {
+        if (data.TryGetValue(key, out var value))
+        {
+            return value switch
+            {
+                decimal decValue => decValue,
+                double dblValue => (decimal)dblValue,
+                int intValue => (decimal)intValue,
+                string strValue when decimal.TryParse(strValue, out var parsed) => parsed,
+                _ => 0m
+            };
+        }
+        return 0m;
+    }
+    // 2. Müşteriye Ait Depoları Çekme
+    public async Task<List<NebimWarehouseDto>> GetCustomerWarehousesAsync(string currAccCode)
+    {
+        // 1. Parametre kontrolü
+        if (string.IsNullOrWhiteSpace(currAccCode))
+        {
+            return new List<NebimWarehouseDto>();
+        }
+
+        // 2. Prosedür isteğini hazırla
+        var procRequest = new NebimProcedureRequestDto(
+            "sp_Renev_GetCustomerWarehouses", // SQL'de oluşturduğun SP adı
+            new Dictionary<string, object>
+            {
+            { "CurrAccCode", currAccCode }
+            }
+        );
+
+        // 3. Integrator servisine istek at
+        var response = await RunProcedureAsync(procRequest);
+
+        // 4. Hata kontrolü
+        if (!response.Success || response.Data == null)
+        {
+            _logger.LogWarning("Warehouse fetch returned no data or failed. Message: {Message}", response.Message);
+            return new List<NebimWarehouseDto>();
+        }
+
+        // 5. Gelen veriyi DTO'ya çevir
+        var warehouses = response.Data.Select(row => new NebimWarehouseDto
+        {
+            WarehouseCode = GetStringValue(row, "WarehouseCode"),
+            WarehouseDescription = GetStringValue(row, "WarehouseDescription")
+            // SQL'de ISNULL kullandığımız için burada ekstra kontrol yapmaya gerek kalmadı
+        }).ToList();
+
+        _logger.LogInformation("Fetched {Count} warehouses for customer {Customer}", warehouses.Count, currAccCode);
+
+        return warehouses;
     }
 
     // ============= FATURA / SİPARİŞ METODLARI =============
@@ -1228,6 +1335,167 @@ public class NebimV3Service : INebimV3Service
         {
             _logger.LogError(ex, "Error fetching postal addresses for customer {CurrAccCode}", currAccCode);
             return addresses;
+        }
+    }
+
+    // 1. SÖZLEŞME KRİTERLERİNE GÖRE ÜRÜN ÇEKME (INTEGRATOR METHOD)
+    public async Task<List<ProductAutocompleteDto>> GetProductsByContractCriteriaAsync(List<ProductContractCriteriaDto> criteriaList, string searchTerm = "", string warehouseCode = "1-1-1")
+    {
+        // LOG BAŞLANGIÇ
+        _logger.LogInformation(">>> GetProductsByContractCriteriaAsync STARTED <<<");
+        _logger.LogInformation("Parameters -> SearchTerm: '{Search}', Warehouse: '{Wh}', CriteriaCount: {Count}",
+            searchTerm, warehouseCode, criteriaList?.Count ?? 0);
+
+        // 1. Validasyon
+        if (criteriaList == null || !criteriaList.Any())
+        {
+            _logger.LogWarning("CriteriaList is empty or null. Returning empty list.");
+            return new List<ProductAutocompleteDto>();
+        }
+
+        // 2. JSON Serialize
+        var jsonCriteria = JsonSerializer.Serialize(criteriaList);
+
+        // JSON verisinin doğru oluştuğundan emin olmak için logluyoruz
+        _logger.LogDebug("Serialized Criteria JSON: {Json}", jsonCriteria);
+
+        // 3. Prosedür İsteğini Hazırla
+        var procRequest = new NebimProcedureRequestDto(
+            "sp_Renev_GetProductsByContract",
+            new Dictionary<string, object>
+            {
+            { "CriteriaJson", jsonCriteria },
+            { "Search", searchTerm ?? "" },
+            { "WarehouseCode", warehouseCode }
+            }
+        );
+
+        // 4. İstek At
+        _logger.LogInformation("Calling RunProcedureAsync for sp_Renev_GetProductsByContract...");
+        var response = await RunProcedureAsync(procRequest);
+
+        // Yanıt Kontrolü ve Detaylı Hata Loglama
+        if (!response.Success)
+        {
+            _logger.LogError("!!! NEBIM SP ERROR !!!");
+            _logger.LogError("Message: {Message}", response.Message);
+
+            // Eğer data null değilse ama success false ise datayı da görelim (nadir durum)
+            if (response.Data != null)
+            {
+                _logger.LogError("Partial Data content: {Data}", JsonSerializer.Serialize(response.Data));
+            }
+
+            return new List<ProductAutocompleteDto>();
+        }
+
+        if (response.Data == null)
+        {
+            _logger.LogWarning("Nebim response was Success=true but Data is NULL.");
+            return new List<ProductAutocompleteDto>();
+        }
+
+        _logger.LogInformation("Nebim SP returned {RowCount} rows. Starting mapping...", response.Data.Count);
+
+        // 5. Mapping (Try-Catch ekliyoruz ki mapping hatası olursa anlayalım)
+        var products = new List<ProductAutocompleteDto>();
+
+        try
+        {
+            products = response.Data.Select(row => new ProductAutocompleteDto(
+                GetStringValue(row, "ItemCode"),
+                GetStringValue(row, "ItemDescription"),
+                GetStringValue(row, "ProductAtt01Desc"),
+                GetStringValue(row, "ProductHierarchyLevel01"),
+                GetIntValue(row, "ItemDimTypeCode") > 0,
+                GetDecimalValue(row, "StockQty"),
+                GetDecimalValue(row, "SalePrice"),
+                GetStringValue(row, "ProductAtt01"),
+                GetStringValue(row, "ProductAtt05"),
+                GetStringValue(row, "Barcode")
+            )).ToList();
+
+            _logger.LogInformation("Mapping completed successfully. Returning {Count} products.", products.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "!!! MAPPING ERROR !!! Error while converting Nebim Dictionary to ProductAutocompleteDto.");
+            // İlk satırı loglayıp hangi veride patladığını görelim
+            if (response.Data.Any())
+            {
+                _logger.LogError("Sample Row Data: {Row}", JsonSerializer.Serialize(response.Data.First()));
+            }
+            throw; // Hatayı yukarı fırlat veya boş liste dön
+        }
+
+        return products;
+    }
+
+    // Helper for DataReader 
+    private string GetStringValueFromReader(SqlDataReader reader, string colName)
+    {
+        return reader.IsDBNull(reader.GetOrdinal(colName)) ? "" : reader.GetString(reader.GetOrdinal(colName));
+    }
+    private int GetIntValueFromReader(SqlDataReader reader, string colName)
+    {
+        return reader.IsDBNull(reader.GetOrdinal(colName)) ? 0 : reader.GetByte(reader.GetOrdinal(colName)); // ItemDimTypeCode genelde tinyint(byte) olur
+    }
+
+
+    // 2. MAĞAZA SİPARİŞİ (MODEL 11) GÖNDERME
+    public async Task<NebimApiResponse<NebimStoreOrderResponse>> CreateStoreOrderAsync(NebimStoreOrderRequest request)
+    {
+        var sessionId = await GetSessionIdAsync();
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return new NebimApiResponse<NebimStoreOrderResponse> { Success = false, Message = "Nebim V3 oturumu açılamadı." };
+        }
+
+        var client = _httpClientFactory.CreateClient("NebimV3Client");
+        try
+        {
+            var jsonOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+            var jsonPayload = JsonSerializer.Serialize(request, jsonOptions);
+
+            _logger.LogInformation("Sending Store Order (Model 11). Payload: {Payload}", jsonPayload);
+
+            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            var url = $"/(S({sessionId}))/IntegratorService/POST";
+
+            var response = await client.PostAsync(url, content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new NebimApiResponse<NebimStoreOrderResponse>
+                {
+                    Success = false,
+                    Message = $"HTTP {response.StatusCode}: {responseContent}",
+                    RawResponse = responseContent
+                };
+            }
+
+            // JSON Parse
+            var jsonResponse = JsonSerializer.Deserialize<JsonElement>(responseContent);
+
+            // Başarılıysa HeaderID ve DocumentNumber döner
+            string? headerId = null;
+            if (jsonResponse.TryGetProperty("HeaderID", out var headerIdEl)) headerId = headerIdEl.GetString();
+
+            string? docNum = null;
+            if (jsonResponse.TryGetProperty("DocumentNumber", out var docNumEl)) docNum = docNumEl.GetString();
+
+            return new NebimApiResponse<NebimStoreOrderResponse>
+            {
+                Success = true,
+                Message = "Mağaza siparişi başarıyla oluşturuldu.",
+                Data = new NebimStoreOrderResponse { HeaderID = headerId, DocumentNumber = docNum }
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during store order creation");
+            return new NebimApiResponse<NebimStoreOrderResponse> { Success = false, Message = ex.Message };
         }
     }
 

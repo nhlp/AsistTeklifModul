@@ -72,11 +72,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     };
 
     const menuItems: MenuItem[] = [
-             {
+/*              {
             text: 'Audit Loglar',
             path: '/audit-logs',
             icon: <ListAltIcon />
-        },
+        }, */
         {
             text: 'Ana Sayfa',
             path: '/',
@@ -90,8 +90,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                 { text: 'Yeni Müşteri', path: '/customers/create', icon: <PersonAdd /> },
                 { text: 'Yeni Müşteri Adayı', path: '/customers/prospects/create', icon: <PersonAdd /> },
 
-                { text: 'Müşteri Profilleri', path: '/customers/profiles', icon: <Person /> },
-                { text: 'Müşteri Raporları', path: '/customers/reports', icon: <Assessment /> }
+            /*     { text: 'Müşteri Profilleri', path: '/customers/profiles', icon: <Person /> },
+                { text: 'Müşteri Raporları', path: '/customers/reports', icon: <Assessment /> } */
             ]
         },
             {
@@ -120,12 +120,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             subItems: [
                 { text: 'Sipariş Listesi', path: '/orders', icon: <ShoppingBag /> },
                 { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart /> },
-                { text: 'Sipariş Yazdır', path: '/orders/new', icon: <Print /> },
+      /*           { text: 'Sipariş Yazdır', path: '/orders/new', icon: <Print /> },
                 { text: 'Sipariş Raporları', path: '/orders/reports', icon: <Assessment /> },
-                { text: 'Kargo Takibi', path: '/orders/shipping', icon: <LocalShipping /> }
+                { text: 'Kargo Takibi', path: '/orders/shipping', icon: <LocalShipping /> } */
             ]
         },
-        {
+     /*    {
             text: 'Tahsilat',
             icon: <Inventory />,
             subItems: [
@@ -133,15 +133,15 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                 { text: 'Ödeme Listesi', path: '/inventory/stock', icon: <CalendarMonth /> },
                 { text: 'Ödeme Onayla', path: '/inventory/categories', icon: <Save /> }
             ]
-        },
-        {
+        }, */
+      /*   {
             text: 'Kullanıcı',
             icon: <Settings />,
             subItems: [
                 { text: 'Kullanıcı Oluştur', path: '/settings/user', icon: <AccountCircle /> },
                 { text: 'Yetki', path: '/settings/security', icon: <Security /> },
             ]
-        }
+        } */
     ];
 
     const isMenuItemActive = (item: MenuItem): boolean => {

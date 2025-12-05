@@ -47,6 +47,22 @@ export const ThemeContextProvider: React.FC<ThemeContextProviderProps> = ({ chil
     useEffect(() => {
         localStorage.setItem('themeMode', mode);
     }, [mode]);
+    
+    // 🔥 YENİ: HTML ve Body elementlerine dark-mode class'ı ekle/kaldır
+    useEffect(() => {
+        const root = document.documentElement; // <html>
+        const body = document.body; // <body>
+        
+        if (mode === 'dark') {
+            root.classList.add('dark-mode');
+            body.classList.add('dark-mode');
+            root.setAttribute('data-theme', 'dark');
+        } else {
+            root.classList.remove('dark-mode');
+            body.classList.remove('dark-mode');
+            root.setAttribute('data-theme', 'light');
+        }
+    }, [mode]);
 
     const toggleTheme = () => {
         setMode(prevMode => prevMode === 'light' ? 'dark' : 'light');

@@ -709,6 +709,10 @@ namespace Renev.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("CustomerWarehouseCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
@@ -742,6 +746,9 @@ namespace Renev.Api.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsCreditSale")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -756,6 +763,9 @@ namespace Renev.Api.Migrations
 
                     b.Property<string>("LastNebimSyncError")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("NebimModelType")
+                        .HasColumnType("int");
 
                     b.Property<string>("NebimOrderId")
                         .HasMaxLength(50)

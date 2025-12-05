@@ -82,7 +82,27 @@ public record ContractDetailDto(
     string? UpdatedBy,
     List<ContractLineDto> ContractLines
 );
+public record ContractStoreListItemDto(
+    Guid Id,
+    string? ContractNumber,
+    string? QuoteNumber,
+    string CustomerCode,
+    string CustomerName,
 
+    DateTime ContractDate,
+    DateTime? EndDate,
+    string CurrencyCode,
+    decimal TotalAmount,
+    decimal PaidAmount,
+    decimal RemainingAmount,
+    ContractStatus Status,
+    bool IsPaymentDocumentEntered,
+    bool IsConvertedToOrder,
+    int ConvertedOrderCount,
+    int LineCount,
+    DateTime CreatedAt,
+    List<ContractLineDto> ContractLines
+);
 public record ContractListItemDto(
     Guid Id,
     string? ContractNumber,
@@ -128,7 +148,7 @@ public record ContractSearchFilterDto(
 );
 
 public record ContractSearchResultDto(
-    List<ContractListItemDto> Contracts,
+    List<ContractStoreListItemDto> Contracts,
     int TotalCount,
     int Skip,
     int Take,

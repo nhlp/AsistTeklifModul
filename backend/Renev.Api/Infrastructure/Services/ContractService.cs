@@ -24,6 +24,7 @@ public interface IContractService
     Task<ContractDetailDto> GetContractByQuoteIdAsync(Guid quoteId);
     Task<List<BankListItemDto>> GetBankListAsync();
     Task<List<BankBranchListItemDto>> GetBankBranchesAsync(string bankCode);
+    Task<List<ContractStoreListItemDto>> GetActiveContractsByCustomerAsync(string customerCode);
 
     /// <summary>
     /// Ödeme kaydı ve dosyalarını tek seferde oluşturan yeni metod
@@ -1233,17 +1234,16 @@ public class ContractService : IContractService
     );
     }
 
-    private ContractListItemDto MapToContractListItemDto(CustomerContract contract)
+    private ContractStoreListItemDto MapToContractListItemDto(CustomerContract contract)
     {
-        // NOT: Bu metod artık Include(c => c.PaymentDocuments) gerektirir veya
-        // Mapleme sorgu içinde (Select) yapılmalıdır.
+
         var totalPaid = contract.PaymentDocuments
                               .Where(p => !p.IsDeleted)
                               .Sum(p => p.PaidAmount);
         var remainingAmount = contract.TotalAmount - totalPaid;
         bool isPaymentEntered = totalPaid > 0;
 
-        return new ContractListItemDto(
+        return new ContractStoreListItemDto(
             contract.Id,
             contract.ContractNumber,
             contract.QuoteNumber,
@@ -1260,7 +1260,24 @@ public class ContractService : IContractService
             contract.IsConvertedToOrder,
             contract.ConvertedOrderCount,
             contract.ContractLines.Count,
-            contract.CreatedAt
+            contract.CreatedAt,
+            contract.ContractLines.Select(MapToContractLineDto).ToList()
         );
+    }
+
+
+    public async Task<List<ContractStoreListItemDto>> GetActiveContractsByCustomerAsync(string customerCode)
+    {
+        var contracts = await _context.CustomerContracts
+            .Include(c => c.ContractLines)
+            .Where(c => c.CustomerCode == customerCode
+                        && !c.IsDeleted
+                        && c.Status == ContractStatus.Active 
+                  )
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+
+     
+        return contracts.Select(MapToContractListItemDto).ToList();
     }
 }

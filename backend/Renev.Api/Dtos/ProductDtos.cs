@@ -119,13 +119,23 @@ public record ProductSearchResponseDto(
 
 // Autocomplete için basit ürün DTO
 public record ProductAutocompleteDto(
-    string ProductCode,
-    string DisplayName, // "ProductCode - ProductDescription - Brand" formatında
-    string? Brand,
-    string? Category,
-    bool HasVariants
+    string ItemCode,
+    string ItemDescription,
+    string Brand,
+    string Category,
+    bool HasVariants,
+    decimal StockQty,
+    decimal SalePrice,
+    // --- YENİ EKLENEN ALANLAR ---
+    string ProductGroupCode, // SQL'den gelen ProductAtt01
+    string ModelCode ,        // SQL'den gelen ProductAtt05
+    string Barcode = ""
 );
-
+public class ProductContractCriteriaDto
+{
+    public string Group { get; set; }
+    public string Model { get; set; }
+}
 
 // ProductDtos.cs - Sona eklenecek
 

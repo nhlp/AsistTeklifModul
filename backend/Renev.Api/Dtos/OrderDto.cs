@@ -76,7 +76,11 @@ public record CreateOrderDto(
     // Sözleşme referansı
     Guid? ContractId,
     string? ContractNumber,
-    [Required] List<CreateOrderLineDto> OrderLines
+    [Required] List<CreateOrderLineDto> OrderLines,
+
+    int NebimModelType = 5, // Varsayılan 5, Konsinye 11 Frontendden
+    string? CustomerWarehouseCode = null,
+    bool IsCreditSale = false
 )
 {
     public bool IsValid() => OrderLines != null && OrderLines.Count > 0;

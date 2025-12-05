@@ -718,13 +718,14 @@ const styles = useMemo(() => ({
       width: '100%',
       padding: '12px 14px',
       fontSize: '15px',
-      border: '2px solid #e5e7eb',
+      border: `2px solid ${theme.palette.mode === 'dark' ? '#424242' : '#e5e7eb'}`,
       borderRadius: '8px',
       backgroundColor: theme.palette.background.paper,
       color: theme.palette.text.primary,    
       outline: 'none',
       boxSizing: 'border-box',
-      transition: 'all 0.2s ease'
+      transition: 'all 0.2s ease',
+      colorScheme: theme.palette.mode
     } as React.CSSProperties,
 
 
@@ -736,7 +737,7 @@ const styles = useMemo(() => ({
       borderStyle: 'solid',
       borderColor: '#e5e7eb',
       borderRadius: '8px',
-      backgroundColor: '#ffffff',
+      backgroundColor: theme.palette.background.paper,
       color: '#212529',
       outline: 'none',
       boxSizing: 'border-box',
@@ -771,7 +772,7 @@ const styles = useMemo(() => ({
       width: '100%',
       padding: '12px 14px',
       fontSize: '15px',
-      border: '2px solid #e5e7eb',
+  border: `2px solid ${theme.palette.mode === 'dark' ? '#424242' : '#e5e7eb'}`,
       borderRadius: '8px',
    backgroundColor: theme.palette.background.paper, 
    color: theme.palette.text.primary,
@@ -1070,7 +1071,7 @@ tdInput: {
             <label style={styles.label}>Vergi Durumu</label>
             <div style={{
               ...styles.input,
-              backgroundColor: '#e9ecef',
+              backgroundColor: theme.palette.background.paper,
               color: '#495057',
               fontWeight: '600'
             }}>
@@ -1142,7 +1143,7 @@ tdInput: {
         <h3 style={styles.sectionTitle}>3. Ürün Ekle</h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
-          <ThemeProvider theme={lightTheme}>
+          
             <div>
               <ProductGroupSelector
                 value={newLineProductGroupCode}
@@ -1163,7 +1164,7 @@ tdInput: {
                 required
               />
             </div>
-          </ThemeProvider>
+         
         </div>
 
         <div style={styles.grid5}>
@@ -1621,8 +1622,9 @@ tdInput: {
       <div style={{
         marginTop: '30px',
         padding: '24px',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e9ecef',
+     backgroundColor: theme.palette.background.paper,
+      borderTop: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
+  border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
         borderRadius: '12px',
         boxShadow: '0 -4px 12px rgba(0,0,0,0.05)',
         position: 'sticky',
