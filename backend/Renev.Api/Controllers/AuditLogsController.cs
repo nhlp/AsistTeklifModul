@@ -1,6 +1,7 @@
 ﻿// Controllers/AuditLogsController.cs
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Renev.Api.Domain.Constants;
 using Renev.Api.Dtos;
 using Renev.Api.Services;
 
@@ -8,8 +9,7 @@ namespace Renev.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[AllowAnonymous]
-//[Authorize(Roles = "Admin,Manager")] // Sadece admin ve manager görebilir
+[Authorize(Policy = Permissions.Auth.ViewRoles)]
 public class AuditLogsController : ControllerBase
 {
     private readonly IAuditService _auditService;
@@ -22,9 +22,12 @@ public class AuditLogsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAuditLogs([FromQuery] AuditLogFilterDto filter)
     {
-        var logs = await _auditService.GetAuditLogsAsync(filter);
 
-        var result = logs.Select(log => new AuditLogListItemDto(
+
+        var pagedResult = await _auditService.GetAuditLogsAsync(filter);
+
+        // Veriyi DTO'ya map'le
+        var mappedItems = pagedResult.Items.Select(log => new AuditLogListItemDto(
             log.Id,
             log.UserId,
             log.UserName,
@@ -38,21 +41,17 @@ public class AuditLogsController : ControllerBase
             log.CreatedAt,
             log.ExecutionTime,
             !string.IsNullOrEmpty(log.ErrorMessage)
-        ));
+        )).ToList();
 
-        return Ok(result);
+        // Hem veriyi hem toplam sayıyı dön
+        return Ok(new { items = mappedItems, totalCount = pagedResult.TotalCount });
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetAuditLogDetail(Guid id)
     {
-        var filter = new AuditLogFilterDto { Skip = 0, Take = 1 };
-        var logs = await _auditService.GetAuditLogsAsync(filter);
-        var log = logs.FirstOrDefault(l => l.Id == id);
-
-        if (log == null)
-            return NotFound();
-
+        var log = await _auditService.GetAuditLogByIdAsync(id);
+        if (log == null) return NotFound();
         return Ok(log);
     }
 }

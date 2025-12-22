@@ -1,4 +1,3 @@
-// Infrastructure/Persistence/RenevDbContext.cs
 using Microsoft.EntityFrameworkCore;
 using Renev.Api.Domain.Entities;
 
@@ -9,11 +8,16 @@ public class RenevDbContext : DbContext
     public RenevDbContext(DbContextOptions<RenevDbContext> options) : base(options)
     {
     }
-    public DbSet<Bank> Bank { get; set; } = null!;
-    public DbSet<BankBranch> BankBranch { get; set; } = null!;
+
+    // Auth & Identity Sets
     public DbSet<User> Users { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<RolePermission> RolePermissions { get; set; } // YENİ
+
+    // Domain Sets
+    public DbSet<Bank> Bank { get; set; } = null!;
+    public DbSet<BankBranch> BankBranch { get; set; } = null!;
     public DbSet<Customer> Customers { get; set; }
     public DbSet<CustomerAddress> CustomerAddresses { get; set; }
     public DbSet<CustomerCommunication> CustomerCommunications { get; set; }
@@ -37,59 +41,95 @@ public class RenevDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
- 
+
+        // ================= AUTHENTICATION CONFIGURATION =================
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.Property(e => e.Email).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Name).IsUnique();
+        });
+
+        // UserRole (Many-to-Many)
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.RoleId });
+
+            entity.HasOne(ur => ur.User)
+                  .WithMany(u => u.UserRoles)
+                  .HasForeignKey(ur => ur.UserId);
+
+            entity.HasOne(ur => ur.Role)
+                  .WithMany(r => r.UserRoles)
+                  .HasForeignKey(ur => ur.RoleId);
+        });
+
+        // RolePermission (YENİ CONFIG)
+        modelBuilder.Entity<RolePermission>(entity =>
+        {
+            // Kompozit Anahtar: Bir rol aynı izne birden fazla kez sahip olamaz
+            entity.HasKey(rp => new { rp.RoleId, rp.Permission });
+
+            entity.HasOne(rp => rp.Role)
+                  .WithMany(r => r.RolePermissions)
+                  .HasForeignKey(rp => rp.RoleId)
+                  .OnDelete(DeleteBehavior.Cascade); // Rol silinirse izinleri de silinsin
+        });
+
+        // ================= DOMAIN CONFIGURATION =================
+
         modelBuilder.Entity<Bank>()
-            .HasKey(b => b.BankCode); 
-                                     
+            .HasKey(b => b.BankCode);
 
         // Şube entity'si için yapılandırma
         modelBuilder.Entity<BankBranch>()
-            .HasKey(bb => bb.BankBranchID); // Identity kolonu PK
+            .HasKey(bb => bb.BankBranchID);
 
         modelBuilder.Entity<BankBranch>()
             .HasOne(bb => bb.Bank)
             .WithMany(b => b.Branches)
-            .HasForeignKey(bb => bb.BankCode); // Foreign Key
+            .HasForeignKey(bb => bb.BankCode);
 
-      
         modelBuilder.Entity<BankBranch>()
              .HasIndex(bb => new { bb.BankCode, bb.BankBranchCode })
              .IsUnique();
 
         modelBuilder.Entity<Customer>(entity =>
-           {
-               entity.ToTable("Customers");
-               entity.HasKey(e => e.Id);
+        {
+            entity.ToTable("Customers");
+            entity.HasKey(e => e.Id);
 
-               entity.HasIndex(e => e.CurrAccCode)
-                     .IsUnique()
-                     .HasFilter("[CurrAccCode] IS NOT NULL");
+            entity.HasIndex(e => e.CurrAccCode)
+                  .IsUnique()
+                  .HasFilter("[CurrAccCode] IS NOT NULL");
 
-               entity.HasIndex(e => e.Email);
-               entity.HasIndex(e => e.TaxNumber)
-                     .HasFilter("[TaxNumber] IS NOT NULL");
+            entity.HasIndex(e => e.Email);
+            entity.HasIndex(e => e.TaxNumber)
+                  .HasFilter("[TaxNumber] IS NOT NULL");
 
-               entity.Property(e => e.CreditLimit)
-                     .HasColumnType("decimal(18,2)");
+            entity.Property(e => e.CreditLimit)
+                  .HasColumnType("decimal(18,2)");
 
-               entity.HasKey(e => e.Id);
-               entity.Property(e => e.CurrAccCode).HasMaxLength(30);
+            entity.Property(e => e.CurrAccCode).HasMaxLength(30);
 
+            entity.HasMany(c => c.Addresses)
+                  .WithOne(a => a.Customer)
+                  .HasForeignKey(a => a.CustomerId)
+                  .OnDelete(DeleteBehavior.Cascade);
 
-               // YENİ: Customer ile Adresler arasındaki ilişki (1-Çok)
-               entity.HasMany(c => c.Addresses)
-                     .WithOne(a => a.Customer)
-                     .HasForeignKey(a => a.CustomerId)
-                     .OnDelete(DeleteBehavior.Cascade); // Müşteri silinince adresleri de sil
+            entity.HasMany(c => c.Communications)
+                  .WithOne(c => c.Customer)
+                  .HasForeignKey(c => c.CustomerId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
 
-               // YENİ: Customer ile İletişim Bilgileri arasındaki ilişki (1-Çok)
-               entity.HasMany(c => c.Communications)
-                     .WithOne(c => c.Customer)
-                     .HasForeignKey(c => c.CustomerId)
-                     .OnDelete(DeleteBehavior.Cascade); // Müşteri silinince iletişim bilgileri de sil
-
-           });
-        // CustomerAddress Configuration
         modelBuilder.Entity<CustomerAddress>(entity =>
         {
             entity.ToTable("CustomerAddresses");
@@ -103,7 +143,6 @@ public class RenevDbContext : DbContext
             entity.HasIndex(e => new { e.CustomerId, e.AddressTypeCode });
         });
 
-        // CustomerCommunication Configuration
         modelBuilder.Entity<CustomerCommunication>(entity =>
         {
             entity.ToTable("CustomerCommunications");
@@ -117,7 +156,6 @@ public class RenevDbContext : DbContext
             entity.HasIndex(e => new { e.CustomerId, e.CommunicationType });
         });
 
-        // OutboxMessage Configuration
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
             entity.ToTable("OutboxMessages");
@@ -130,58 +168,23 @@ public class RenevDbContext : DbContext
                   .HasFilter("[NextRetryAt] IS NOT NULL");
         });
 
-        modelBuilder.Entity<User>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.Email).IsUnique();
-            entity.Property(e => e.Email).HasMaxLength(100);
-        });
-
-
-        modelBuilder.Entity<Role>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.Name).IsUnique(); // Rol isimleri de benzersiz olmalı
-        });
-
-        modelBuilder.Entity<UserRole>(entity =>
-        {
-            // UserRole tablosu için birleşik birincil anahtar tanımlıyoruz.
-            // Yani, bir UserId ve RoleId kombinasyonu sadece bir kez var olabilir.
-            entity.HasKey(e => new { e.UserId, e.RoleId });
-
-            // İlişkileri tanımlıyoruz
-            entity.HasOne(ur => ur.User)
-                  .WithMany(u => u.UserRoles)
-                  .HasForeignKey(ur => ur.UserId);
-
-            entity.HasOne(ur => ur.Role)
-                  .WithMany(r => r.UserRoles)
-                  .HasForeignKey(ur => ur.RoleId);
-        });
         modelBuilder.Entity<Product>(entity =>
         {
             entity.ToTable("Products");
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ProductCode).IsUnique();
 
-            // ProductCode unique index
-            entity.HasIndex(e => e.ProductCode)
-                .IsUnique();
-
-            // Arama performansı için indexler
             entity.HasIndex(e => e.ProductDescription);
-            entity.HasIndex(e => e.ProductAtt01Desc); // Marka
-            entity.HasIndex(e => e.ProductHierarchyLevel01); // Ana kategori
+            entity.HasIndex(e => e.ProductAtt01Desc);
+            entity.HasIndex(e => e.ProductHierarchyLevel01);
             entity.HasIndex(e => e.ProductTypeCode);
             entity.HasIndex(e => e.ItemDimTypeCode);
             entity.HasIndex(e => e.IsBlocked);
             entity.HasIndex(e => e.LastUpdatedDate);
 
-            // Composite indexler - sık kullanılan filtre kombinasyonları
             entity.HasIndex(e => new { e.ProductTypeCode, e.IsBlocked });
             entity.HasIndex(e => new { e.ProductHierarchyLevel01, e.IsBlocked });
 
-            // String length kısıtlamaları
             entity.Property(e => e.ProductCode).HasMaxLength(30).IsRequired();
             entity.Property(e => e.ProductDescription).HasMaxLength(100);
             entity.Property(e => e.ProductAtt01Desc).HasMaxLength(100);
@@ -202,57 +205,45 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.ProductHierarchyLevel05).HasMaxLength(100);
             entity.Property(e => e.SrbDepo).HasMaxLength(50);
 
-            // Default values
             entity.Property(e => e.LocalCreatedAt).HasDefaultValueSql("GETUTCDATE()");
             entity.Property(e => e.LocalUpdatedAt).HasDefaultValueSql("GETUTCDATE()");
 
-            // One-to-Many ilişki: Product -> ProductVariants
             entity.HasMany(p => p.Variants)
                 .WithOne(v => v.Product)
                 .HasForeignKey(v => v.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ProductVariant Configuration
         modelBuilder.Entity<ProductVariant>(entity =>
         {
             entity.ToTable("ProductVariants");
             entity.HasKey(e => e.Id);
-
-            // Foreign Key index
             entity.HasIndex(e => e.ProductId);
 
-            // Variant kombinasyon index (ProductId + ColorCode + ItemDim1Code benzersiz olmalı)
             entity.HasIndex(e => new { e.ProductId, e.ColorCode, e.ItemDim1Code })
                 .IsUnique()
                 .HasFilter("[ColorCode] IS NOT NULL AND [ItemDim1Code] IS NOT NULL");
 
-            // Barcode index (eğer varsa benzersiz olmalı)
             entity.HasIndex(e => e.Barcode)
                 .IsUnique()
                 .HasFilter("[Barcode] IS NOT NULL");
 
-            // String length kısıtlamaları
             entity.Property(e => e.ColorCode).HasMaxLength(10);
             entity.Property(e => e.ColorDescription).HasMaxLength(50);
             entity.Property(e => e.ItemDim1Code).HasMaxLength(10);
             entity.Property(e => e.ItemDim2Code).HasMaxLength(10);
             entity.Property(e => e.Barcode).HasMaxLength(30);
 
-            // Decimal precision
-            entity.Property(e => e.Price)
-                .HasColumnType("decimal(18,2)");
-
-            // Default values
+            entity.Property(e => e.Price).HasColumnType("decimal(18,2)");
             entity.Property(e => e.LocalCreatedAt).HasDefaultValueSql("GETUTCDATE()");
             entity.Property(e => e.LocalUpdatedAt).HasDefaultValueSql("GETUTCDATE()");
 
-            // Foreign Key relationship
             entity.HasOne(v => v.Product)
                 .WithMany(p => p.Variants)
                 .HasForeignKey(v => v.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
         modelBuilder.Entity<Order>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -284,7 +275,6 @@ public class RenevDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ORDER LINE YAPILANDIRMASI
         modelBuilder.Entity<OrderLine>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -302,7 +292,9 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.AvailableStock).HasPrecision(18, 3);
             entity.Property(e => e.ReservedStock).HasPrecision(18, 3);
             entity.Property(e => e.MinPrice).HasPrecision(18, 2);
-        }); modelBuilder.Entity<Quote>(entity =>
+        });
+
+        modelBuilder.Entity<Quote>(entity =>
         {
             entity.ToTable("Quotes");
             entity.HasKey(e => e.Id);
@@ -315,7 +307,6 @@ public class RenevDbContext : DbContext
             entity.HasIndex(e => e.ModelCode);
             entity.HasIndex(e => e.IsConvertedToContract);
 
-            // Decimal precision
             entity.Property(e => e.GrossAmount).HasPrecision(18, 2);
             entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
             entity.Property(e => e.NetAmount).HasPrecision(18, 2);
@@ -323,7 +314,6 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
             entity.Property(e => e.DiscountRate).HasPrecision(5, 2);
 
-            // İlişkiler
             entity.HasOne(e => e.Customer)
                 .WithMany()
                 .HasForeignKey(e => e.CustomerId)
@@ -334,14 +324,12 @@ public class RenevDbContext : DbContext
                 .HasForeignKey(e => e.QuoteId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Teklif → Sözleşme (1-1)
             entity.HasOne(e => e.CustomerContract)
                 .WithOne(c => c.Quote)
                 .HasForeignKey<CustomerContract>(c => c.QuoteId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ========== YENİ: QUOTE LINE CONFIGURATION ==========
         modelBuilder.Entity<QuoteLine>(entity =>
         {
             entity.ToTable("QuoteLines");
@@ -359,22 +347,18 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
         });
 
-        // ========== YENİ: CUSTOMER CONTRACT CONFIGURATION ==========
         modelBuilder.Entity<CustomerContract>(entity =>
         {
             entity.ToTable("CustomerContracts");
             entity.HasKey(e => e.Id);
 
             entity.HasIndex(e => e.ContractNumber).IsUnique();
-            entity.HasIndex(e => e.QuoteId).IsUnique(); // Bir tekliften bir sözleşme
+            entity.HasIndex(e => e.QuoteId).IsUnique();
             entity.HasIndex(e => e.CustomerCode);
             entity.HasIndex(e => e.ContractDate);
             entity.HasIndex(e => e.Status);
-
-          
             entity.HasIndex(e => e.IsConvertedToOrder);
 
-            // Decimal precision
             entity.Property(e => e.GrossAmount).HasPrecision(18, 2);
             entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
             entity.Property(e => e.NetAmount).HasPrecision(18, 2);
@@ -382,8 +366,6 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
             entity.Property(e => e.DiscountRate).HasPrecision(5, 2);
 
-
-            // İlişkiler
             entity.HasOne(e => e.Customer)
                 .WithMany()
                 .HasForeignKey(e => e.CustomerId)
@@ -400,7 +382,6 @@ public class RenevDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ========== YENİ: CONTRACT LINE CONFIGURATION ==========
         modelBuilder.Entity<CustomerContractLine>(entity =>
         {
             entity.ToTable("CustomerContractLines");
@@ -408,6 +389,7 @@ public class RenevDbContext : DbContext
             entity.HasIndex(e => new { e.ContractId, e.LineNumber }).IsUnique();
             entity.HasIndex(e => e.ProductGroupCode);
             entity.HasIndex(e => e.ModelCode);
+
             entity.Property(e => e.Qty).HasPrecision(18, 3);
             entity.Property(e => e.RemainingQty).HasPrecision(18, 3);
             entity.Property(e => e.UsedQty).HasPrecision(18, 3);
@@ -421,66 +403,50 @@ public class RenevDbContext : DbContext
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
         });
 
-        // ========== YENİ: ITEM ATTRIBUTE DESC ==========
         modelBuilder.Entity<ItemAttributeDesc>(entity =>
         {
             entity.ToTable("cdItemAttributeDesc");
             entity.HasKey(e => e.RowGuid);
 
-            // Composite index: AttributeTypeCode + AttributeCode
             entity.HasIndex(e => new { e.AttributeTypeCode, e.AttributeCode });
             entity.HasIndex(e => e.AttributeTypeCode);
             entity.HasIndex(e => e.ItemTypeCode);
-
         });
 
-
-        // ========== YENİ: PAYMENT DOCUMENT CONFIGURATION ==========
         modelBuilder.Entity<PaymentDocument>(entity =>
         {
             entity.ToTable("PaymentDocuments");
-
             entity.HasKey(p => p.Id);
 
-            // İndeksler
             entity.HasIndex(p => p.ContractId);
             entity.HasIndex(p => p.PaymentDocumentNumber);
             entity.HasIndex(p => p.CreatedAt);
 
-            // CustomerContract ilişkisi
             entity.HasOne(p => p.Contract)
-                .WithMany(c => c.PaymentDocuments) // CustomerContract'ta PaymentDocuments listesi olmalı
+                .WithMany(c => c.PaymentDocuments)
                 .HasForeignKey(p => p.ContractId)
-                .OnDelete(DeleteBehavior.Restrict); // Sözleşme silinirse ödeme kaydı silinmesin
+                .OnDelete(DeleteBehavior.Restrict);
 
-            // Decimal precision
             entity.Property(p => p.PaidAmount)
                 .HasPrecision(18, 2);
 
-            // Query Filter - Soft delete
             entity.HasQueryFilter(p => !p.IsDeleted);
         });
 
-        // ========== YENİ: PAYMENT DOCUMENT FILE CONFIGURATION ==========
         modelBuilder.Entity<PaymentDocumentFile>(entity =>
         {
             entity.ToTable("PaymentDocumentFiles");
-
             entity.HasKey(f => f.Id);
 
-            // İndeksler
             entity.HasIndex(f => f.PaymentDocumentId);
             entity.HasIndex(f => f.StoredFileName).IsUnique();
 
-            // PaymentDocument ilişkisi
             entity.HasOne(f => f.PaymentDocument)
-                .WithMany(p => p.Files) // PaymentDocument'ta Files listesi olmalı
+                .WithMany(p => p.Files)
                 .HasForeignKey(f => f.PaymentDocumentId)
-                .OnDelete(DeleteBehavior.Cascade); // Ödeme kaydı silinirse dosyalar da silinsin
+                .OnDelete(DeleteBehavior.Cascade);
 
-            // Query Filter - Soft delete
             entity.HasQueryFilter(f => !f.IsDeleted);
         });
-
-    } 
+    }
 }

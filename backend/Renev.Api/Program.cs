@@ -45,6 +45,8 @@ try
         options.AddPolicy("AllowReactApp", policy =>
         {
             policy.WithOrigins(
+                "http://78.135.64.145:3000",
+                "https://78.135.64.145:3000",
                     "http://localhost:3000",
                     "https://localhost:3000",
                     "http://localhost:3001",  
@@ -159,7 +161,20 @@ try
             };
         });
 
-    builder.Services.AddAuthorization();
+    // YENİ: Dinamik Policy Kaydı
+    builder.Services.AddAuthorization(options =>
+    {
+        // Permissions sınıfındaki tüm yetkileri çek
+        var permissions = Renev.Api.Domain.Constants.Permissions.GetAllPermissions();
+
+        foreach (var permission in permissions)
+        {
+            // Her permission string'i için aynı isimde bir Policy oluşturuyoruz.
+            // Bu policy, kullanıcının token'ında "permission" claim'i olarak o değere sahip olmasını şart koşar.
+            options.AddPolicy(permission, policy =>
+                policy.RequireClaim("permission", permission));
+        }
+    });
     builder.Services.AddMemoryCache();
     // Uygulama ayarları + Outbox
     builder.Services.Configure<NebimV3Settings>(builder.Configuration.GetSection(NebimV3Settings.SectionName));
@@ -337,25 +352,77 @@ finally
 }
 
 // ================== Seed method ==================
+// Program.cs dosyasının en altındaki SeedDatabase metodu
 static async Task SeedDatabase(RenevDbContext context)
 {
     try
     {
-        if (!await context.Users.AnyAsync(u => u.Email == "admin@renev.local"))
+        // 1. Admin Rolü
+        var adminRole = await context.Roles
+            .Include(r => r.RolePermissions)
+            .FirstOrDefaultAsync(r => r.Name == "Admin");
+
+        if (adminRole == null)
         {
-            var adminUser = new Renev.Api.Domain.Entities.User
+            adminRole = new Renev.Api.Domain.Entities.Role { Name = "Admin" };
+            await context.Roles.AddAsync(adminRole);
+            await context.SaveChangesAsync();
+        }
+
+        // 2. Yetkileri Güncelle
+        var allPermissions = Renev.Api.Domain.Constants.Permissions.GetAllPermissions();
+        var existingPermissions = adminRole.RolePermissions.Select(p => p.Permission).ToList();
+        var newPermissions = allPermissions.Except(existingPermissions).ToList();
+
+        if (newPermissions.Any())
+        {
+            foreach (var perm in newPermissions)
+            {
+                context.RolePermissions.Add(new Renev.Api.Domain.Entities.RolePermission
+                {
+                    RoleId = adminRole.Id,
+                    Permission = perm
+                });
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // 3. Admin Kullanıcısı (GÜNCELLENMİŞ KISIM)
+        var adminUser = await context.Users.FirstOrDefaultAsync(u => u.Email == "admin@renev.local");
+
+        if (adminUser == null)
+        {
+            // Yoksa oluştur
+            adminUser = new Renev.Api.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 UserName = "admin",
                 Email = "admin@renev.local",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"), // Şifre: Admin123!
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
             };
-
             await context.Users.AddAsync(adminUser);
             await context.SaveChangesAsync();
-            Log.Information("Admin user seeded successfully");
+
+            await context.UserRoles.AddAsync(new Renev.Api.Domain.Entities.UserRole
+            {
+                UserId = adminUser.Id,
+                RoleId = adminRole.Id
+            });
+            await context.SaveChangesAsync();
+            Log.Information("Admin user created.");
+        }
+        else
+        {
+            // === KURTARMA KODU BAŞLANGICI ===
+            // Kullanıcı varsa bile şifresini zorla sıfırla.
+            // Sisteme girdikten sonra bu bloğu silebilirsin.
+            adminUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!");
+            adminUser.IsActive = true;
+            await context.SaveChangesAsync();
+            Log.Information("Admin password RESET to 'Admin123!'.");
+            // === KURTARMA KODU SONU ===
         }
     }
     catch (Exception ex)

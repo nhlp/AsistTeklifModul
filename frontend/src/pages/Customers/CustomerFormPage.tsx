@@ -1,59 +1,47 @@
-// src/pages/CustomersFormPage.tsx - Mevcut backend yapısıyla uyumlu
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     Box, Typography, TextField, Button, CircularProgress,
-    Paper, Alert, Container, IconButton, Stack, Select, MenuItem, 
-    InputLabel, FormControl, Card, CardContent
+    Paper, Alert, Container, IconButton, Stack, Select, MenuItem,
+    InputLabel, FormControl, Card, CardContent, Grid, Divider, useTheme, useMediaQuery
 } from '@mui/material';
 import { SelectChangeEvent } from '@mui/material/Select';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import ContactMailIcon from '@mui/icons-material/ContactMail';
+import SaveIcon from '@mui/icons-material/Save';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import api from '../../api/apiClient';
 import TaxOfficeAutocomplete from '../../components/TaxOfficeAutocomplete';
 
-// --- Prop Tipi Tanımı ---
+// --- Prop ve Interface Tanımları (Aynen korundu) ---
 interface CustomerFormPageProps {
     isProspectCreateMode?: boolean;
 }
 
-// --- Sabitler (Backend enum'larla aynı) ---
 const CustomerType = {
     ToptanMusteri: 0,
     Bayi: 1,
     KonsinyeBayi: 2,
     YurtDisiMusteri: 3,
     YurtDisiBayi: 4,
-  //  PerakendeMusteri: 100,
 } as const;
 
 const CommunicationType = {
-    Telefon: 1,
-    Fax: 2,
-    EPosta: 3,
-    EvTelefonu: 4,
-    IsTelefonu: 5,
-    IsMobilTelefonu: 6,
-    OzelMobilTelefonu: 7,
+    Telefon: 1, Fax: 2, EPosta: 3, EvTelefonu: 4, IsTelefonu: 5, IsMobilTelefonu: 6, OzelMobilTelefonu: 7,
 } as const;
 
-// Adres Tipi (Backend'deki string formatına uygun)
 const AddressType = {
-    EvAdresi: '1',
-    IsAdresi: '2',
-    MerkezOfis: '3',
+    EvAdresi: '1', IsAdresi: '2', MerkezOfis: '3',
 } as const;
 
-// Kullanıcı dostu etiketler
 const CustomerTypeLabels = {
     [CustomerType.ToptanMusteri]: 'Toptan Müşteri (Firma)',
     [CustomerType.Bayi]: 'Bayi',
     [CustomerType.KonsinyeBayi]: 'Konsinye Bayi',
     [CustomerType.YurtDisiMusteri]: 'Yurt Dışı Müşteri',
     [CustomerType.YurtDisiBayi]: 'Yurt Dışı Bayi',
-    //[CustomerType.PerakendeMusteri]: 'Perakende Müşteri (Gerçek Kişi)',
 } as const;
 
 const AddressTypeLabels = {
@@ -72,7 +60,6 @@ const CommunicationTypeLabels = {
     [CommunicationType.OzelMobilTelefonu]: 'Özel Mobil Telefonu',
 } as const;
 
-// --- DTO Arayüzleri (Backend ile aynı) ---
 interface FormCommunication {
     commAddress: string;
     communicationType: number;
@@ -102,10 +89,13 @@ interface CustomerFormData {
     isProspect: boolean;
 }
 
-// --- Component ---
 export default function CustomerFormPage({ isProspectCreateMode = false }: CustomerFormPageProps) {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const theme = useTheme();
+    // Mobilde miyiz kontrolü
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    
     const isEditMode = Boolean(id);
 
     const initialForm: CustomerFormData = {
@@ -123,24 +113,19 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
         isProspect: isProspectCreateMode,
     };
 
-    // --- State Tanımlamaları ---
     const [formData, setFormData] = useState<CustomerFormData>(initialForm);
     const [loading, setLoading] = useState(false);
     const [pageLoading, setPageLoading] = useState(isEditMode);
     const [error, setError] = useState<string | null>(null);
 
-    // --- State'ten Türetilen Değişkenler ---
     const isProspect = isEditMode ? formData.isProspect : isProspectCreateMode;
-   // const isRealPerson = formData.customerType === CustomerType.PerakendeMusteri;
-    
-    // Dinamik başlık ve buton metinleri
+
     const pageTitle = isEditMode
         ? (isProspect ? 'Müşteri Adayı Düzenle' : 'Müşteri Düzenle')
         : (isProspect ? 'Yeni Müşteri Adayı' : 'Yeni Müşteri');
 
-    const submitButtonText = isEditMode ? 'Güncelle' : (isProspect ? 'Adayı Kaydet' : 'Müşteriyi Kaydet');
+    const submitButtonText = isEditMode ? 'Güncelle' : 'Kaydet';
 
-    // --- Effect'ler ---
     useEffect(() => {
         if (!isEditMode) {
             setFormData(initialForm);
@@ -151,14 +136,11 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
 
     useEffect(() => {
         if (!isEditMode || !id) return;
-
         const fetchCustomer = async () => {
             setPageLoading(true);
-            setError(null);
             try {
                 const response = await api.get(`/api/customers/${id}`);
                 const customer = response.data;
-
                 setFormData({
                     currAccDescription: customer.currAccDescription || '',
                     customerType: customer.customerType || CustomerType.ToptanMusteri,
@@ -170,25 +152,18 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                     mersisNum: customer.mersisNum || '',
                     creditLimit: customer.creditLimit || 0,
                     isProspect: customer.isProspect || false,
-                    communications: customer.communications?.length > 0
-                        ? customer.communications
-                        : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
-                    addresses: customer.addresses?.length > 0
-                        ? customer.addresses
-                        : [{ address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '' }],
+                    communications: customer.communications?.length > 0 ? customer.communications : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
+                    addresses: customer.addresses?.length > 0 ? customer.addresses : [{ address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '' }],
                 });
             } catch (err: any) {
-                console.error('Müşteri yükleme hatası:', err);
                 setError('Müşteri bilgileri yüklenemedi.');
             } finally {
                 setPageLoading(false);
             }
         };
-
         fetchCustomer();
     }, [id, isEditMode]);
 
-    // --- Handler Fonksiyonları ---
     const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = event.target;
         const newValue = name === 'creditLimit' ? (Number(value) || 0) : value;
@@ -204,85 +179,45 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
         setFormData(prev => ({ ...prev, taxOffice: value }));
     };
 
-    // İletişim işleme fonksiyonları
+    // --- İletişim Fonksiyonları ---
     const handleCommunicationChange = (index: number, field: keyof FormCommunication, value: string | number) => {
         const updated = [...formData.communications];
         updated[index] = { ...updated[index], [field]: value };
         setFormData(prev => ({ ...prev, communications: updated }));
     };
-
     const handleAddCommunication = () => {
-        setFormData(prev => ({
-            ...prev,
-            communications: [
-                ...prev.communications,
-                { commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu },
-            ]
-        }));
+        setFormData(prev => ({ ...prev, communications: [...prev.communications, { commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu }] }));
     };
-
     const handleRemoveCommunication = (index: number) => {
         if (formData.communications.length > 1) {
-            setFormData(prev => ({
-                ...prev,
-                communications: prev.communications.filter((_, i) => i !== index),
-            }));
+            setFormData(prev => ({ ...prev, communications: prev.communications.filter((_, i) => i !== index) }));
         }
     };
 
-    // Adres işleme fonksiyonları
+    // --- Adres Fonksiyonları ---
     const handleAddressChange = (index: number, field: keyof FormAddress, value: string) => {
         const updated = [...formData.addresses];
         updated[index] = { ...updated[index], [field]: value };
         setFormData(prev => ({ ...prev, addresses: updated }));
     };
-
     const handleAddAddress = () => {
         setFormData(prev => ({
             ...prev,
-            addresses: [
-                ...prev.addresses,
-                { 
-                    address: '', 
-                    addressTypeCode: AddressType.IsAdresi, 
-                    cityCode: '', 
-                    countryCode: 'TR',
-                    stateCode: '',
-                    districtCode: ''
-                },
-            ]
+            addresses: [...prev.addresses, { address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '', countryCode: 'TR' }]
         }));
     };
-
     const handleRemoveAddress = (index: number) => {
         if (formData.addresses.length > 1) {
-            setFormData(prev => ({
-                ...prev,
-                addresses: prev.addresses.filter((_, i) => i !== index),
-            }));
+            setFormData(prev => ({ ...prev, addresses: prev.addresses.filter((_, i) => i !== index) }));
         }
     };
 
     const validateForm = () => {
-   
-            if (!formData.currAccDescription.trim()) {
-                setError('Firma unvanı zorunludur.');
-                return false;
-            }
-     
-
+        if (!formData.currAccDescription.trim()) { setError('Firma unvanı zorunludur.'); return false; }
         const hasValidCommunication = formData.communications.some(c => c.commAddress.trim());
-        if (!hasValidCommunication) {
-            setError('En az bir iletişim bilgisi (e-posta veya telefon) girilmelidir.');
-            return false;
-        }
-
+        if (!hasValidCommunication) { setError('En az bir iletişim bilgisi girilmelidir.'); return false; }
         const hasValidAddress = formData.addresses.some(a => a.address.trim());
-        if (!hasValidAddress) {
-            setError('En az bir adres bilgisi girilmelidir.');
-            return false;
-        }
-        
+        if (!hasValidAddress) { setError('En az bir adres bilgisi girilmelidir.'); return false; }
         setError(null);
         return true;
     };
@@ -290,330 +225,265 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!validateForm()) return;
-
         setLoading(true);
         setError(null);
-
         try {
-            // Backend'e uygun payload hazırla
             const payload = {
                 ...formData,
-                // Boş olan adres ve iletişim alanlarını filtrele
-                addresses: formData.addresses
-                    .filter(addr => addr.address.trim())
-                    .map(addr => ({
-                        address: addr.address.trim(),
-                        addressTypeCode: addr.addressTypeCode || '2',
-                        cityCode: addr.cityCode?.trim() || '',
-                        countryCode: addr.countryCode || 'TR',
-                        stateCode: addr.stateCode?.trim(),
-                        districtCode: addr.districtCode?.trim()
-                    })),
-                communications: formData.communications
-                    .filter(comm => comm.commAddress.trim())
-                    .map(comm => ({
-                        commAddress: comm.commAddress.trim(),
-                        communicationType: comm.communicationType
-                    })),
+                addresses: formData.addresses.filter(addr => addr.address.trim()).map(addr => ({ ...addr, address: addr.address.trim() })),
+                communications: formData.communications.filter(comm => comm.commAddress.trim()).map(comm => ({ ...comm, commAddress: comm.commAddress.trim() })),
             };
+            
+            let createdCustomerId: string | null = null;
+            if (isEditMode && id) {
+                await api.post(`/api/customers/update/${id}`, { id, ...payload });
+            } else {
+                const response = await api.post('/api/customers', payload);
+                createdCustomerId = response.data.id;
+            }
 
-            console.log('Gönderilen payload:', JSON.stringify(payload, null, 2)); // Debug için
-
-
-        let createdCustomerId: string | null = null;
-
-        if (isEditMode && id) {
-            await api.post(`/api/customers/update/${id}`, { id, ...payload });
-        } else {
-            // YENİ MÜŞTERŞ OLUŞTURULDU
-            const response = await api.post('/api/customers', payload);
-            createdCustomerId = response.data.id;
+            if (createdCustomerId && !formData.isProspect) {
+                navigate('/customers', { state: { newCustomerId: createdCustomerId, customerName: formData.currAccDescription } });
+            } else {
+                navigate('/customers');
+            }
+        } catch (err: any) {
+            let errorMsg = 'Hata oluştu.';
+            if (err.response?.data?.errors) {
+                const errors = Object.values(err.response.data.errors).flat();
+                errorMsg = (errors as string[]).join(', ');
+            } else if (err.response?.data?.message) errorMsg = err.response.data.message;
+            setError(errorMsg);
+        } finally {
+            setLoading(false);
         }
-
-        // Eğer yeni müşteri oluşturulduysa ve prospect değilse
-        if (createdCustomerId && !formData.isProspect) {
-            // Toast göster ve polling başlat (liste sayfasına yönlendirmeden önce)
-            // Ama bu sayfada toast yok, o yüzden liste sayfasına state ile gönderelim
-            navigate('/customers', { 
-                state: { 
-                    newCustomerId: createdCustomerId,
-                    customerName: formData.customerType === 100 
-                        ? `${formData.firstName} ${formData.lastName}`
-                        : formData.currAccDescription
-                }
-            });
-        } else {
-            navigate('/customers');
-        }
-    } catch (err: any) {
-        console.error('Submit hatası:', err);
-        let errorMsg = 'Müşteri kaydedilirken bir hata oluştu.';
-        if (err.response?.data?.errors) {
-            const errors = Object.values(err.response.data.errors).flat();
-            errorMsg = (errors as string[]).join(', ');
-        } else if (err.response?.data?.message) {
-            errorMsg = err.response.data.message;
-        }
-        setError(errorMsg);
-    } finally {
-        setLoading(false);
-    }
     };
 
-    // --- Render ---
-    if (pageLoading) {
-        return (
-            <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '40vh' }}>
-                <CircularProgress />
-                <Typography sx={{ mt: 2 }}>Müşteri bilgileri yükleniyor...</Typography>
-            </Box>
-        );
-    }
+    if (pageLoading) return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '40vh' }}><CircularProgress /></Box>;
 
     return (
-        <Container maxWidth="md">
-            <Paper sx={{ p: 3, mt: 4, mb: 4 }}>
-                <Typography variant="h4" component="h1" gutterBottom>
+        <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+            {/* Header */}
+            <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
+                <IconButton onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+                    <ArrowBackIcon />
+                </IconButton>
+                <Typography variant="h4" fontWeight="bold">
                     {pageTitle}
                 </Typography>
+            </Box>
 
-                <Box component="form" onSubmit={handleSubmit} noValidate>
-                    {/* Temel Bilgiler */}
-                    <Card sx={{ mb: 3 }}>
-                        <CardContent>
-                            <Typography variant="h6" gutterBottom>Temel Bilgiler</Typography>
-                            
-                            <FormControl fullWidth margin="normal">
-                                <InputLabel id="customerTypeLabel">Müşteri Tipi*</InputLabel>
-                                <Select
-                                    labelId="customerTypeLabel"
-                                    name="customerType"
-                                    value={formData.customerType}
-                                    label="Müşteri Tipi*"
-                                    onChange={handleSelectChange}
-                                >
-                                    {Object.entries(CustomerTypeLabels).map(([value, label]) => (
-                                        <MenuItem key={value} value={Number(value)}>
-                                            {label}
-                                        </MenuItem>
-                                    ))}
-                                </Select>
-                            </FormControl>
+            {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
-             
-                                <TextField 
-                                    name="currAccDescription" 
-                                    label="Firma Unvanı*" 
-                                    value={formData.currAccDescription} 
-                                    onChange={handleInputChange} 
-                                    margin="normal" 
-                                    fullWidth 
-                                    required 
-                                />
-                      
-
-                            {/* Vergi bilgileri sadece gerçek müşteriler ve prospect olmayanlar için */}
-                            {!isProspect &&  (
-                                <>
-                                    <TaxOfficeAutocomplete
-                                        value={formData.taxOffice}
-                                        onChange={handleTaxOfficeChange}
-                                        disabled={loading}
-                                    />
-                                    <TextField 
-                                        name="taxNumber" 
-                                        label="Vergi Numarası" 
-                                        value={formData.taxNumber} 
-                                        onChange={handleInputChange} 
-                                        margin="normal" 
-                                        fullWidth 
-                                        inputProps={{ maxLength: 20 }}
-                                    />
-                                    <TextField 
-                                        name="mersisNum" 
-                                        label="Mersis Numarası" 
-                                        value={formData.mersisNum} 
-                                        onChange={handleInputChange} 
-                                        margin="normal" 
-                                        fullWidth 
-                                        inputProps={{ maxLength: 20 }}
-                                    />
-                                </>
-                            )}
-                            
-                            <TextField 
-                                name="creditLimit" 
-                                label="Kredi Limiti (₺)" 
-                                type="number" 
-                                value={formData.creditLimit} 
-                                onChange={handleInputChange} 
-                                margin="normal" 
-                                fullWidth 
-                                inputProps={{ min: 0, step: 0.01 }}
-                                helperText="Müşterinin kredi kullanım limiti"
-                            />
-                        </CardContent>
-                    </Card>
-
-                    {/* İletişim Bilgileri */}
-                    <Card sx={{ mb: 3 }}>
-                        <CardContent>
-                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-                                <ContactMailIcon color="primary" />
-                                <Typography variant="h6">İletişim Bilgileri</Typography>
-                            </Stack>
-                            
-                            {formData.communications.map((comm, index) => (
-                                <Stack direction="row" spacing={2} key={index} sx={{ mb: 2 }} alignItems="center">
-                                    <FormControl sx={{ minWidth: 180 }}>
-                                        <InputLabel>İletişim Tipi</InputLabel>
+            <Box component="form" onSubmit={handleSubmit} noValidate>
+                <Grid container spacing={3}>
+                    {/* SOL KOLON: Temel Bilgiler */}
+                    <Grid item xs={12} md={5}>
+                        <Card elevation={2} sx={{ height: '100%', borderRadius: 3 }}>
+                            <CardContent>
+                                <Typography variant="h6" gutterBottom color="primary" sx={{ mb: 2 }}>
+                                    Temel Bilgiler
+                                </Typography>
+                                <Stack spacing={2}>
+                                    <FormControl fullWidth>
+                                        <InputLabel id="customerTypeLabel">Müşteri Tipi</InputLabel>
                                         <Select
-                                            value={comm.communicationType}
-                                            label="İletişim Tipi"
-                                            onChange={(e) => handleCommunicationChange(index, 'communicationType', Number(e.target.value))}
+                                            labelId="customerTypeLabel"
+                                            name="customerType"
+                                            value={formData.customerType}
+                                            label="Müşteri Tipi"
+                                            onChange={handleSelectChange}
                                         >
-                                            {Object.entries(CommunicationTypeLabels).map(([value, label]) => (
-                                                <MenuItem key={value} value={Number(value)}>
-                                                    {label}
-                                                </MenuItem>
+                                            {Object.entries(CustomerTypeLabels).map(([value, label]) => (
+                                                <MenuItem key={value} value={Number(value)}>{label}</MenuItem>
                                             ))}
                                         </Select>
                                     </FormControl>
+
                                     <TextField
-                                        label="İletişim Adresi"
-                                        value={comm.commAddress}
-                                        onChange={(e) => handleCommunicationChange(index, 'commAddress', e.target.value)}
-                                        fullWidth
-                                        required
-                                        type={comm.communicationType === CommunicationType.EPosta ? "email" : "tel"}
-                                        placeholder={
-                                            comm.communicationType === CommunicationType.EPosta 
-                                                ? "ornek@email.com" 
-                                                : "+90 555 123 45 67"
-                                        }
-                                        inputProps={{ maxLength: 100 }}
+                                        name="currAccDescription"
+                                        label="Firma Unvanı"
+                                        value={formData.currAccDescription}
+                                        onChange={handleInputChange}
+                                        fullWidth required
+                                        multiline maxRows={2}
                                     />
-                                    {formData.communications.length > 1 && (
-                                        <IconButton 
-                                            onClick={() => handleRemoveCommunication(index)} 
-                                            color="error"
-                                            title="İletişimi Sil"
-                                        >
-                                            <RemoveCircleOutlineIcon />
-                                        </IconButton>
+
+                                    {!isProspect && (
+                                        <>
+                                            <Divider sx={{ my: 1 }}>Vergi Bilgileri</Divider>
+                                            <TaxOfficeAutocomplete
+                                                value={formData.taxOffice}
+                                                onChange={handleTaxOfficeChange}
+                                                disabled={loading}
+                                            />
+                                            <Grid container spacing={2}>
+                                                <Grid item xs={6}>
+                                                    <TextField
+                                                        name="taxNumber" label="Vergi No"
+                                                        value={formData.taxNumber} onChange={handleInputChange}
+                                                        fullWidth inputProps={{ maxLength: 11 }}
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={6}>
+                                                    <TextField
+                                                        name="mersisNum" label="Mersis No"
+                                                        value={formData.mersisNum} onChange={handleInputChange}
+                                                        fullWidth inputProps={{ maxLength: 20 }}
+                                                    />
+                                                </Grid>
+                                            </Grid>
+                                        </>
                                     )}
-                                </Stack>
-                            ))}
-                            <Button 
-                                startIcon={<AddCircleOutlineIcon />} 
-                                onClick={handleAddCommunication} 
-                                sx={{ mb: 2 }}
-                                variant="outlined"
-                                size="small"
-                            >
-                                İletişim Ekle
-                            </Button>
-                        </CardContent>
-                    </Card>
 
-                    {/* Adres Bilgileri */}
-                    <Card sx={{ mb: 3 }}>
-                        <CardContent>
-                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-                                <LocationOnIcon color="primary" />
-                                <Typography variant="h6">Adres Bilgileri</Typography>
-                            </Stack>
-                            
-                            {formData.addresses.map((address, index) => (
-                                <Box key={index} sx={{ mb: 3, p: 2, border: 1, borderColor: 'grey.300', borderRadius: 1 }}>
-                                    <Stack direction="row" spacing={2} sx={{ mb: 2 }} alignItems="center">
-                                        <FormControl sx={{ minWidth: 150 }}>
-                                            <InputLabel>Adres Tipi</InputLabel>
-                                            <Select
-                                                value={address.addressTypeCode}
-                                                label="Adres Tipi"
-                                                onChange={(e) => handleAddressChange(index, 'addressTypeCode', e.target.value as string)}
-                                            >
-                                                {Object.entries(AddressTypeLabels).map(([value, label]) => (
-                                                    <MenuItem key={value} value={value}>
-                                                        {label}
-                                                    </MenuItem>
-                                                ))}
-                                            </Select>
-                                        </FormControl>
-                                        
-                                        <TextField
-                                            label="Şehir"
-                                            value={address.cityCode}
-                                            onChange={(e) => handleAddressChange(index, 'cityCode', e.target.value)}
-                                            sx={{ minWidth: 120 }}
-                                            placeholder="İstanbul, Ankara..."
-                                        />
-
-                                        {formData.addresses.length > 1 && (
-                                            <IconButton 
-                                                onClick={() => handleRemoveAddress(index)} 
-                                                color="error"
-                                                title="Adresi Sil"
-                                            >
-                                                <RemoveCircleOutlineIcon />
-                                            </IconButton>
-                                        )}
-                                    </Stack>
-                                    
+                                    <Divider sx={{ my: 1 }}>Finansal</Divider>
                                     <TextField
-                                        label={`Detaylı Adres (${AddressTypeLabels[address.addressTypeCode as keyof typeof AddressTypeLabels]})`}
-                                        value={address.address}
-                                        onChange={(e) => handleAddressChange(index, 'address', e.target.value)}
+                                        name="creditLimit"
+                                        label="Kredi Limiti (₺)"
+                                        type="number"
+                                        value={formData.creditLimit}
+                                        onChange={handleInputChange}
                                         fullWidth
-                                        multiline
-                                        rows={2}
-                                        required
-                                        placeholder="Mahalle, sokak, kapı numarası vb. detaylı adres bilgisi..."
-                                        inputProps={{ maxLength: 200 }}
+                                        InputProps={{ inputProps: { min: 0 } }}
                                     />
-                                </Box>
-                            ))}
-                            
-                            <Button 
-                                startIcon={<AddCircleOutlineIcon />} 
-                                onClick={handleAddAddress} 
-                                sx={{ mb: 2 }}
-                                variant="outlined"
-                                size="small"
-                            >
-                                Adres Ekle
+                                </Stack>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+
+                    {/* SAĞ KOLON: İletişim ve Adres */}
+                    <Grid item xs={12} md={7}>
+                        <Stack spacing={3}>
+                            {/* İletişim Kartı */}
+                            <Card elevation={2} sx={{ borderRadius: 3 }}>
+                                <CardContent>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                                        <Stack direction="row" alignItems="center" spacing={1}>
+                                            <ContactMailIcon color="primary" />
+                                            <Typography variant="h6">İletişim</Typography>
+                                        </Stack>
+                                        <Button startIcon={<AddCircleOutlineIcon />} onClick={handleAddCommunication} size="small">
+                                            Ekle
+                                        </Button>
+                                    </Box>
+
+                                    {formData.communications.map((comm, index) => (
+                                        <Box key={index} sx={{ mb: 2, p: 2, bgcolor: 'background.default', borderRadius: 2 }}>
+                                            <Grid container spacing={2} alignItems="center">
+                                                <Grid item xs={12} sm={4}>
+                                                    <FormControl fullWidth size="small">
+                                                        <InputLabel>Tip</InputLabel>
+                                                        <Select
+                                                            value={comm.communicationType}
+                                                            label="Tip"
+                                                            onChange={(e) => handleCommunicationChange(index, 'communicationType', Number(e.target.value))}
+                                                        >
+                                                            {Object.entries(CommunicationTypeLabels).map(([value, label]) => (
+                                                                <MenuItem key={value} value={Number(value)}>{label}</MenuItem>
+                                                            ))}
+                                                        </Select>
+                                                    </FormControl>
+                                                </Grid>
+                                                <Grid item xs={10} sm={7}>
+                                                    <TextField
+                                                        label="Adres / Numara"
+                                                        value={comm.commAddress}
+                                                        onChange={(e) => handleCommunicationChange(index, 'commAddress', e.target.value)}
+                                                        fullWidth size="small"
+                                                        placeholder={comm.communicationType === CommunicationType.EPosta ? "email@ornek.com" : "555 123 45 67"}
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={2} sm={1}>
+                                                    {formData.communications.length > 1 && (
+                                                        <IconButton onClick={() => handleRemoveCommunication(index)} color="error" size="small">
+                                                            <RemoveCircleOutlineIcon />
+                                                        </IconButton>
+                                                    )}
+                                                </Grid>
+                                            </Grid>
+                                        </Box>
+                                    ))}
+                                </CardContent>
+                            </Card>
+
+                            {/* Adres Kartı */}
+                            <Card elevation={2} sx={{ borderRadius: 3 }}>
+                                <CardContent>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                                        <Stack direction="row" alignItems="center" spacing={1}>
+                                            <LocationOnIcon color="primary" />
+                                            <Typography variant="h6">Adresler</Typography>
+                                        </Stack>
+                                        <Button startIcon={<AddCircleOutlineIcon />} onClick={handleAddAddress} size="small">
+                                            Ekle
+                                        </Button>
+                                    </Box>
+
+                                    {formData.addresses.map((address, index) => (
+                                        <Box key={index} sx={{ mb: 2, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                                            <Grid container spacing={2}>
+                                                <Grid item xs={12} sm={6}>
+                                                    <FormControl fullWidth size="small">
+                                                        <InputLabel>Adres Tipi</InputLabel>
+                                                        <Select
+                                                            value={address.addressTypeCode}
+                                                            label="Adres Tipi"
+                                                            onChange={(e) => handleAddressChange(index, 'addressTypeCode', e.target.value)}
+                                                        >
+                                                            {Object.entries(AddressTypeLabels).map(([value, label]) => (
+                                                                <MenuItem key={value} value={value}>{label}</MenuItem>
+                                                            ))}
+                                                        </Select>
+                                                    </FormControl>
+                                                </Grid>
+                                                <Grid item xs={12} sm={6}>
+                                                    <TextField
+                                                        label="Şehir"
+                                                        value={address.cityCode}
+                                                        onChange={(e) => handleAddressChange(index, 'cityCode', e.target.value)}
+                                                        fullWidth size="small"
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={12}>
+                                                    <TextField
+                                                        label="Açık Adres"
+                                                        value={address.address}
+                                                        onChange={(e) => handleAddressChange(index, 'address', e.target.value)}
+                                                        fullWidth multiline rows={2} size="small"
+                                                    />
+                                                </Grid>
+                                                {formData.addresses.length > 1 && (
+                                                    <Grid item xs={12} sx={{ textAlign: 'right' }}>
+                                                        <Button 
+                                                            startIcon={<RemoveCircleOutlineIcon />} 
+                                                            onClick={() => handleRemoveAddress(index)} 
+                                                            color="error" size="small"
+                                                        >
+                                                            Adresi Sil
+                                                        </Button>
+                                                    </Grid>
+                                                )}
+                                            </Grid>
+                                        </Box>
+                                    ))}
+                                </CardContent>
+                            </Card>
+                        </Stack>
+                    </Grid>
+
+                    {/* Footer Actions */}
+                    <Grid item xs={12}>
+                        <Paper sx={{ p: 2, position: 'sticky', bottom: 0, zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                            <Button variant="outlined" onClick={() => navigate('/customers')} disabled={loading} size="large">
+                                İptal
                             </Button>
-                        </CardContent>
-                    </Card>
-
-                    {error && (
-                        <Alert severity="error" sx={{ mt: 2, mb: 2 }}>
-                            {error}
-                        </Alert>
-                    )}
-
-                    <Box sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-                        <Button 
-                            variant="outlined" 
-                            onClick={() => navigate('/customers')} 
-                            disabled={loading}
-                            size="large"
-                        >
-                            İptal
-                        </Button>
-                        <Button 
-                            type="submit" 
-                            variant="contained" 
-                            disabled={loading}
-                            size="large"
-                            sx={{ minWidth: 140 }}
-                        >
-                            {loading ? <CircularProgress size={24} color="inherit" /> : submitButtonText}
-                        </Button>
-                    </Box>
-                </Box>
-            </Paper>
+                            <Button type="submit" variant="contained" disabled={loading} size="large" startIcon={loading ? <CircularProgress size={20} /> : <SaveIcon />}>
+                                {submitButtonText}
+                            </Button>
+                        </Paper>
+                    </Grid>
+                </Grid>
+            </Box>
         </Container>
     );
 }

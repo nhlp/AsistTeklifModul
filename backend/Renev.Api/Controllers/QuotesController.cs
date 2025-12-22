@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Renev.Api.Domain.Constants;
 using Renev.Api.Dtos;
 using Renev.Api.Services;
 using System.Security.Claims;
@@ -28,6 +29,7 @@ public class QuotesController : ControllerBase
     /// Yeni teklif oluştur
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = Permissions.Quotes.Create)]
     public async Task<ActionResult<QuoteDetailDto>> CreateQuote([FromBody] CreateQuoteDto dto)
     {
         try
@@ -55,6 +57,7 @@ public class QuotesController : ControllerBase
     /// Teklif detayını getir
     /// </summary>
     [HttpGet("{id}")]
+    [Authorize(Policy = Permissions.Quotes.View)]
     public async Task<ActionResult<QuoteDetailDto>> GetQuoteById(Guid id)
     {
         try
@@ -77,6 +80,7 @@ public class QuotesController : ControllerBase
     /// Teklif ara/filtrele
     /// </summary>
     [HttpGet("search")]
+    [Authorize(Policy = Permissions.Quotes.View)]
     public async Task<ActionResult<QuoteSearchResultDto>> SearchQuotes([FromQuery] QuoteSearchFilterDto filter)
     {
         try
@@ -95,6 +99,7 @@ public class QuotesController : ControllerBase
     /// Teklif güncelle
     /// </summary>
     [HttpPut("{id}")]
+    [Authorize(Policy = Permissions.Quotes.Edit)]
     public async Task<ActionResult<QuoteDetailDto>> UpdateQuote(Guid id, [FromBody] UpdateQuoteDto dto)
     {
         try
@@ -128,6 +133,7 @@ public class QuotesController : ControllerBase
     /// Teklif sil
     /// </summary>
     [HttpDelete("{id}")]
+    [Authorize(Policy = Permissions.Quotes.Cancel)]
     public async Task<ActionResult> DeleteQuote(Guid id)
     {
         try
@@ -153,12 +159,15 @@ public class QuotesController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Teklif durumu değiştir (Onay/Red)
-    /// </summary>
+    // Statü Değiştirme (Onaylama vs.)
+    // Eğer sadece müdür onaylasın istiyorsak:
     [HttpPost("change-status")]
+    [Authorize(Policy = Permissions.Quotes.ApproveManager)] //MÜDÜR ONAYI
+    // VEYA daha basit bir yapı için Edit yetkisi de yeterli olabilir:
+    // [Authorize(Policy = Permissions.Quotes.Edit)]
     public async Task<ActionResult<QuoteDetailDto>> ChangeStatus([FromBody] ChangeQuoteStatusDto dto)
     {
+      
         try
         {
             var userId = GetUserId();
@@ -181,6 +190,7 @@ public class QuotesController : ControllerBase
     /// Teklif hesaplama (kaydetmeden önce test için)
     /// </summary>
     [HttpPost("calculate")]
+    [Authorize(Policy = Permissions.Quotes.View)]
     public async Task<ActionResult<QuoteCalculationDto>> CalculateQuote([FromBody] CreateQuoteDto dto)
     {
         try

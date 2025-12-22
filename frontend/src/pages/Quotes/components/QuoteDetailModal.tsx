@@ -3,16 +3,18 @@ import {
     Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography,
     Grid, Card, CardContent, Divider, Stack, List, ListItem, ListItemText,
     Alert, Chip, Table, TableContainer, TableHead, TableBody, TableRow, TableCell,
-    Paper, CircularProgress
+    CircularProgress, useMediaQuery, useTheme, IconButton
 } from '@mui/material';
 import {
-    Assignment, Event, AttachMoney, CheckCircle as ApproveIcon,
+    Assignment, Close as CloseIcon, CheckCircle as ApproveIcon,
     Cancel as RejectIcon, Description as ContractIcon, Email as EmailIcon,
     Edit as EditIcon, Send as SendIcon, CalendarMonth
 } from '@mui/icons-material';
 import { QuoteDetailDto, QuoteStatus, quoteApi, PaymentPlanItemDto } from '../../../api/quoteApi';
 import QuoteStatusChip from '../../../components/QuoteStatusChip';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../auth/AuthContext';
+import { PermissionGuard } from '../../../auth/PermissionGuard';
 
 interface QuoteDetailModalProps {
     open: boolean;
@@ -61,6 +63,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
     onSendEmail
 }) => {
     const navigate = useNavigate();
+    
     const [loading, setLoading] = useState(false);
 
     if (!quote) return null;

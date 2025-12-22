@@ -1,129 +1,170 @@
-// src/pages/AuditLogsPage.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
     Box, Paper, Table, TableContainer, TableHead, TableBody,
     TableRow, TableCell, Typography, Chip, TextField,
     FormControl, InputLabel, Select, MenuItem, IconButton,
-    Tooltip, Dialog, DialogTitle, DialogContent
+    Dialog, DialogTitle, DialogContent, Grid, Button,
+    DialogActions, Alert, TablePagination, Stack
 } from '@mui/material';
-import { Visibility, Refresh } from '@mui/icons-material';
+import { Visibility, Refresh, Close } from '@mui/icons-material';
 import api from '../api/apiClient';
 
-interface AuditLog {
-    id: string;
-    userId: string;
-    userName: string;
-    userEmail: string;
-    action: string;
-    entityType: string;
-    entityId?: string;
-    entityName?: string;
-    ipAddress: string;
-    endpoint?: string;
-    createdAt: string;
-    executionTime?: string;
-    hasError: boolean;
-}
-const formatJsonDetails = (value: any): string => {
-    if (value === null || value === undefined) {
-        return "{}"; // null veya undefined ise boş obje göster
-    }
-    // Eğer değer zaten bir obje ise, JSON.parse yapmaya gerek yok.
-    if (typeof value === 'object') {
-        return JSON.stringify(value, null, 2);
-    }
-    // Eğer değer bir string ise, JSON olarak ayrıştırmayı dene.
-    if (typeof value === 'string') {
-        try {
-            // Boş string ise parse etme
-            if (value.trim() === '') return "{}";
-            const parsed = JSON.parse(value);
-            return JSON.stringify(parsed, null, 2);
-        } catch (error) {
-            // Eğer string geçerli bir JSON değilse, olduğu gibi göster.
-            return value;
-        }
-    }
-    // Diğer tüm türler için (sayı vb.), string'e çevir.
-    return String(value);
+// --- Yardımcı Bileşenler ---
+const JsonViewer = ({ data }: { data: any }) => {
+    if (!data) return <Typography color="text.secondary" variant="caption">Veri yok</Typography>;
+    let formatted = "";
+    try {
+        const obj = typeof data === 'string' ? JSON.parse(data) : data;
+        if (Object.keys(obj).length === 0) return <Typography color="text.secondary" variant="caption">-</Typography>;
+        formatted = JSON.stringify(obj, null, 2);
+    } catch { formatted = String(data); }
+
+    return (
+        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f8f9fa', maxHeight: 300, overflow: 'auto', fontFamily: 'monospace', fontSize: '0.75rem' }}>
+            <pre style={{ margin: 0 }}>{formatted}</pre>
+        </Paper>
+    );
 };
+
 export default function AuditLogsPage() {
-    const [logs, setLogs] = useState<AuditLog[]>([]);
+    // State Yönetimi
+    const [logs, setLogs] = useState<any[]>([]);
+    const [totalCount, setTotalCount] = useState(0); // Toplam kayıt sayısı
     const [loading, setLoading] = useState(false);
+    
+    // Pagination State
+    const [page, setPage] = useState(0);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
+
+    // Detay Modal State
     const [selectedLog, setSelectedLog] = useState<any>(null);
     const [detailOpen, setDetailOpen] = useState(false);
+    const [detailLoading, setDetailLoading] = useState(false);
     
     // Filtreler
     const [filters, setFilters] = useState({
         entityType: '',
         action: '',
-        userId: ''
+        userName: ''
     });
 
-    const fetchLogs = async () => {
+    // Veri Çekme Fonksiyonu
+    // useCallback ile sarmaladık ki dependency array'de kullanabilelim
+    const fetchLogs = useCallback(async () => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
+            
+            // Filtreleri ekle
             if (filters.entityType) params.append('entityType', filters.entityType);
             if (filters.action) params.append('action', filters.action);
-            if (filters.userId) params.append('userId', filters.userId);
+            if (filters.userName) params.append('userName', filters.userName);
             
-            const response = await api.get(`/api/auditlogs?${params}`);
-            setLogs(response.data);
+            // Sayfalama parametreleri (Backend Skip/Take bekliyor)
+            params.append('skip', (page * rowsPerPage).toString());
+            params.append('take', rowsPerPage.toString());
+            
+            const response = await api.get(`/api/AuditLogs?${params}`);
+            
+            // Backend'den dönen { items: [], totalCount: 100 } yapısı
+            setLogs(response.data.items);
+            setTotalCount(response.data.totalCount);
         } catch (error) {
             console.error('Audit logları yüklenemedi:', error);
         } finally {
             setLoading(false);
         }
-    };
+    }, [filters, page, rowsPerPage]); 
+    // Dependency array: Bu değerler değişince fetchLogs yeni bir referans alır
 
+    // Sayfa veya Satır Sayısı değişince veriyi yeniden çek
     useEffect(() => {
         fetchLogs();
-    }, [filters]);
+    }, [fetchLogs]);
 
-    const getActionColor = (action: string) => {
-        switch (action) {
-            case 'CREATE': return 'success';
-            case 'UPDATE': return 'info';
-            case 'DELETE': return 'error';
-            case 'VIEW': return 'default';
-            default: return 'default';
+    // Filtre butonuna basınca (Manuel tetikleme için)
+    const handleFilterClick = () => {
+        setPage(0); // Filtre değişince ilk sayfaya dönmek en iyisidir
+        // useEffect zaten fetchLogs'u tetikleyecek (eğer filtre state'i değişmişse)
+        // Değişmemişse manuel çağırmak için:
+        fetchLogs();
+    };
+
+    // Detay Görüntüleme
+    const viewDetails = async (logId: string) => {
+        setDetailOpen(true);
+        setDetailLoading(true);
+        setSelectedLog(null); // Önceki datayı temizle
+        try {
+            const response = await api.get(`/api/AuditLogs/${logId}`);
+            setSelectedLog(response.data);
+        } catch (error) {
+            console.error('Detay yüklenemedi:', error);
+        } finally {
+            setDetailLoading(false);
         }
     };
 
-    const viewDetails = async (logId: string) => {
-        try {
-            const response = await api.get(`/api/auditlogs/${logId}`);
-            setSelectedLog(response.data);
-            setDetailOpen(true);
-        } catch (error) {
-            console.error('Detay yüklenemedi:', error);
-        }
+    // Pagination Handler'ları
+    const handleChangePage = (event: unknown, newPage: number) => {
+        setPage(newPage);
+    };
+
+    const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
+        setRowsPerPage(parseInt(event.target.value, 10));
+        setPage(0); // Satır sayısı değişince başa dön
+    };
+
+    // UI Yardımcıları
+    const getActionColor = (action: string) => {
+        const colors: Record<string, "success" | "warning" | "error" | "info" | "default"> = {
+            'CREATE': 'success',
+            'UPDATE': 'warning',
+            'DELETE': 'error',
+            'LOGIN': 'info'
+        };
+        return colors[action] || 'default';
     };
 
     return (
         <Box sx={{ p: 3 }}>
-            <Typography variant="h4" gutterBottom>
-                İşlem Kayıtları (Audit Log)
-            </Typography>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+                <Box>
+                    <Typography variant="h5" fontWeight="bold">
+                        Sistem İşlem Kayıtları
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        Toplam {totalCount} kayıt bulundu.
+                    </Typography>
+                </Box>
+                <Button 
+                    variant="outlined" 
+                    startIcon={<Refresh />} 
+                    onClick={fetchLogs} 
+                    disabled={loading}
+                >
+                    Yenile
+                </Button>
+            </Stack>
 
-            {/* Filtreler */}
+            {/* Filtre Alanı */}
             <Paper sx={{ p: 2, mb: 3 }}>
-                <Box sx={{ display: 'flex', gap: 2 }}>
-                    <FormControl size="small" sx={{ minWidth: 150 }}>
+                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                   {/* <FormControl size="small" sx={{ minWidth: 150 }}>
                         <InputLabel>Modül</InputLabel>
                         <Select
                             value={filters.entityType}
                             onChange={(e) => setFilters({...filters, entityType: e.target.value})}
                             label="Modül"
                         >
-                            <MenuItem value="">Tümü</MenuItem>
-                            <MenuItem value="Customers">Müşteriler</MenuItem>
-                            <MenuItem value="Products">Ürünler</MenuItem>
-                            <MenuItem value="Orders">Siparişler</MenuItem>
+                            <MenuItem value=""><em>Tümü</em></MenuItem>
+                            <MenuItem value="User">Kullanıcılar</MenuItem>
+                            <MenuItem value="Role">Roller</MenuItem>
+                            <MenuItem value="Order">Siparişler</MenuItem>
+                        
                         </Select>
                     </FormControl>
-
+*/}
                     <FormControl size="small" sx={{ minWidth: 150 }}>
                         <InputLabel>İşlem</InputLabel>
                         <Select
@@ -131,108 +172,152 @@ export default function AuditLogsPage() {
                             onChange={(e) => setFilters({...filters, action: e.target.value})}
                             label="İşlem"
                         >
-                            <MenuItem value="">Tümü</MenuItem>
+                            <MenuItem value=""><em>Tümü</em></MenuItem>
                             <MenuItem value="CREATE">Oluşturma</MenuItem>
                             <MenuItem value="UPDATE">Güncelleme</MenuItem>
                             <MenuItem value="DELETE">Silme</MenuItem>
-                            <MenuItem value="VIEW">Görüntüleme</MenuItem>
+                            <MenuItem value="LOGIN">Giriş</MenuItem>
                         </Select>
                     </FormControl>
 
                     <TextField
                         size="small"
-                        label="Kullanıcı ID"
-                        value={filters.userId}
-                        onChange={(e) => setFilters({...filters, userId: e.target.value})}
+                        label="Kullanıcı Ara"
+                        value={filters.userName}
+                        onChange={(e) => setFilters({...filters, userName: e.target.value})}
+                        placeholder="Ad veya ID..."
+                        onKeyDown={(e) => e.key === 'Enter' && handleFilterClick()}
                     />
 
-                    <IconButton onClick={fetchLogs} color="primary">
-                        <Refresh />
-                    </IconButton>
+                    <Button 
+                        variant="contained" 
+                        onClick={handleFilterClick}
+                        disabled={loading}
+                    >
+                        Filtrele
+                    </Button>
                 </Box>
             </Paper>
 
-            {/* Log Tablosu */}
-            <TableContainer component={Paper}>
-                <Table>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Tarih/Saat</TableCell>
-                            <TableCell>Kullanıcı</TableCell>
-                            <TableCell>İşlem</TableCell>
-                            <TableCell>Modül</TableCell>
-                            <TableCell>Kayıt</TableCell>
-                            <TableCell>IP Adresi</TableCell>
-                            <TableCell>Süre</TableCell>
-                            <TableCell>İşlemler</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {logs.map((log) => (
-                            <TableRow key={log.id}>
-                                <TableCell>
-                                    {new Date(log.createdAt).toLocaleString('tr-TR')}
-                                </TableCell>
-                                <TableCell>
-                                    <Typography variant="body2">{log.userName}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                        {log.userEmail}
-                                    </Typography>
-                                </TableCell>
-                                <TableCell>
-                                    <Chip
-                                        label={log.action}
-                                        color={getActionColor(log.action) as any}
-                                        size="small"
-                                    />
-                                </TableCell>
-                                <TableCell>{log.entityType}</TableCell>
-                                <TableCell>
-                                    {log.entityName || log.entityId || '-'}
-                                </TableCell>
-                                <TableCell>{log.ipAddress}</TableCell>
-                                <TableCell>
-                                    {log.executionTime ? `${log.executionTime}ms` : '-'}
-                                </TableCell>
-                                <TableCell>
-                                    <Tooltip title="Detayları Görüntüle">
-                                        <IconButton
-                                            size="small"
-                                            onClick={() => viewDetails(log.id)}
-                                        >
-                                            <Visibility />
-                                        </IconButton>
-                                    </Tooltip>
-                                </TableCell>
+            {/* Tablo */}
+            <Paper elevation={2} sx={{ borderRadius: 2, overflow: 'hidden' }}>
+                <TableContainer sx={{ maxHeight: '60vh' }}>
+                    <Table stickyHeader size="small">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell width="180">Tarih</TableCell>
+                                <TableCell>Kullanıcı</TableCell>
+                                <TableCell>İşlem</TableCell>
+                                <TableCell>Modül</TableCell>
+                                <TableCell>IP</TableCell>
+                                <TableCell align="right">Detay</TableCell>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+                        </TableHead>
+                        <TableBody>
+                            {loading ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
+                                        Yükleniyor...
+                                    </TableCell>
+                                </TableRow>
+                            ) : logs.map((log) => (
+                                <TableRow key={log.id} hover>
+                                    <TableCell sx={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
+                                        {new Date(log.createdAt).toLocaleString('tr-TR')}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Typography variant="body2" fontWeight="medium">{log.userName}</Typography>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Chip 
+                                            label={log.action} 
+                                            color={getActionColor(log.action)} 
+                                            size="small" 
+                                            variant="outlined"
+                                            sx={{ minWidth: 70, fontWeight: 'bold' }}
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <Chip label={log.entityType} size="small" sx={{ bgcolor: 'grey.555' }} />
+                                    </TableCell>
+                                    <TableCell sx={{ fontSize: '0.85rem' }}>{log.ipAddress}</TableCell>
+                                    <TableCell align="right">
+                                        <IconButton size="small" color="primary" onClick={() => viewDetails(log.id)}>
+                                            <Visibility fontSize="small" />
+                                        </IconButton>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                            {!loading && logs.length === 0 && (
+                                <TableRow>
+                                    <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                                        Kayıt bulunamadı.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+                
+                {/* Pagination Kontrolleri */}
+                <TablePagination
+                    rowsPerPageOptions={[10, 25, 50, 100]}
+                    component="div"
+                    count={totalCount} // Backend'den gelen toplam sayı
+                    rowsPerPage={rowsPerPage}
+                    page={page}
+                    onPageChange={handleChangePage}
+                    onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage="Sayfa başına:"
+                    labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`}
+                />
+            </Paper>
 
             {/* Detay Dialog */}
             <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} maxWidth="md" fullWidth>
-                <DialogTitle>İşlem Detayı</DialogTitle>
-                <DialogContent>
-                    {selectedLog && (
-                        <Box>
-                            <Typography variant="body2">
-                                <strong>Eski Değerler:</strong>
-                            </Typography>
-                            {/* Yeni yardımcı fonksiyonu burada kullan */}
-                            <pre>{formatJsonDetails(selectedLog.oldValues)}</pre>
+                <DialogTitle sx={{ m: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    İşlem Detayı
+                    <IconButton onClick={() => setDetailOpen(false)} size="small"><Close /></IconButton>
+                </DialogTitle>
+                <DialogContent dividers>
+                    {detailLoading ? (
+                        <Box sx={{ p: 4, textAlign: 'center' }}>Yükleniyor...</Box>
+                    ) : selectedLog ? (
+                        <Grid container spacing={2}>
+                            <Grid item xs={12}>
+                                <Alert severity="info" icon={false} sx={{ '& .MuiAlert-message': { width: '100%' } }}>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                        <span><strong>Kullanıcı:</strong> {selectedLog.userName} ({selectedLog.userEmail})</span>
+                                        <span><strong>IP:</strong> {selectedLog.ipAddress}</span>
+                                    </Box>
+                                </Alert>
+                            </Grid>
                             
-                            <Typography variant="body2" sx={{ mt: 2 }}>
-                                <strong>Yeni Değerler:</strong>
-                            </Typography>
-                            {/* Yeni yardımcı fonksiyonu burada kullan */}
-                            <pre>{formatJsonDetails(selectedLog.newValues)}</pre>
-                        </Box>
+                            <Grid item xs={12} md={6}>
+                                <Typography variant="subtitle2" color="error.main" gutterBottom>Eski Değerler</Typography>
+                                <JsonViewer data={selectedLog.oldValues} />
+                            </Grid>
+                            <Grid item xs={12} md={6}>
+                                <Typography variant="subtitle2" color="success.main" gutterBottom>Yeni Değerler</Typography>
+                                <JsonViewer data={selectedLog.newValues} />
+                            </Grid>
+
+                            {selectedLog.errorMessage && (
+                                <Grid item xs={12}>
+                                    <Alert severity="error" sx={{ mt: 2, fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                                        HATA: {selectedLog.errorMessage}
+                                    </Alert>
+                                </Grid>
+                            )}
+                        </Grid>
+                    ) : (
+                        <Typography>Veri yüklenemedi.</Typography>
                     )}
                 </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setDetailOpen(false)}>Kapat</Button>
+                </DialogActions>
             </Dialog>
         </Box>
     );
 }
-
-

@@ -6,6 +6,7 @@ public class NebimCustomerDto
     public string CurrAccDescription { get; set; } = string.Empty;
     public string OfficeCode { get; set; } = string.Empty;
     public decimal CreditLimit { get; set; }
+    public string Email { get; set; }
 }
 
 public class NebimWarehouseDto

@@ -18,7 +18,7 @@ public record AuditLogDto(
 );
 
 public record AuditLogFilterDto(
-    string? UserId = null,
+    string? UserName = null,
     string? EntityType = null,
     string? EntityId = null,
     string? Action = null,
@@ -43,3 +43,10 @@ public record AuditLogListItemDto(
     TimeSpan? ExecutionTime,
     bool HasError
 );
+
+
+public class PagedResultDto<T>
+{
+    public List<T> Items { get; set; } = new();
+    public int TotalCount { get; set; }
+}

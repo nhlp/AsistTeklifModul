@@ -17,14 +17,13 @@ public class AuthController : ControllerBase
 {
     private readonly RenevDbContext _context;
     private readonly IConfiguration _configuration;
-    private readonly ILogger<AuthController> _logger; // YENİ: Logger eklendi
+    private readonly ILogger<AuthController> _logger;
 
-    // YENİ: Constructor'a ILogger<AuthController> logger parametresi eklendi.
     public AuthController(RenevDbContext context, IConfiguration configuration, ILogger<AuthController> logger)
     {
         _context = context;
         _configuration = configuration;
-        _logger = logger; // YENİ: Logger enjekte edildi.
+        _logger = logger;
     }
 
     [HttpGet("me")]
@@ -38,13 +37,28 @@ public class AuthController : ControllerBase
 
         var user = await _context.Users
              .Include(u => u.UserRoles)
-             .ThenInclude(ur => ur.Role)
+                .ThenInclude(ur => ur.Role)
+                    .ThenInclude(r => r.RolePermissions)
              .FirstOrDefaultAsync(u => u.Id == userId);
 
         if (user == null) return NotFound();
 
         var roles = user.UserRoles.Select(ur => ur.Role.Name).ToList();
-        return Ok(new { id = user.Id, userName = user.UserName, email = user.Email, roles });
+
+        var permissions = user.UserRoles
+            .SelectMany(ur => ur.Role.RolePermissions)
+            .Select(rp => rp.Permission)
+            .Distinct()
+            .ToList();
+
+        return Ok(new
+        {
+            id = user.Id,
+            userName = user.UserName,
+            email = user.Email,
+            roles = roles,
+            permissions = permissions
+        });
     }
 
     [HttpPost("register")]
@@ -81,8 +95,10 @@ public class AuthController : ControllerBase
         {
             _logger.LogInformation("Login attempt for: {Email}", dto.Email);
 
-            // UserRoles olmadan basit sorgu
             var user = await _context.Users
+                .Include(u => u.UserRoles)
+                    .ThenInclude(ur => ur.Role)
+                        .ThenInclude(r => r.RolePermissions)
                 .FirstOrDefaultAsync(u => u.Email == dto.Email);
 
             if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
@@ -90,29 +106,25 @@ public class AuthController : ControllerBase
                 return Unauthorized("Invalid credentials");
             }
 
-            // Basit JWT token (roller olmadan)
-            var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.UserName),
-            new(ClaimTypes.Email, user.Email)
-        };
+            if (!user.IsActive)
+            {
+                return Unauthorized("Hesabınız aktif değil.");
+            }
 
-            var jwtKey = _configuration["Jwt:Key"]!;
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+            var tokenString = GenerateJwtToken(user);
 
-            var token = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddDays(7),
-                signingCredentials: creds
-            );
+            var permissions = user.UserRoles
+                .SelectMany(ur => ur.Role.RolePermissions)
+                .Select(rp => rp.Permission)
+                .Distinct()
+                .ToList();
 
-            var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
-
-            return Ok(new { Message = "Login successful", Token = tokenString });
+            return Ok(new
+            {
+                Message = "Login successful",
+                Token = tokenString,
+                Permissions = permissions
+            });
         }
         catch (Exception ex)
         {
@@ -124,11 +136,55 @@ public class AuthController : ControllerBase
     [HttpPost("logout")]
     public IActionResult Logout()
     {
-        // Not: UserId ve UserName gibi bilgiler, Program.cs'e eklediğimiz middleware tarafından
-        // bu log'a otomatik olarak eklenecektir.
         _logger.LogInformation("User logged out.");
-        Response.Cookies.Delete("access_token");
         return Ok(new { Message = "Çıkış başarılı." });
+    }
+
+    // YENİ: Şifre Değiştirme
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return NotFound("Kullanıcı bulunamadı.");
+
+        // Eski şifre kontrolü
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+        {
+            return BadRequest("Mevcut şifreniz hatalı.");
+        }
+
+        // Yeni şifreyi hashle ve kaydet
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+
+        try
+        {
+            // 1. İşlem: Veritabanına kaydet
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Sadece DB kaydı başarısız olursa hata dön
+            _logger.LogError(ex, "Şifre veritabanına kaydedilirken hata oluştu.");
+            return StatusCode(500, new { Message = "Şifre değiştirilemedi." });
+        }
+
+        // 2. İşlem: Loglama (Burası patlasa bile kullanıcıya OK dönmeliyiz)
+        try
+        {
+            _logger.LogInformation("User {UserId} changed password successfully.", userId);
+        }
+        catch
+        {
+            // Loglama hatasını yut (Swallow exception)
+            // Çünkü işlem aslında başarılı oldu.
+            Console.WriteLine("Loglama sırasında hata oluştu ama işlem başarılı.");
+        }
+
+        return Ok(new { Message = "Şifreniz başarıyla güncellendi." });
     }
 
     private string GenerateJwtToken(User user)
@@ -143,9 +199,24 @@ public class AuthController : ControllerBase
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
+        var uniquePermissions = new HashSet<string>();
+
         foreach (var userRole in user.UserRoles)
         {
             claims.Add(new Claim(ClaimTypes.Role, userRole.Role.Name));
+
+            if (userRole.Role.RolePermissions != null)
+            {
+                foreach (var rolePermission in userRole.Role.RolePermissions)
+                {
+                    uniquePermissions.Add(rolePermission.Permission);
+                }
+            }
+        }
+
+        foreach (var permission in uniquePermissions)
+        {
+            claims.Add(new Claim("permission", permission));
         }
 
         var jwtKey = _configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key is not configured.");
@@ -164,4 +235,3 @@ public class AuthController : ControllerBase
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
-

@@ -1,13 +1,23 @@
+// src/index.tsx (veya main.tsx)
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import App from './App';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App.tsx';
-import './index.css';
+import { ThemeContextProvider } from './contexts/ThemeContext'; // Import ettik
+import { AuthProvider } from './auth/AuthContext';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
+
+root.render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      {/* ThemeProvider AuthProvider'ı sarmalayabilir veya tam tersi, 
+          ancak genelde Theme en dışta veya Router'ın hemen altında olur. */}
+      <ThemeContextProvider> 
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeContextProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

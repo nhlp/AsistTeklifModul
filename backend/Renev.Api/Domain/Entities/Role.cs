@@ -1,9 +1,16 @@
-// Domain/Entities/Role.cs
+using System;
+using System.Collections.Generic;
+
 namespace Renev.Api.Domain.Entities;
 
 public class Role
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public required string Name { get; set; } // Örn: "Admin", "Sales", "Finance"
+    public Guid Id { get; set; }
+    public string Name { get; set; } = null!;
+    
+    // Navigation Properties
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
-}
+    public ICollection<RolePermission> RolePermissions { get; set; } = new List<RolePermission>();
+} 
+
+

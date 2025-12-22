@@ -6,16 +6,9 @@ import ProductGroupSelector from '../../components/ProductGroupSelector';
 import ModelSelector from '../../components/ModelSelector';
 import { useTheme } from '../../contexts/ThemeContext';
 import { alpha, createTheme, ThemeProvider } from '@mui/material/styles';
-
+import CustomerSelect, { Customer } from '../../components/CustomerSelect';
 
 // ==================== INTERFACES ====================
-interface Customer {
-  id: string;
-  currAccCode?: string;
-  currAccDescription: string;
-  customerType: number;
-  creditLimit: number;
-}
 
 interface QuoteLine {
   id: string;
@@ -44,9 +37,9 @@ interface PaymentPlanItem {
   dueDate: string;
   amount: number;
   notes?: string;
-  currencyCode: string; 
-  exchangeRate: number; 
-  amountInTRY: number;  
+  currencyCode: string;
+  exchangeRate: number;
+  amountInTRY: number;
 }
 
 const VAT_RATE = 20;
@@ -58,9 +51,7 @@ const QuoteCreatePage: React.FC = () => {
   const { theme } = useTheme();
 
   // ==================== STATE ====================
-  const [customerSearch, setCustomerSearch] = useState('');
-  const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
-  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
   const [quoteDate, setQuoteDate] = useState(new Date().toISOString().split('T')[0]);
@@ -68,16 +59,22 @@ const QuoteCreatePage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
 
+  // Notlar bölümünü açıp kapatmak için state
+  const [showNotes, setShowNotes] = useState(false);
+
   const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([]);
 
-  // Yeni satır state'leri
+  // Yeni satır state'leri (Başlangıç değerleri boş string yapıldı)
   const [newLineProductGroupCode, setNewLineProductGroupCode] = useState('');
   const [newLineProductGroupDesc, setNewLineProductGroupDesc] = useState('');
   const [newLineModelCode, setNewLineModelCode] = useState('');
   const [newLineModelDesc, setNewLineModelDesc] = useState('');
-  const [newLineQty, setNewLineQty] = useState<number>(1);
-  const [newLineUnitPrice, setNewLineUnitPrice] = useState<number>(0);
-  const [newLineNetPrice, setNewLineNetPrice] = useState<number>(0);
+  
+  // Değişiklik: Sayı yerine string | number yapıldı ki boş kalabilsin
+  const [newLineQty, setNewLineQty] = useState<string | number>(''); 
+  const [newLineUnitPrice, setNewLineUnitPrice] = useState<string | number>('');
+  const [newLineNetPrice, setNewLineNetPrice] = useState<string | number>('');
+  
   const [newLineCurrencyCode, setNewLineCurrencyCode] = useState('TRY');
   const [newLineExchangeRate, setNewLineExchangeRate] = useState<number>(1);
 
@@ -104,8 +101,7 @@ const QuoteCreatePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const customerTimeoutRef = useRef<number | null>(null);
-  const customerDropdownRef = useRef<HTMLDivElement>(null);
+
   const quoteDateRef = useRef<HTMLInputElement>(null);
   const validUntilRef = useRef<HTMLInputElement>(null);
 
@@ -118,9 +114,7 @@ const QuoteCreatePage: React.FC = () => {
     const day = String(date.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
-  const lightTheme = useMemo(() => createTheme({
-    palette: { mode: 'light' },
-  }), []);
+
   const formatDateForAPI = (dateString: string) => {
     if (!dateString) return '';
     const date = new Date(dateString);
@@ -184,35 +178,25 @@ const QuoteCreatePage: React.FC = () => {
         };
       });
       setQuoteLines(lines);
-      calculateTotals(lines); // totalAmount burada set ediliyor
+      calculateTotals(lines);
 
-if (quote.paymentPlan && quote.paymentPlan.length > 0) {
-        
-        // ▼▼▼ DEĞİŞİKLİK BURADA ▼▼▼
+      if (quote.paymentPlan && quote.paymentPlan.length > 0) {
         const loadedPlan: PaymentPlanItem[] = quote.paymentPlan.map(item => {
-          
-          // 1. Kur ve Para Birimi için varsayılan değerleri belirle
           const currencyCode = item.currencyCode || 'TRY';
           const exchangeRate = (currencyCode === 'TRY') ? 1 : (item.exchangeRate || 1);
-
-          // 2. amountInTRY alanını hesapla
-          // En güvenli yöntem:
-          // a) API'den amountInTRY geliyorsa onu kullan
-          // b) Gelmiyorsa, amount * exchangeRate olarak HESAPLA
           const amountInTRY = item.amountInTRY ?? (item.amount * exchangeRate);
 
-          // 3. Eksiksiz PaymentPlanItem objesini döndür
           return {
             id: item.id?.toString(),
             installmentNumber: item.installmentNumber,
             dueDate: formatDateForInput(item.dueDate),
             amount: item.amount,
-            currencyCode: currencyCode,   // ✅ EKLENDİ
-            exchangeRate: exchangeRate, // ✅ EKLENDİ
-            amountInTRY: amountInTRY    // ✅ EKLENDİ
+            currencyCode: currencyCode,
+            exchangeRate: exchangeRate,
+            amountInTRY: amountInTRY
           };
         });
-        setGeneratedPaymentPlan(loadedPlan); // Ödeme planı state'i set ediliyor
+        setGeneratedPaymentPlan(loadedPlan);
         setPaymentInstallmentCount(loadedPlan.length);
         setPaymentFirstDate(loadedPlan[0].dueDate);
         setPaymentDayOfMonth(new Date(loadedPlan[0].dueDate).getUTCDate());
@@ -234,37 +218,9 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
   }, [id, isEditMode]);
 
   // ==================== CUSTOMER SEARCH ====================
-  useEffect(() => {
-    if (customerTimeoutRef.current) clearTimeout(customerTimeoutRef.current);
-    if (customerSearch.length < 2) {
-      setCustomerSuggestions([]);
-      setShowCustomerDropdown(false);
-      return;
-    }
 
-    customerTimeoutRef.current = window.setTimeout(async () => {
-      try {
-        const response = await api.get('/api/Customers', {
-          params: { searchTerm: customerSearch, skip: 0, take: 10 },
-        });
-        const customers = response.data.customers || response.data || [];
-        setCustomerSuggestions(customers);
-        setShowCustomerDropdown(customers.length > 0);
-      } catch (err: any) {
-        setError('Müşteri arama hatası: ' + (err.response?.data?.message || err.message));
-      }
-    }, 500);
-  }, [customerSearch]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (customerDropdownRef.current && !customerDropdownRef.current.contains(event.target as Node)) {
-        setShowCustomerDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+
 
   useEffect(() => {
     if (newLineCurrencyCode === 'TRY') {
@@ -279,32 +235,28 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     }
   }, [paymentFirstDate]);
 
-  // ▼▼▼ YENİ ▼▼▼
   // ✅ BAKIYE KONTROL MODELI: "DENETÇİ"
-  // Ne zaman teklif toplamı (totalAmount) veya ödeme planı listesi (generatedPaymentPlan) değişirse,
-  // bakiyeyi yeniden hesapla. Bu, felsefedeki "denetçi" rolüdür.
-// ✅ BAKIYE KONTROL MODELI: "DENETÇİ"
   useEffect(() => {
-    // 1. Mevcut planın toplamını "amountInTRY" üzerinden hesapla
     const planTotalInTRY = generatedPaymentPlan.reduce((sum, item) => sum + (item.amountInTRY || 0), 0);
-    setPaymentPlanTotal(planTotalInTRY); // Bu state artık "Plan Toplam TRY" demek
+    setPaymentPlanTotal(planTotalInTRY);
 
-    // 2. Hedef (totalAmount) ile planTotalInTRY arasındaki farkı hesapla
     const balance = parseFloat((totalAmount - planTotalInTRY).toFixed(2));
     setPaymentPlanBalance(balance);
 
-  }, [totalAmount, generatedPaymentPlan]); // Bu bağımlılıklar doğru
-
+  }, [totalAmount, generatedPaymentPlan]);
 
   // ==================== LINE ACTIONS ====================
   const selectCustomer = (customer: Customer) => {
     setSelectedCustomer(customer);
-    setCustomerSearch(`${customer.currAccCode} - ${customer.currAccDescription}`);
-    setShowCustomerDropdown(false);
+
   };
 
   const addLine = () => {
-    // ... (Validasyonlar - değişiklik yok)
+    // String inputları sayıya çeviriyoruz
+    const qtyVal = Number(newLineQty);
+    const unitPriceVal = Number(newLineUnitPrice);
+    const netPriceVal = Number(newLineNetPrice);
+
     if (!newLineProductGroupCode) {
       setError('Ürün ana grubu seçiniz');
       setTimeout(() => setError(null), 3000);
@@ -315,12 +267,18 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
       setTimeout(() => setError(null), 3000);
       return;
     }
-    if (newLineQty <= 0 || newLineUnitPrice <= 0) {
-      setError('Miktar ve Birim Fiyat 0\'dan büyük olmalı');
+    if (qtyVal <= 0) {
+      setError('Miktar 0\'dan büyük olmalı');
       setTimeout(() => setError(null), 3000);
       return;
     }
-    if (newLineNetPrice > newLineUnitPrice) {
+    // Fiyat 0 olabilir mi? Genelde evet, ama boş olmamalı
+    if (newLineUnitPrice === '' || unitPriceVal < 0) {
+      setError('Geçerli bir Birim Fiyat giriniz');
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+    if (netPriceVal > unitPriceVal) {
       setError('Net Fiyat, Birim Fiyattan büyük olamaz');
       setTimeout(() => setError(null), 3000);
       return;
@@ -331,17 +289,16 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
       return;
     }
 
-    // ... (Hesaplamalar - değişiklik yok)
     const vatRate = VAT_RATE;
-    const lineAmount = newLineQty * newLineUnitPrice;
-    const lineNetAmount = newLineQty * newLineNetPrice;
+    const lineAmount = qtyVal * unitPriceVal;
+    const lineNetAmount = qtyVal * netPriceVal;
     const lineVatAmount = lineNetAmount * (vatRate / 100);
     const totalAmount = lineNetAmount + lineVatAmount;
     const exchangeRate = newLineCurrencyCode === 'TRY' ? 1 : newLineExchangeRate;
     const totalAmountInTRY = totalAmount * exchangeRate;
 
-    const discountRate = (newLineUnitPrice > 0 && newLineNetPrice < newLineUnitPrice)
-      ? ((newLineUnitPrice - newLineNetPrice) / newLineUnitPrice) * 100
+    const discountRate = (unitPriceVal > 0 && netPriceVal < unitPriceVal)
+      ? ((unitPriceVal - netPriceVal) / unitPriceVal) * 100
       : 0;
 
     const newLine: QuoteLine = {
@@ -351,9 +308,9 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
       productGroupDescription: newLineProductGroupDesc,
       modelCode: newLineModelCode,
       modelDescription: newLineModelDesc,
-      qty: newLineQty,
-      unitPrice: newLineUnitPrice,
-      netPrice: newLineNetPrice,
+      qty: qtyVal,
+      unitPrice: unitPriceVal,
+      netPrice: netPriceVal,
       discountRate: discountRate,
       vatRate: vatRate,
       currencyCode: newLineCurrencyCode,
@@ -367,17 +324,17 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
 
     const updated = [...quoteLines, newLine];
     setQuoteLines(updated);
-    calculateTotals(updated); // Bu, totalAmount'ı günceller -> "Denetçi" (useEffect) tetiklenir
-    setGeneratedPaymentPlan([]); // Satır eklendi, ödeme planı bozuldu
+    calculateTotals(updated);
+    setGeneratedPaymentPlan([]);
 
-    // Reset form
+    // Reset form - Inputları boş string yapıyoruz
     setNewLineProductGroupCode('');
     setNewLineProductGroupDesc('');
     setNewLineModelCode('');
     setNewLineModelDesc('');
-    setNewLineQty(1);
-    setNewLineUnitPrice(0);
-    setNewLineNetPrice(0);
+    setNewLineQty('');
+    setNewLineUnitPrice('');
+    setNewLineNetPrice('');
     setNewLineCurrencyCode('TRY');
     setNewLineExchangeRate(1);
   };
@@ -389,7 +346,7 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
       lineNumber: index + 1
     }));
     setQuoteLines(renumbered);
-    calculateTotals(renumbered); // Bu, totalAmount'ı günceller -> "Denetçi" (useEffect) tetiklenir
+    calculateTotals(renumbered);
     setGeneratedPaymentPlan([]);
   };
 
@@ -405,7 +362,6 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
         updatedLine.netPrice = parseFloat(updatedLine.netPrice.toString()) || 0;
         updatedLine.exchangeRate = parseFloat(updatedLine.exchangeRate.toString()) || 1;
 
-        // ... (Hesaplamalar - değişiklik yok)
         const lineAmount = updatedLine.qty * updatedLine.unitPrice;
         const lineNetAmount = updatedLine.qty * updatedLine.netPrice;
         const lineVatAmount = lineNetAmount * (vatRate / 100);
@@ -433,11 +389,10 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     });
 
     setQuoteLines(updated);
-    calculateTotals(updated); // Bu, totalAmount'ı günceller -> "Denetçi" (useEffect) tetiklenir
+    calculateTotals(updated);
     setGeneratedPaymentPlan([]);
   };
 
-  // Toplamları TL olarak hesapla
   const calculateTotals = (lines: QuoteLine[]) => {
     const gross = lines.reduce((sum, l) => sum + (l.lineAmount * (l.currencyCode === 'TRY' ? 1 : l.exchangeRate)), 0);
     const net = lines.reduce((sum, l) => sum + (l.netAmount * (l.currencyCode === 'TRY' ? 1 : l.exchangeRate)), 0);
@@ -449,11 +404,10 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     setDiscountAmount(discount);
     setNetAmount(net);
     setVatAmount(vat);
-    setTotalAmount(total); // ✅ "HEDEF" tutar burada belirleniyor
+    setTotalAmount(total);
   };
 
 
-  // Ödeme Planı Oluşturma
   const handleGeneratePaymentPlan = () => {
     if (totalAmount <= 0 || paymentInstallmentCount <= 0) {
       setError("Ödeme planı oluşturmak için toplam tutar ve taksit sayısı 0'dan büyük olmalı.");
@@ -471,7 +425,6 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     const targetDay = paymentDayOfMonth;
 
     for (let i = 0; i < paymentInstallmentCount; i++) {
-      // Son takside kalanı ekle
       const amount = (i === paymentInstallmentCount - 1)
         ? baseAmount + remainder
         : baseAmount;
@@ -485,82 +438,56 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
 
       const dueDate = new Date(Date.UTC(targetYear, finalMonth, paymentDay));
 
-   plan.push({
+      plan.push({
         installmentNumber: i + 1,
         dueDate: formatDateForInput(dueDate),
         amount: parseFloat(amount.toFixed(2)),
-        currencyCode: 'TRY', // ✅ YENİ
-        exchangeRate: 1,     // ✅ YENİ
-        amountInTRY: parseFloat(amount.toFixed(2)), // ✅ YENİ (Başlangıçta amount'a eşit)
+        currencyCode: 'TRY',
+        exchangeRate: 1,
+        amountInTRY: parseFloat(amount.toFixed(2)),
       });
     }
-    // "Oluştur" butonu, planı otomatik olarak dağıtır ve state'i günceller.
-    // Bu, "Denetçi" (useEffect) tetikler ve bakiye 0.00 olur.
     setGeneratedPaymentPlan(plan);
   };
 
-  // ▼▼▼ YENİ ▼▼▼
-  // ✅ BAKIYE KONTROL MODELI: Kullanıcının plan satırını manuel güncellemesi
-  // Bu fonksiyon felsefenin temelidir: "Sistem, kullanıcı adına 'sihirli' bir şekilde 
-  // diğer satırları değiştirmez. Kullanıcıya tam kontrol verir."
-// ▼▼▼ YENİ: BAKIYE KONTROL MODELİ İÇİN GENEL HANDLER ▼▼▼
-  // handlePaymentPlanAmountChange fonksiyonunu bununla değiştirin
   const handlePaymentPlanLineChange = (
     installmentNumber: number,
-    field: keyof PaymentPlanItem, // 'dueDate', 'amount', 'currencyCode' vb.
+    field: keyof PaymentPlanItem,
     value: any
   ) => {
 
     const updatedPlan = generatedPaymentPlan.map(item => {
-      // Sadece ilgili satırı bul
       if (item.installmentNumber === installmentNumber) {
-        // 1. İstenen alanı güncelle (örn: amount = 500)
         let updatedItem = { ...item, [field]: value };
 
-        // 2. Değişikliğe göre GEREKLİ alanları temizle/ayarla
-        // Para birimi değiştiyse, kuru 1 yap (TRY ise) veya 0 yap (API'den beklenecekse)
         if (field === 'currencyCode') {
           if (value === 'TRY') {
             updatedItem.exchangeRate = 1;
-          } else {
-            // Opsiyonel: API'den kur çekiyorsanız burayı 0 yapın
-            // Şimdilik manuel girişe izin veriyoruz, mevcut kur kalsın
-            // Sadece TRY'ye dönerse 1'e zorlayalım
           }
         }
 
-        // 3. Sadece bu satır için TRY tutarını yeniden HESAPLA
         const amount = parseFloat(updatedItem.amount.toString()) || 0;
         let exchangeRate = parseFloat(updatedItem.exchangeRate.toString()) || 1;
 
         if (updatedItem.currencyCode === 'TRY') {
-          exchangeRate = 1; // Her zaman 1 olmalı
+          exchangeRate = 1;
         }
 
         const amountInTRY = amount * exchangeRate;
 
-        // 4. Güncellenmiş satırı döndür
         return {
           ...updatedItem,
-          exchangeRate, // Temizlenmiş kuru state'e yansıt
-          amountInTRY   // Hesaplanmış TRY tutarını yansıt
+          exchangeRate,
+          amountInTRY
         };
       }
-      
-      // Diğer satırlara dokunma (Felsefe!)
       return item;
     });
 
-    // 5. State'i güncelle
-    // Bu, "Denetçi" (useEffect) tetikler ve bakiye yeniden hesaplanır.
     setGeneratedPaymentPlan(updatedPlan);
   };
 
-
-
-  // ==================== SUBMIT ====================
   const handleSubmit = async () => {
-
     if (!selectedCustomer || !selectedCustomer.currAccCode) {
       setError('Lütfen müşteri seçin');
       return;
@@ -570,26 +497,24 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
       return;
     }
 
-    // YENİ: Ödeme Planı Listesini DTO formatına çevir
-        // (Artık C# DTO'su liste beklediği için bu dönüşüm daha temiz)
-        const paymentPlanItemsDto: CreatePaymentPlanItemDto[] | undefined = generatedPaymentPlan.length > 0 ? 
-            generatedPaymentPlan.map(item => ({
-                installmentNumber: item.installmentNumber,
-                dueDate: formatDateForAPI(item.dueDate),
-                amount: item.amount,
-                paymentMethod: paymentMethod, // Ana paymentMethod'u kullanıyoruz
-                notes: item.notes || notes,
-                currencyCode: item.currencyCode,
-                exchangeRate: item.exchangeRate,
-                amountInTRY: item.amountInTRY,
-            }))
-            : undefined;
+    const paymentPlanItemsDto: CreatePaymentPlanItemDto[] | undefined = generatedPaymentPlan.length > 0 ? 
+      generatedPaymentPlan.map(item => ({
+        installmentNumber: item.installmentNumber,
+        dueDate: formatDateForAPI(item.dueDate),
+        amount: item.amount,
+        paymentMethod: paymentMethod,
+        notes: item.notes || notes,
+        currencyCode: item.currencyCode,
+        exchangeRate: item.exchangeRate,
+        amountInTRY: item.amountInTRY,
+      }))
+      : undefined;
 
     setLoading(true);
     setError(null);
 
     try {
-    const firstLine = quoteLines[0];
+      const firstLine = quoteLines[0];
 
       const quoteData: CreateQuoteDto = {
         customerCode: selectedCustomer.currAccCode,
@@ -616,13 +541,11 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
           currencyCode: line.currencyCode,
           exchangeRate: line.currencyCode === 'TRY' ? undefined : line.exchangeRate,
         })),
-    paymentPlanItems: paymentPlanItemsDto,
+        paymentPlanItems: paymentPlanItemsDto,
       };
 
-      console.log('📤 Sending quote data:', JSON.stringify(quoteData, null, 2));
-
       if (isEditMode && id) {
-        await quoteApi.update(id, { id, ...quoteData ,paymentPlanItems: paymentPlanItemsDto });
+        await quoteApi.update(id, { id, ...quoteData, paymentPlanItems: paymentPlanItemsDto });
       } else {
         await quoteApi.create(quoteData);
       }
@@ -641,10 +564,6 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     }
   };
 
-
-  // ▼▼▼ GÜNCELLENDİ ▼▼▼
-  // ✅ BAKIYE KONTROL MODELI: Kaydetme koşulu
-  // Bakiye, (plan yoksa) VEYA (plan varsa ve bakiye 0 ise) geçerlidir.
   const isPaymentPlanBalanced = generatedPaymentPlan.length === 0 ||
     (generatedPaymentPlan.length > 0 && paymentPlanBalance === 0);
 
@@ -654,23 +573,21 @@ if (quote.paymentPlan && quote.paymentPlan.length > 0) {
     quoteLines.length > 0 &&
     !loading &&
     !loadingQuote &&
-    isPaymentPlanBalanced // ✅ GÜNCELLENDİ: Bakiye kontrolü eklendi
+    isPaymentPlanBalanced
   );
-  // ▲▲▲ GÜNCELLENDİ ▲▲▲
 
 
   // ==================== STYLES ====================
-  // Stillerde değişiklik yok, aynı obje (styles) kullanılabilir
-  // ... (styles objesi kodun geri kalanında mevcut)
-const styles = useMemo(() => ({
+  const styles = useMemo(() => ({
     page: {
       maxWidth: '1400px',
       margin: '0 auto',
-      padding: '24px',
+      padding: '16px', // Mobilde kenar boşluğu azaltıldı
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    backgroundColor: theme.palette.background.paper, 
-      color: theme.palette.text.primary, 
-      minHeight: '100vh'
+      backgroundColor: theme.palette.background.paper,
+      color: theme.palette.text.primary,
+      minHeight: '100vh',
+      boxSizing: 'border-box'
     } as React.CSSProperties,
 
     header: {
@@ -678,21 +595,24 @@ const styles = useMemo(() => ({
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
+      flexWrap: 'wrap', // Mobil için eklendi
+      gap: '12px',      // Mobil için eklendi
       paddingBottom: '16px',
       borderBottom: '2px solid #dee2e6'
     } as React.CSSProperties,
 
     title: {
-      fontSize: '28px',
+      fontSize: '24px', // Mobil için biraz küçültüldü
       fontWeight: '700',
-      color: theme.palette.text.primary
+      color: theme.palette.text.primary,
+      margin: 0
     } as React.CSSProperties,
 
     card: {
       backgroundColor: theme.palette.background.paper,
       border: '1px solid #e9ecef',
       borderRadius: '12px',
-      padding: '24px',
+      padding: '20px', // Padding biraz azaltıldı
       marginBottom: '20px',
       boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
     } as React.CSSProperties,
@@ -703,7 +623,11 @@ const styles = useMemo(() => ({
       marginBottom: '20px',
       color: theme.palette.text.primary,
       borderBottom: '2px solid #0d6efd',
-      paddingBottom: '10px'
+      paddingBottom: '10px',
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      cursor: 'pointer' // Tıklanabilir olduğunu göstermek için
     } as React.CSSProperties,
 
     label: {
@@ -721,13 +645,12 @@ const styles = useMemo(() => ({
       border: `2px solid ${theme.palette.mode === 'dark' ? '#424242' : '#e5e7eb'}`,
       borderRadius: '8px',
       backgroundColor: theme.palette.background.paper,
-      color: theme.palette.text.primary,    
+      color: theme.palette.text.primary,
       outline: 'none',
       boxSizing: 'border-box',
       transition: 'all 0.2s ease',
       colorScheme: theme.palette.mode
     } as React.CSSProperties,
-
 
     dateInput: {
       width: '100%',
@@ -761,8 +684,6 @@ const styles = useMemo(() => ({
       userSelect: 'none'
     } as React.CSSProperties,
 
-
-
     inputFocused: {
       borderColor: '#0d6efd',
       boxShadow: '0 0 0 4px rgba(13, 110, 253, 0.1)'
@@ -772,10 +693,10 @@ const styles = useMemo(() => ({
       width: '100%',
       padding: '12px 14px',
       fontSize: '15px',
-  border: `2px solid ${theme.palette.mode === 'dark' ? '#424242' : '#e5e7eb'}`,
+      border: `2px solid ${theme.palette.mode === 'dark' ? '#424242' : '#e5e7eb'}`,
       borderRadius: '8px',
-   backgroundColor: theme.palette.background.paper, 
-   color: theme.palette.text.primary,
+      backgroundColor: theme.palette.background.paper,
+      color: theme.palette.text.primary,
       boxSizing: 'border-box',
       cursor: 'pointer'
     } as React.CSSProperties,
@@ -787,7 +708,8 @@ const styles = useMemo(() => ({
       fontSize: '15px',
       fontWeight: '600',
       cursor: 'pointer',
-      transition: 'all 0.2s ease'
+      transition: 'all 0.2s ease',
+      whiteSpace: 'nowrap' // Buton metni kırılmasın
     } as React.CSSProperties,
 
     dropdown: {
@@ -817,7 +739,7 @@ const styles = useMemo(() => ({
       width: '100%',
       borderCollapse: 'collapse',
       fontSize: '14px',
-      tableLayout: 'auto' 
+      tableLayout: 'auto'
     } as React.CSSProperties,
 
     th: {
@@ -825,8 +747,8 @@ const styles = useMemo(() => ({
       textAlign: 'left',
       borderBottom: '2px solid #dee2e6',
       fontWeight: '600',
-  backgroundColor: theme.palette.action.hover,
-   color: theme.palette.text.primary,
+      backgroundColor: theme.palette.action.hover,
+      color: theme.palette.text.primary,
       whiteSpace: 'nowrap'
     } as React.CSSProperties,
 
@@ -837,23 +759,23 @@ const styles = useMemo(() => ({
       verticalAlign: 'middle'
     } as React.CSSProperties,
 
-tdInput: { 
+    tdInput: {
       width: '100%',
       minWidth: '80px',
       padding: '8px',
       fontSize: '14px',
-      border: `2px solid ${theme.palette.mode === 'dark' ? '#555' : '#e5e7eb'}`, // Temaya duyarlı border
+      border: `2px solid ${theme.palette.mode === 'dark' ? '#555' : '#e5e7eb'}`,
       borderRadius: '6px',
       textAlign: 'right',
       fontWeight: '600',
       boxSizing: 'border-box',
-      backgroundColor: theme.palette.background.paper, 
-      color: theme.palette.text.primary, 
+      backgroundColor: theme.palette.background.paper,
+      color: theme.palette.text.primary,
     } as React.CSSProperties,
 
     grid2: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', // Mobilde tam satır olsun
       gap: '20px'
     } as React.CSSProperties,
 
@@ -871,7 +793,7 @@ tdInput: {
 
     grid5: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', // Mobilde daha rahat sığsın
       gap: '12px'
     } as React.CSSProperties,
 
@@ -888,7 +810,8 @@ tdInput: {
       justifyContent: 'space-between',
       padding: '12px 0',
       fontSize: '16px',
-      borderBottom: '1px solid #dee2e6'
+      borderBottom: '1px solid #dee2e6',
+      flexWrap: 'wrap'
     } as React.CSSProperties,
 
     grandTotalRow: {
@@ -897,7 +820,8 @@ tdInput: {
       paddingTop: '20px',
       marginTop: '12px',
       fontSize: '22px',
-      borderTop: '3px solid #0d6efd'
+      borderTop: '3px solid #0d6efd',
+      flexWrap: 'wrap'
     } as React.CSSProperties,
 
     spinner: {
@@ -908,7 +832,7 @@ tdInput: {
       borderRadius: '50%',
       animation: 'spin 0.8s linear infinite'
     } as React.CSSProperties
-}), [theme]);
+  }), [theme]);
 
 
   if (loadingQuote) {
@@ -925,7 +849,7 @@ tdInput: {
   }
 
   return (
-    <div style={styles.page}>
+    <div style={styles.page} className="page-container">
       <style>
         {`
           @keyframes spin {
@@ -937,7 +861,6 @@ tdInput: {
             background-color: #f8f9fa;
           }
           
-          /* Tablo input'larına focus stili */
           .table-input:focus {
             border-color: #0d6efd;
             background-color: #fefeff;
@@ -945,16 +868,28 @@ tdInput: {
             outline: none;
           }
 
-          /* Number input oklarını gizle (Chrome, Safari, Edge, Opera) */
           input::-webkit-outer-spin-button,
           input::-webkit-inner-spin-button {
             -webkit-appearance: none;
             margin: 0;
           }
 
-          /* Number input oklarını gizle (Firefox) */
           input[type=number] {
             -moz-appearance: textfield;
+          }
+
+          /* MOBİL UYUMLULUK İÇİN CSS */
+          @media (max-width: 768px) {
+            .page-container {
+              padding: 10px !important;
+            }
+            h1 {
+              font-size: 20px !important;
+            }
+            .responsive-btn {
+              width: 100%;
+              margin-top: 10px;
+            }
           }
         `}
       </style>
@@ -967,6 +902,7 @@ tdInput: {
         <button
           onClick={() => navigate('/quotes')}
           style={{ ...styles.btn, backgroundColor: '#6c757d', color: 'white' }}
+          className="responsive-btn"
         >
           ← Teklif Listesi
         </button>
@@ -1008,76 +944,31 @@ tdInput: {
         <h3 style={styles.sectionTitle}>1. Teklif Detayları</h3>
 
         <div style={styles.grid2}>
+{/* SOL TARA: Müşteri Seçimi */}
           <div>
-            <label style={styles.label}>Müşteri Ara *</label>
-            <div ref={customerDropdownRef} style={{ position: 'relative' }}>
-              <input
-                type="text"
-                placeholder="Müşteri adı veya kodu..."
-                value={customerSearch}
-                disabled={isEditMode}
-                onChange={(e) => setCustomerSearch(e.target.value)}
-                style={{
-                  ...styles.input,
-                  ...(showCustomerDropdown && customerSearch.length >= 2 ? styles.inputFocused : {})
-                }}
-              />
-              {showCustomerDropdown && customerSuggestions.length > 0 && (
-                <div style={styles.dropdown}>
-                  {customerSuggestions.map((c) => (
-                    <div
-                      key={c.id}
-                      onClick={() => selectCustomer(c)}
-                      style={styles.dropdownItem}
-                      className="dropdown-item"
-                    >
-                      <div>
-                        <div style={{ fontWeight: '700', color: '#0d6efd', fontSize: '14px', marginBottom: '4px' }}>
-                          {c.currAccCode}
-                        </div>
-                        <div style={{ fontSize: '13px', color: '#6c757d' }}>
-                          {c.currAccDescription}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            {selectedCustomer && !isEditMode && (
-              <button
-                onClick={() => {
-                  setSelectedCustomer(null);
-                  setCustomerSearch('');
-                }}
-                style={{
-                  marginTop: '12px',
-                  padding: '8px 16px',
-                  backgroundColor: '#6c757d',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontSize: '13px',
-                  fontWeight: '600'
-                }}
-              >
-                ✕ Müşteriyi Değiştir
-              </button>
-            )}
+         
+            <CustomerSelect 
+              onCustomerSelect={(c) => setSelectedCustomer(c)} 
+              initialCustomer={selectedCustomer}
+              key={selectedCustomer?.id || 'new'} 
+            />
           </div>
 
+          {/* SAĞ TARAF: Vergi Durumu */}
           <div>
             <label style={styles.label}>Vergi Durumu</label>
             <div style={{
               ...styles.input,
               backgroundColor: theme.palette.background.paper,
               color: '#495057',
-              fontWeight: '600'
+              fontWeight: '600',
+              display: 'flex',
+              alignItems: 'center'
             }}>
               ✓ KDV Dahil (%{VAT_RATE})
             </div>
           </div>
+          
         </div>
 
         <div style={{ ...styles.grid2, marginTop: '20px' }}>
@@ -1113,58 +1004,33 @@ tdInput: {
         </div>
       </div>
 
-      {/* 2. NOTLAR */}
+      {/* NOTLAR BÖLÜMÜ BURADAN KALDIRILDI VE AŞAĞI TAŞINDI */}
+
+      {/* 2. ÜRÜN EKLEME (Önceki sıra 3 idi) */}
       <div style={styles.card}>
-        <h3 style={styles.sectionTitle}>2. Notlar</h3>
-        <div style={styles.grid2}>
+        <h3 style={styles.sectionTitle}>2. Ürün Ekle</h3>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '20px' }}>
           <div>
-            <label style={styles.label}>Açıklama</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
-              placeholder="Teklif açıklaması..."
+            <ProductGroupSelector
+              value={newLineProductGroupCode}
+              onChange={(code, description) => {
+                setNewLineProductGroupCode(code);
+                setNewLineProductGroupDesc(description);
+              }}
+              required
             />
           </div>
           <div>
-            <label style={styles.label}>Notlar</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
-              placeholder="İç notlar..."
+            <ModelSelector
+              value={newLineModelCode}
+              onChange={(code, description) => {
+                setNewLineModelCode(code);
+                setNewLineModelDesc(description);
+              }}
+              required
             />
           </div>
-        </div>
-      </div>
-
-      {/* 3. ÜRÜN EKLEME */}
-      <div style={styles.card}>
-        <h3 style={styles.sectionTitle}>3. Ürün Ekle</h3>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
-          
-            <div>
-              <ProductGroupSelector
-                value={newLineProductGroupCode}
-                onChange={(code, description) => {
-                  setNewLineProductGroupCode(code);
-                  setNewLineProductGroupDesc(description);
-                }}
-                required
-              />
-            </div>
-            <div>
-              <ModelSelector
-                value={newLineModelCode}
-                onChange={(code, description) => {
-                  setNewLineModelCode(code);
-                  setNewLineModelDesc(description);
-                }}
-                required
-              />
-            </div>
-         
         </div>
 
         <div style={styles.grid5}>
@@ -1173,11 +1039,13 @@ tdInput: {
             <input
               type="number"
               value={newLineQty}
-              onChange={(e) => setNewLineQty(parseFloat(e.target.value) || 0)}
+              // Boş stringe izin veriyoruz
+              onChange={(e) => setNewLineQty(e.target.value === '' ? '' : parseFloat(e.target.value))}
               onFocus={(e) => e.target.select()}
               style={styles.input}
               min="0.01"
               step="1"
+              placeholder="" // Placeholder boş
             />
           </div>
 
@@ -1186,11 +1054,13 @@ tdInput: {
             <input
               type="number"
               value={newLineUnitPrice}
-              onChange={(e) => setNewLineUnitPrice(parseFloat(e.target.value) || 0)}
+              // Boş stringe izin veriyoruz
+              onChange={(e) => setNewLineUnitPrice(e.target.value === '' ? '' : parseFloat(e.target.value))}
               onFocus={(e) => e.target.select()}
               style={styles.input}
               min="0"
               step="0.01"
+              placeholder="" // Placeholder boş
             />
           </div>
 
@@ -1199,11 +1069,13 @@ tdInput: {
             <input
               type="number"
               value={newLineNetPrice}
-              onChange={(e) => setNewLineNetPrice(parseFloat(e.target.value) || 0)}
+              // Boş stringe izin veriyoruz
+              onChange={(e) => setNewLineNetPrice(e.target.value === '' ? '' : parseFloat(e.target.value))}
               onFocus={(e) => e.target.select()}
               style={styles.input}
               min="0"
               step="0.01"
+              placeholder="" // Placeholder boş
             />
           </div>
 
@@ -1240,13 +1112,14 @@ tdInput: {
           <button
             onClick={addLine}
             style={{ ...styles.btn, backgroundColor: '#198754', color: 'white' }}
+            className="responsive-btn"
           >
             ➕ Satır Ekle
           </button>
         </div>
       </div>
 
-      {/* 4. ÜRÜN LİSTESİ */}
+      {/* 3. ÜRÜN LİSTESİ */}
       {quoteLines.length > 0 && (
         <div style={styles.card}>
           <h3 style={styles.sectionTitle}>
@@ -1412,10 +1285,10 @@ tdInput: {
         </div>
       )}
 
-      {/* 5. ÖDEME PLANI */}
+      {/* 4. ÖDEME PLANI */}
       {totalAmount > 0 && (
         <div style={styles.card}>
-          <h3 style={styles.sectionTitle}>5. Ödeme Planı (Opsiyonel)</h3>
+          <h3 style={styles.sectionTitle}>4. Ödeme Planı (Opsiyonel)</h3>
 
           <div style={styles.grid4}>
             <div>
@@ -1460,8 +1333,8 @@ tdInput: {
                 <option value="Çek">Çek</option>
                 <option value="Havale/EFT">Havale/EFT</option>
                 <option value="Kredi Kartı">Kredi Kartı</option>
-                <option value="Nakit">Nakit</option> 
-                <option value="Senet">Senet</option> 
+                <option value="Nakit">Nakit</option>
+                <option value="Senet">Senet</option>
                 <option value="Diğer">Diğer</option>
               </select>
             </div>
@@ -1471,6 +1344,7 @@ tdInput: {
             <button
               onClick={handleGeneratePaymentPlan}
               style={{ ...styles.btn, backgroundColor: '#0d6efd', color: 'white', padding: '12px 32px' }}
+              className="responsive-btn"
             >
               🔄 Ödeme Planını Otomatik Oluştur / Sıfırla
             </button>
@@ -1482,7 +1356,7 @@ tdInput: {
                 Oluşturulan Plan (Tutarları manuel düzenleyebilirsiniz)
               </h4>
               <table style={styles.table}>
-<thead>
+                <thead>
                   <tr>
                     <th style={styles.th}>#</th>
                     <th style={styles.th}>Vade Tarihi</th>
@@ -1497,7 +1371,7 @@ tdInput: {
                     <tr key={item.installmentNumber}>
                       {/* # */}
                       <td style={styles.td}>{item.installmentNumber}</td>
-                      
+
                       {/* Vade Tarihi (Düzenlenebilir) */}
                       <td style={{ ...styles.td, padding: '4px' }}>
                         <input
@@ -1561,15 +1435,15 @@ tdInput: {
                     </tr>
                   ))}
                 </tbody>
-                
-                {/* ▼▼▼ GÜNCELLENDİ: BAKIYE KONTROL (DENETÇİ) ARAYÜZÜ ▼▼▼ */}
+
+                {/* ✅ BAKIYE KONTROL (DENETÇİ) ARAYÜZÜ */}
                 <tfoot>
                   <tr style={{ backgroundColor: '#f8f9fa' }}>
                     <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
                       Plan Toplamı:
                     </td>
                     <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
-                      {formatPrice(paymentPlanTotal)} TRY {/* Artık state'den geliyor */}
+                      {formatPrice(paymentPlanTotal)} TRY
                     </td>
                   </tr>
 
@@ -1594,7 +1468,7 @@ tdInput: {
                       textAlign: 'right',
                       padding: '16px',
                       fontSize: '18px',
-                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24' // Koşullu renk
+                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
                     }}>
                       DAĞITILACAK BAKİYE:
                     </td>
@@ -1604,13 +1478,12 @@ tdInput: {
                       textAlign: 'right',
                       padding: '16px',
                       fontSize: '18px',
-                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24' // Koşullu renk
+                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
                     }}>
                       {formatPrice(paymentPlanBalance)} TRY
                     </td>
                   </tr>
                 </tfoot>
-                {/* ▲▲▲ GÜNCELLENDİ ▲▲▲ */}
 
               </table>
             </div>
@@ -1618,13 +1491,52 @@ tdInput: {
         </div>
       )}
 
+      {/* 5. NOTLAR (EN AŞAĞIYA TAŞINDI, ACCORDION YAPILDI) */}
+      <div style={styles.card}>
+        <h3
+          style={styles.sectionTitle}
+          onClick={() => setShowNotes(!showNotes)}
+        >
+          <span>5. Notlar & Açıklama</span>
+          <span>{showNotes ? '▲' : '▼'}</span>
+        </h3>
+        
+        {showNotes && (
+          <div style={styles.grid2}>
+            <div>
+              <label style={styles.label}>Açıklama</label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
+                placeholder="Teklif açıklaması..."
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Notlar</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                style={{ ...styles.input, minHeight: '100px', resize: 'vertical', fontFamily: 'inherit' }}
+                placeholder="İç notlar..."
+              />
+            </div>
+          </div>
+        )}
+        {!showNotes && (
+          <div style={{ color: '#6c757d', fontSize: '14px', fontStyle: 'italic' }}>
+            Not eklemek için başlığa tıklayınız...
+          </div>
+        )}
+      </div>
+
       {/* 6. KAYDET BUTONU */}
       <div style={{
         marginTop: '30px',
         padding: '24px',
-     backgroundColor: theme.palette.background.paper,
-      borderTop: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
-  border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
+        backgroundColor: theme.palette.background.paper,
+        borderTop: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
+        border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : '#e9ecef'}`,
         borderRadius: '12px',
         boxShadow: '0 -4px 12px rgba(0,0,0,0.05)',
         position: 'sticky',
@@ -1632,8 +1544,7 @@ tdInput: {
         zIndex: 100
       }}>
 
-        {/* ▼▼▼ YENİ: Bakiye Uyarısı (Hata Önleme) ▼▼▼ */}
-        {/* Bakiye 0 değilse ve plan varsa, kullanıcıyı uyar */}
+        {/* Bakiye Uyarısı (Hata Önleme) */}
         {!isPaymentPlanBalanced && generatedPaymentPlan.length > 0 && (
           <div style={{
             color: '#721c24',
@@ -1653,15 +1564,14 @@ tdInput: {
             Lütfen kaydetmek için plandaki tutarları teklif toplamına eşitleyin.
           </div>
         )}
-        {/* ▲▲▲ YENİ ▲▲▲ */}
 
         <div style={{ textAlign: 'right' }}>
           <button
             onClick={handleSubmit}
-            disabled={!canSubmit || loading} // canSubmit artık bakiyeyi kontrol ediyor
+            disabled={!canSubmit || loading}
             style={{
               ...styles.btn,
-              backgroundColor: canSubmit ? '#0d6efd' : '#adb5bd', // Bakiye 0 değilse disabled
+              backgroundColor: canSubmit ? '#0d6efd' : '#adb5bd',
               color: 'white',
               width: '100%',
               maxWidth: '300px',
@@ -1672,6 +1582,7 @@ tdInput: {
               justifyContent: 'center',
               gap: '12px'
             }}
+            className="responsive-btn"
           >
             {loading ? (
               <>
@@ -1685,7 +1596,7 @@ tdInput: {
         </div>
       </div>
 
-    </div> // styles.page div'ini kapat
+    </div>
   );
 };
 

@@ -103,12 +103,14 @@ public class AuditService : IAuditService
         });
     }
 
-    public async Task<List<AuditLog>> GetAuditLogsAsync(AuditLogFilterDto filter)
+    public async Task<PagedResultDto<AuditLog>> GetAuditLogsAsync(AuditLogFilterDto filter)
     {
         var query = _context.AuditLogs.AsQueryable();
 
-        if (!string.IsNullOrEmpty(filter.UserId))
-            query = query.Where(a => a.UserId == filter.UserId);
+        if (!string.IsNullOrEmpty(filter.UserName))
+        {
+            query = query.Where(x => x.UserName.Contains(filter.UserName));
+        }
 
         if (!string.IsNullOrEmpty(filter.EntityType))
             query = query.Where(a => a.EntityType == filter.EntityType);
@@ -125,11 +127,32 @@ public class AuditService : IAuditService
         if (filter.EndDate.HasValue)
             query = query.Where(a => a.CreatedAt <= filter.EndDate.Value);
 
-        return await query
+
+   
+        // --- Önce Toplam Sayıyı Al (Sayfalama için şart) ---
+        var totalCount = await query.CountAsync();
+
+        // --- Sonra Veriyi Çek ---
+        var items = await query
             .OrderByDescending(a => a.CreatedAt)
             .Skip(filter.Skip)
             .Take(filter.Take)
+            .AsNoTracking() // Read-only işlemler için performans artırır
             .ToListAsync();
+
+        return new PagedResultDto<AuditLog>
+        {
+            Items = items,
+            TotalCount = totalCount
+        };
+    }
+
+    // Hatalı olan ID ile getirme metodunu düzelttik
+    public async Task<AuditLog?> GetAuditLogByIdAsync(Guid id)
+    {
+        return await _context.AuditLogs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
     private string GetClientIpAddress()

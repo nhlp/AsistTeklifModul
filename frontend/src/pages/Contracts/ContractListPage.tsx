@@ -23,6 +23,7 @@ import { contractApi, ContractListItemDto, ContractDetailDto, ContractStatus, ge
 import ContractStatusChip from '../../components/ContractStatusChip';
 import ContractDetailModal from './components/ContractDetailModal';
 import PaymentDocumentModal from './components/PaymentDocumentModal';
+import { PermissionGuard } from '../../auth/PermissionGuard';
 
 // Utility Functions
 const formatDate = (dateString: string): string => {
@@ -749,6 +750,8 @@ export default function ContractListPage() {
                                                     </IconButton>
                                                 </Tooltip>
                                                 {(
+                                                /*  FİNANS YETKİSİ: Ödeme Girişi */
+                                                 <PermissionGuard permission="Permissions.Finance.EnterPayment">
                                                     <Tooltip title="Ödeme Evrakı Gir">
                                                         <IconButton
                                                             size="small"
@@ -761,9 +764,11 @@ export default function ContractListPage() {
                                                             <AttachMoney fontSize="small" />
                                                         </IconButton>
                                                     </Tooltip>
+                                                    </PermissionGuard>
                                                 )}
-
+                                                {/* SATIŞ YETKİSİ: Siparişe Çevirme */}
                                                 {contract.status === ContractStatus.Active && (
+                                                    <PermissionGuard permission="Permissions.Orders.Create">
                                                     <Tooltip title="Siparişe Çevir">
                                                         <IconButton
                                                             size="small"
@@ -773,9 +778,11 @@ export default function ContractListPage() {
                                                             <ShoppingCart fontSize="small" />
                                                         </IconButton>
                                                     </Tooltip>
+                                                    </PermissionGuard>
                                                 )}
-
+                                                {/* SİLME YETKİSİ */}
                                                 {!contract.isConvertedToOrder && (
+                                                    <PermissionGuard permission="Permissions.Contracts.Edit">
                                                     <Tooltip title="Sil">
                                                         <IconButton
                                                             size="small"
@@ -788,6 +795,7 @@ export default function ContractListPage() {
                                                             <DeleteIcon fontSize="small" />
                                                         </IconButton>
                                                     </Tooltip>
+                                                    </PermissionGuard>
                                                 )}
                                             </Stack>
                                         </TableCell>

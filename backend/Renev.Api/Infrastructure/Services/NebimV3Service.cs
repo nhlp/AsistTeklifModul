@@ -1144,7 +1144,8 @@ public class NebimV3Service : INebimV3Service
             CurrAccCode = GetStringValue(row, "CurrAccCode"),
             CurrAccDescription = GetStringValue(row, "CurrAccDescription"),
             OfficeCode = GetStringValue(row, "OfficeCode"),
-            CreditLimit = GetDecimalValue(row, "CreditLimit") 
+            CreditLimit = GetDecimalValue(row, "CreditLimit"),
+            Email = GetStringValue(row, "Email") 
         }).ToList();
 
         _logger.LogInformation("Customer search found {Count} records via Nebim Integrator.", customers.Count);

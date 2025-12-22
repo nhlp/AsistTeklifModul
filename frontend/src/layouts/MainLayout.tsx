@@ -1,329 +1,267 @@
-// src/layouts/MainLayout.tsx
-import React, { useState } from 'react';
-import { Link } from "react-router-dom";
-import ListAltIcon from '@mui/icons-material/ListAlt';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useMemo } from 'react';
+import { Link, useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
-    AppBar, Box, Toolbar, Typography, Button, CssBaseline, Drawer,
+    AppBar, Box, Toolbar, Typography, Button, Drawer,
     List, ListItem, ListItemButton, ListItemIcon, ListItemText,
-    IconButton, Collapse, Divider, Tooltip
+    IconButton, Collapse, Tooltip, useMediaQuery
 } from '@mui/material';
+import { useTheme as useMuiTheme } from '@mui/material/styles';
 import {
     Logout, Dashboard, People, ShoppingCart, Menu as MenuIcon,
-    ExpandLess, ExpandMore, Person, PersonAdd, Group,
-    ShoppingBag, LocalShipping, Assessment, Inventory,
-    Settings, AccountCircle, Security, Notifications,
-    LightMode, DarkMode,
-    Print,
-    Money,
-    CalendarMonth,
-    Approval, Assignment,Description,
-    Save
+    ExpandLess, ExpandMore, PersonAdd, Group, ShoppingBag,
+    Assignment, Description, Settings, AccountCircle, Security,
+    LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
-import { useTheme } from '../contexts/ThemeContext'; // YENİ
+import { useTheme } from '../contexts/ThemeContext';
 
 const drawerWidth = 240;
-const collapsedDrawerWidth = 64;
+const collapsedDrawerWidth = 65; // Kapalıyken genişlik
 
-interface SubMenuItem {
-    text: string;
-    path: string;
-    icon?: React.ReactElement;
-}
+// Menü konfigürasyonu
+const MENU_ITEMS_CONFIG = [
+    { text: 'Ana Sayfa', path: '/', icon: <Dashboard />, permission: '' },
+    { text: 'Audit Loglar', path: '/audit-logs', icon: <ListAltIcon />, permission: 'Permissions.Auth.ViewLogs' },
+    {
+        text: 'Müşteriler', icon: <People />, permission: 'Permissions.Customers.View',
+        subItems: [
+            { text: 'Müşteri Listesi', path: '/customers', icon: <Group />, permission: 'Permissions.Customers.View' },
+            { text: 'Yeni Müşteri', path: '/customers/create', icon: <PersonAdd />, permission: 'Permissions.Customers.Create' },
+            { text: 'Yeni Müşteri Adayı', path: '/customers/prospects/create', icon: <PersonAdd />, permission: 'Permissions.Customers.Create' }
+        ]
+    },
+    {
+        text: 'Teklifler', icon: <Assignment />, permission: 'Permissions.Quotes.View',
+        subItems: [
+            { text: 'Teklif Listesi', path: '/quotes', icon: <ShoppingBag />, permission: 'Permissions.Quotes.View' },
+            { text: 'Teklif Oluştur', path: '/quotes/new', icon: <ShoppingCart />, permission: 'Permissions.Quotes.Create' },
+        ]
+    },
+    {
+        text: 'Sözleşmeler', icon: <Description />, permission: 'Permissions.Contracts.View',
+        subItems: [
+            { text: 'Sözleşme Listesi', path: '/contracts', icon: <ShoppingBag />, permission: 'Permissions.Contracts.View' },
+        ]
+    },
+    {
+        text: 'Siparişler', icon: <ShoppingCart />, permission: 'Permissions.Orders.View',
+        subItems: [
+            { text: 'Sipariş Listesi', path: '/orders', icon: <ShoppingBag />, permission: 'Permissions.Orders.View' },
+            { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart />, permission: 'Permissions.Orders.Create' },
+        ]
+    },
+    {
+        text: 'Ayarlar', icon: <Settings />, permission: 'Permissions.Auth.ViewRoles',
+        subItems: [
+            { text: 'Kullanıcılar', path: '/settings/users', icon: <AccountCircle />, permission: 'Permissions.Auth.ManageUsers' },
+            { text: 'Roller', path: '/settings/roles', icon: <Security />, permission: 'Permissions.Auth.ViewRoles' }
+        ]
+    }
+];
 
-interface MenuItem {
-    text: string;
-    path?: string;
-    icon: React.ReactElement;
-    subItems?: SubMenuItem[];
-}
-
-export default function MainLayout({ children }: { children: React.ReactNode }) {
+export default function MainLayout({ children }: { children?: React.ReactNode }) {
     const navigate = useNavigate();
     const location = useLocation();
+    const muiTheme = useMuiTheme();
     const { logout, user } = useAuth();
-    const { mode, toggleTheme } = useTheme(); // YENİ
-
-    const [drawerOpen, setDrawerOpen] = useState(true);
+    const { mode, toggleTheme } = useTheme(); // ThemeContext
+    
+    // Masaüstü için açık/kapalı state
+    const [open, setOpen] = useState(true); 
     const [expandedMenus, setExpandedMenus] = useState<{ [key: string]: boolean }>({});
+    
+    // Media Query: Mobilde drawer davranışı farklı olacak
+    const isMobile = useMediaQuery(muiTheme.breakpoints.down('md'));
 
-    const handleDrawerToggle = () => {
-        setDrawerOpen(!drawerOpen);
-        // Panel kapandığında tüm alt menüleri kapat
-        if (drawerOpen) {
-            setExpandedMenus({});
-        }
+    const toggleDrawer = () => {
+        setOpen(!open);
+        if (!open) setExpandedMenus({}); // Kapanırken alt menüleri de kapat
     };
 
     const handleMenuExpand = (menuText: string) => {
-        setExpandedMenus(prev => ({
-            ...prev,
-            [menuText]: !prev[menuText]
-        }));
+        // Eğer menü kapalıysa (ikon modundaysa) önce aç, sonra alt menüyü aç
+        if (!open) setOpen(true);
+        
+        setExpandedMenus(prev => ({ ...prev, [menuText]: !prev[menuText] }));
     };
 
     const handleLogout = async () => {
-        try {
-            await logout();
-        } finally {
-            navigate('/login');
-        }
+        await logout();
+        navigate('/login');
     };
 
-    const menuItems: MenuItem[] = [
-/*              {
-            text: 'Audit Loglar',
-            path: '/audit-logs',
-            icon: <ListAltIcon />
-        }, */
-        {
-            text: 'Ana Sayfa',
-            path: '/',
-            icon: <Dashboard />
-        },
-        {
-            text: 'Müşteriler',
-            icon: <People />,
-            subItems: [
-                { text: 'Müşteri Listesi', path: '/customers', icon: <Group /> },
-                { text: 'Yeni Müşteri', path: '/customers/create', icon: <PersonAdd /> },
-                { text: 'Yeni Müşteri Adayı', path: '/customers/prospects/create', icon: <PersonAdd /> },
-
-            /*     { text: 'Müşteri Profilleri', path: '/customers/profiles', icon: <Person /> },
-                { text: 'Müşteri Raporları', path: '/customers/reports', icon: <Assessment /> } */
-            ]
-        },
-            {
-        text: 'Teklifler',
-        icon: <Assignment />, 
-         subItems: [
-                { text: 'Teklif Listesi',  path: '/quotes', icon: <ShoppingBag /> },
-                { text: 'Teklif Oluştur', path: '/quotes/new', icon: <ShoppingCart /> },
-
-            ]
-       
-    },
-    {
-        text: 'Sözleşmeler',
-        icon: <Description />, 
-                 subItems: [
-                { text: 'Sözleşme Listesi',       path: '/contracts', icon: <ShoppingBag /> },
-
-
-            ]
-   
-    },
-        {
-            text: 'Siparişler',
-            icon: <ShoppingCart />,
-            subItems: [
-                { text: 'Sipariş Listesi', path: '/orders', icon: <ShoppingBag /> },
-                { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart /> },
-      /*           { text: 'Sipariş Yazdır', path: '/orders/new', icon: <Print /> },
-                { text: 'Sipariş Raporları', path: '/orders/reports', icon: <Assessment /> },
-                { text: 'Kargo Takibi', path: '/orders/shipping', icon: <LocalShipping /> } */
-            ]
-        },
-     /*    {
-            text: 'Tahsilat',
-            icon: <Inventory />,
-            subItems: [
-                { text: 'Ödeme Al', path: '/inventory/products', icon: <Money /> },
-                { text: 'Ödeme Listesi', path: '/inventory/stock', icon: <CalendarMonth /> },
-                { text: 'Ödeme Onayla', path: '/inventory/categories', icon: <Save /> }
-            ]
-        }, */
-      /*   {
-            text: 'Kullanıcı',
-            icon: <Settings />,
-            subItems: [
-                { text: 'Kullanıcı Oluştur', path: '/settings/user', icon: <AccountCircle /> },
-                { text: 'Yetki', path: '/settings/security', icon: <Security /> },
-            ]
-        } */
-    ];
-
-    const isMenuItemActive = (item: MenuItem): boolean => {
-        if (item.path) {
-            return location.pathname === item.path;
-        }
-        if (item.subItems) {
-            return item.subItems.some(subItem => location.pathname === subItem.path);
-        }
-        return false;
+    const hasPermission = (permission?: string) => {
+        if (!permission) return true;
+        if (!user) return false;
+        if (user.userName === 'admin' || user.roles?.includes('Admin')) return true;
+        return user.permissions?.includes(permission);
     };
 
-    const isSubMenuItemActive = (path: string): boolean => {
-        return location.pathname === path;
-    };
-
-    return (
-        <Box sx={{ display: 'flex' }}>
-            <AppBar
-                position="fixed"
-                sx={{
-                    zIndex: (theme) => theme.zIndex.drawer + 1,
-                    ml: drawerOpen ? `${drawerWidth}px` : `${collapsedDrawerWidth}px`,
-                    width: drawerOpen
-                        ? `calc(100% - ${drawerWidth}px)`
-                        : `calc(100% - ${collapsedDrawerWidth}px)`,
-                    transition: (theme) => theme.transitions.create(['width', 'margin'], {
-                        easing: theme.transitions.easing.sharp,
-                        duration: theme.transitions.duration.leavingScreen,
-                    })
-                }}
-            >
-                <Toolbar>
-                    <IconButton
-                        color="inherit"
-                        aria-label="toggle drawer"
-                        onClick={handleDrawerToggle}
-                        edge="start"
-                        sx={{ mr: 2 }}
-                    >
-                        <MenuIcon />
-                    </IconButton>
-
-                    <Typography variant="h6" sx={{ flexGrow: 1 }}>
-                        Renev Yönetim Paneli
+    // Menü İçeriği
+    const drawerContent = (
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            {/* Drawer Header */}
+            <Box sx={{ 
+                display: 'flex', alignItems: 'center', justifyContent: open ? 'space-between' : 'center', 
+                p: 2, minHeight: 64 
+            }}>
+                {open && (
+                    <Typography variant="h6" fontWeight="bold" color="primary">
+                        RENEV
                     </Typography>
+                )}
+                {!isMobile && (
+                    <IconButton onClick={toggleDrawer}>
+                        {open ? <ChevronLeft /> : <MenuIcon />}
+                    </IconButton>
+                )}
+            </Box>
 
-                    {user && (
-                        <Box sx={{ textAlign: 'right', mr: 2 }}>
-                            <Typography variant="subtitle1" sx={{ lineHeight: 1.2 }}>
-                                {user.userName}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.7)', textTransform: 'capitalize' }}>
-                                {user.roles?.join(', ')}
-                            </Typography>
-                        </Box>
-                    )}
-                    <Button color="inherit" startIcon={<Logout />} onClick={handleLogout}>
-                        Çıkış Yap
-                    </Button>
-                </Toolbar>
-            </AppBar>
+            <Box sx={{ overflowX: 'hidden', overflowY: 'auto', flex: 1 }}>
+                <List>
+                    {MENU_ITEMS_CONFIG.map((item) => {
+                        if (!hasPermission(item.permission)) return null;
 
-            <Drawer
-                variant="permanent"
-                open={drawerOpen}
-                sx={{
-                    width: drawerOpen ? drawerWidth : collapsedDrawerWidth,
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                    boxSizing: 'border-box',
-                    [`& .MuiDrawer-paper`]: {
-                        width: drawerOpen ? drawerWidth : collapsedDrawerWidth,
-                        boxSizing: 'border-box',
-                        overflowX: 'hidden',
-                        transition: (theme) => theme.transitions.create('width', {
-                            easing: theme.transitions.easing.sharp,
-                            duration: theme.transitions.duration.enteringScreen,
-                        })
-                    }
-                }}
-            >
-                {/* Sol üst köşeye Dark/Light Mode Toggle Butonu */}
-                <Box sx={{
-                    height: 64, // Toolbar yüksekliği kadar
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: drawerOpen ? 'flex-end' : 'center',
-                    px: drawerOpen ? 2 : 1,
-                    borderBottom: '1px solid',
-                    borderColor: 'divider'
-                }}>
-                    <Tooltip title={mode === 'light' ? 'Karanlık Moda Geç' : 'Açık Moda Geç'}>
-                        <IconButton
-                            onClick={toggleTheme}
-                            size="small"
-                            sx={{
-                                transition: 'all 0.3s ease-in-out',
-                                '&:hover': {
-                                    transform: 'rotate(180deg)'
-                                }
-                            }}
-                        >
-                            {mode === 'light' ? <DarkMode /> : <LightMode />}
-                        </IconButton>
-                    </Tooltip>
-                </Box>
-                <Box sx={{ overflow: 'auto' }}>
-                    <List>
-                        {menuItems.map((item) => (
+                        return (
                             <React.Fragment key={item.text}>
-                                <ListItem disablePadding>
-<ListItemButton
-    component={item.path ? Link : 'button'}
-    to={item.path}
-    onClick={ item.subItems ? () => handleMenuExpand(item.text) : undefined }
-    selected={isMenuItemActive(item)}
-    sx={{
-        minHeight: 48,
-        justifyContent: drawerOpen ? 'initial' : 'center',
-        px: 2.5,
-    }}
->
-
-                                        <ListItemIcon
-                                            sx={{
-                                                minWidth: 0,
-                                                mr: drawerOpen ? 3 : 'auto',
-                                                justifyContent: 'center',
-                                            }}
-                                        >
+                                <ListItem disablePadding sx={{ display: 'block' }}>
+                                    <ListItemButton
+                                        component={item.path ? Link : 'div'}
+                                        to={item.path || ''}
+                                        selected={item.path ? location.pathname === item.path : false}
+                                        onClick={() => item.subItems ? handleMenuExpand(item.text) : undefined}
+                                        sx={{
+                                            minHeight: 48,
+                                            justifyContent: open ? 'initial' : 'center',
+                                            px: 2.5,
+                                        }}
+                                    >
+                                        <ListItemIcon sx={{ 
+                                            minWidth: 0, 
+                                            mr: open ? 3 : 'auto', 
+                                            justifyContent: 'center',
+                                            color: location.pathname === item.path ? 'primary.main' : 'inherit'
+                                        }}>
                                             {item.icon}
                                         </ListItemIcon>
-                                        <ListItemText
-                                            primary={item.text}
-                                            sx={{ opacity: drawerOpen ? 1 : 0 }}
-                                        />
-                                        {item.subItems && drawerOpen && (
+                                        
+                                        <ListItemText primary={item.text} sx={{ opacity: open ? 1 : 0 }} />
+                                        
+                                        {item.subItems && open && (
                                             expandedMenus[item.text] ? <ExpandLess /> : <ExpandMore />
                                         )}
                                     </ListItemButton>
                                 </ListItem>
 
-                                {item.subItems && drawerOpen && (
-                                    <Collapse in={expandedMenus[item.text]} timeout="auto" unmountOnExit>
+                                {item.subItems && (
+                                    <Collapse in={expandedMenus[item.text] && open} timeout="auto" unmountOnExit>
                                         <List component="div" disablePadding>
-                                            {item.subItems.map((subItem) => (
-                                                <ListItemButton
-    component={Link}
-    to={subItem.path}
-    selected={isSubMenuItemActive(subItem.path)}
-    sx={{ pl: 4 }}
->
-    <ListItemIcon sx={{ minWidth: 40 }}>
-        {subItem.icon}
-    </ListItemIcon>
-    <ListItemText primary={subItem.text} />
-</ListItemButton>
-
-                                            ))}
+                                            {item.subItems.map((subItem) => {
+                                                 if (!hasPermission(subItem.permission)) return null;
+                                                 return (
+                                                    <ListItemButton
+                                                        key={subItem.text}
+                                                        component={Link}
+                                                        to={subItem.path}
+                                                        selected={location.pathname === subItem.path}
+                                                        sx={{ pl: 9, py: 1 }}
+                                                    >
+                                                        <ListItemText primary={subItem.text} primaryTypographyProps={{ fontSize: '0.9rem' }} />
+                                                    </ListItemButton>
+                                                 );
+                                            })}
                                         </List>
                                     </Collapse>
                                 )}
                             </React.Fragment>
-                        ))}
-                    </List>
-                </Box>
-            </Drawer>
+                        );
+                    })}
+                </List>
+            </Box>
+        </Box>
+    );
 
-            <Box
-                component="main"
-                sx={{
-                    flexGrow: 1,
-                    p: 3,
-                    transition: (theme) => theme.transitions.create('margin', {
-                        easing: theme.transitions.easing.sharp,
-                        duration: theme.transitions.duration.leavingScreen,
-                    })
+    return (
+        <Box sx={{ display: 'flex' }}>
+            {/* APP BAR */}
+            <AppBar 
+                position="fixed" 
+                sx={{ 
+                    zIndex: (theme) => theme.zIndex.drawer + 1,
+                    width: isMobile ? '100%' : `calc(100% - ${open ? drawerWidth : collapsedDrawerWidth}px)`,
+                    ml: isMobile ? 0 : `${open ? drawerWidth : collapsedDrawerWidth}px`,
+                    transition: muiTheme.transitions.create(['width', 'margin'], {
+                        easing: muiTheme.transitions.easing.sharp,
+                        duration: muiTheme.transitions.duration.leavingScreen,
+                    }),
                 }}
             >
-                <Toolbar />
-                {children}
+                <Toolbar>
+                    {isMobile && (
+                        <IconButton
+                            color="inherit"
+                            aria-label="open drawer"
+                            edge="start"
+                            onClick={() => setOpen(!open)}
+                            sx={{ mr: 2 }}
+                        >
+                            <MenuIcon />
+                        </IconButton>
+                    )}
+
+                    <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+                        Yönetim Paneli
+                    </Typography>
+
+                    {/* SAĞ ÜST İŞLEVLER */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        {/* Theme Toggle Button - Header'a taşındı */}
+                        <Tooltip title={mode === 'light' ? "Karanlık Mod" : "Aydınlık Mod"}>
+                            <IconButton onClick={toggleTheme} color="inherit">
+                                {mode === 'light' ? <DarkMode /> : <LightMode />}
+                            </IconButton>
+                        </Tooltip>
+
+                        {user && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', ml: 2 }}>
+                                <Typography variant="body2" sx={{ mr: 2, display: { xs: 'none', sm: 'block' } }}>
+                                    {user.userName} ({user.roles?.join(',')})
+                                </Typography>
+                                <Button color="inherit" onClick={handleLogout} startIcon={<Logout />}>
+                                    Çıkış
+                                </Button>
+                            </Box>
+                        )}
+                    </Box>
+                </Toolbar>
+            </AppBar>
+
+            {/* DRAWER (MENÜ) */}
+            <Drawer
+                variant={isMobile ? "temporary" : "permanent"}
+                open={open}
+                onClose={() => setOpen(false)}
+                sx={{
+                    width: open ? drawerWidth : collapsedDrawerWidth,
+                    flexShrink: 0,
+                    [`& .MuiDrawer-paper`]: { 
+                        width: open ? drawerWidth : collapsedDrawerWidth, 
+                        boxSizing: 'border-box',
+                        transition: muiTheme.transitions.create('width', {
+                            easing: muiTheme.transitions.easing.sharp,
+                            duration: muiTheme.transitions.duration.enteringScreen,
+                        }),
+                        overflowX: 'hidden'
+                    },
+                }}
+            >
+                {drawerContent}
+            </Drawer>
+
+            {/* ANA İÇERİK ALANI */}
+            <Box component="main" sx={{ flexGrow: 1, p: 3, width: '100%' }}>
+                <Toolbar /> {/* AppBar altı boşluk */}
+                {children || <Outlet />}
             </Box>
         </Box>
     );

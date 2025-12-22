@@ -48,7 +48,7 @@ export const ThemeContextProvider: React.FC<ThemeContextProviderProps> = ({ chil
         localStorage.setItem('themeMode', mode);
     }, [mode]);
     
-    // 🔥 YENİ: HTML ve Body elementlerine dark-mode class'ı ekle/kaldır
+    // YENİ: HTML ve Body elementlerine dark-mode class'ı ekle/kaldır
     useEffect(() => {
         const root = document.documentElement; // <html>
         const body = document.body; // <body>

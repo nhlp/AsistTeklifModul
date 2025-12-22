@@ -19,6 +19,11 @@ import QuoteListPage from './pages/Quotes/QuoteListPage';
 import QuoteCreatePage from './pages/Quotes/QuoteCreatePage';
 import ContractListPage from './pages/Contracts/ContractListPage';
 
+import RolesPage from './pages/Settings/RolesPage';
+import UsersPage from './pages/Settings/UsersPage';
+import PermissionRoute from './auth/PermissionRoute';
+import ProfilePage from './pages/Settings/ProfilePage';
+
 export default function App() {
   return (
     <ThemeContextProvider>
@@ -28,6 +33,45 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
 
           {/* Protected */}
+
+          <Route path="/audit-logs" element={
+            <ProtectedRoute>
+              <PermissionRoute requiredPermission="Permissions.Auth.ViewLogs">
+                <MainLayout>
+                  <AuditLogsPage />
+                </MainLayout>
+              </PermissionRoute>
+            </ProtectedRoute>
+          } />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ProfilePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/settings/roles" element={
+            <ProtectedRoute>
+              <PermissionRoute requiredPermission="Permissions.Auth.ViewRoles">
+                <MainLayout>
+                  <RolesPage />
+                </MainLayout>
+              </PermissionRoute>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/settings/users" element={
+            <ProtectedRoute>
+              <PermissionRoute requiredPermission="Permissions.Auth.ManageUsers">
+                <MainLayout>
+                  <UsersPage />
+                </MainLayout>
+              </PermissionRoute>
+            </ProtectedRoute>
+          } />
           <Route
             path="/"
             element={
@@ -42,18 +86,22 @@ export default function App() {
             path="/audit-logs"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <AuditLogsPage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Auth.ViewLogs">
+                  <MainLayout>
+                    <AuditLogsPage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             } />
           <Route
             path="/orders/new"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <OrderCreatePage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Orders.Create">
+                  <MainLayout>
+                    <OrderCreatePage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -61,19 +109,24 @@ export default function App() {
             path="/orders/edit/:id"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <OrderCreatePage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Orders.Edit">
+                  <MainLayout>
+                    <OrderCreatePage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
+          {/* SİPARİŞLER - Sadece Görüntüleme yetkisi olanlar girebilsin */}
           <Route
             path="/orders"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <OrderListPage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Orders.View">
+                  <MainLayout>
+                    <OrderListPage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -81,9 +134,11 @@ export default function App() {
             path="/customers"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <CustomerListPage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Customers.View">
+                  <MainLayout>
+                    <CustomerListPage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -91,9 +146,11 @@ export default function App() {
             path="/customers/create"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <CustomerFormPage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Customers.Create">
+                  <MainLayout>
+                    <CustomerFormPage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -102,9 +159,11 @@ export default function App() {
             path="/customers/edit/:id"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <CustomerFormPage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Customers.Edit">
+                  <MainLayout>
+                    <CustomerFormPage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -112,9 +171,11 @@ export default function App() {
             path="/customers/prospects/create"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <ProspectCreatePage />
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Customers.PospectsCreate">
+                  <MainLayout>
+                    <ProspectCreatePage />
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -191,8 +252,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-        <Route
-          path="/quotes"
+          <Route
+            path="/quotes"
             element={
               <ProtectedRoute>
                 <MainLayout>
@@ -201,8 +262,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-                  <Route
-         path="/quotes/new" 
+          <Route
+            path="/quotes/new"
             element={
               <ProtectedRoute>
                 <MainLayout>
@@ -211,8 +272,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-                  <Route
-          path="/quotes/edit/:id"
+          <Route
+            path="/quotes/edit/:id"
             element={
               <ProtectedRoute>
                 <MainLayout>
@@ -221,8 +282,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-                  <Route
-           path="/contracts"
+          <Route
+            path="/contracts"
             element={
               <ProtectedRoute>
                 <MainLayout>

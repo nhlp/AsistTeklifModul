@@ -7,6 +7,7 @@ using Renev.Api.Dtos;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Services;
 using System.Security.Claims;
+using Renev.Api.Domain.Constants;
 
 namespace Renev.Api.Controllers;
 
@@ -192,7 +193,9 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Ödeme evrakı girişi (Finans Birimi)
     /// </summary>
+    // Ödeme evrağı girişi (Modal submit olduğunda buraya gelir)
     [HttpPost("{id}/enter-payment")]
+    [Authorize(Policy = Permissions.Finance.EnterPayment)] // SADECE FİNANS
     public async Task<ActionResult<ContractDetailDto>> EnterPaymentDocument(Guid id, [FromBody] EnterPaymentDocumentDto dto)
     {
         try
@@ -254,9 +257,10 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Ödeme kaydı oluştur VE dosya yükle (tek işlemde)
     /// </summary>
-    // ContractsController.cs - CreatePaymentDocumentWithFiles metodunu düzeltelim
+
     [HttpPost("{contractId}/payments/with-files")]
-    [RequestSizeLimit(20 * 1024 * 1024)] // Limit arttırıldı
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    [Authorize(Policy = Permissions.Finance.EnterPayment)]
     public async Task<ActionResult<PaymentDocumentDto>> CreatePaymentDocumentWithFiles(
         Guid contractId,
         [FromForm] CreatePaymentFormDto dto, // YENİ: Tek DTO
@@ -410,6 +414,7 @@ public class ContractsController : ControllerBase
     /// Ödeme kaydını sil
     /// </summary>
     [HttpDelete("payments/{paymentDocumentId}")]
+    [Authorize(Policy = Permissions.Finance.ReviseAfterPayment)] //  KRİTİK REVİZE YETKİSİ
     public async Task<IActionResult> DeletePaymentDocument(Guid paymentDocumentId)
     {
         try

@@ -15,6 +15,8 @@ import {
 } from '@mui/icons-material';
 import { ContractDetailDto } from '../../../api/contractApi';
 import ContractStatusChip from '../../../components/ContractStatusChip';
+import { PermissionGuard } from '../../../auth/PermissionGuard';
+
 
 interface ContractDetailModalProps {
     open: boolean;
@@ -477,7 +479,10 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
 
                 <Stack direction="row" spacing={2}>
                     {contract.status === 1 && !contract.isPaymentDocumentEntered && (
-                        <Button
+                       <PermissionGuard 
+    permission="Permissions.Finance.EnterPayment"
+    fallback={<Alert severity="info">Ödeme girişi yetkiniz yok.</Alert>}
+> <Button
                             variant="contained"
                             color="success"
                             startIcon={<AttachMoney />}
@@ -485,7 +490,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                             size="large"
                         >
                             Ödeme Evrakı Gir
-                        </Button>
+                        </Button></PermissionGuard>
                         
                     )}
 

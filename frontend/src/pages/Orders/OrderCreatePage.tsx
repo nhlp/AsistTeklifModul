@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/apiClient';
 import './OrderCreatePage.css';
 
-// ==================== INTERFACES ====================
+// ==================== INTERFACES (Aynen korundu) ====================
 interface Customer {
   id: string;
   currAccCode?: string;
@@ -92,8 +92,7 @@ const OrderCreatePage: React.FC = () => {
   const [taxTypeCode, setTaxTypeCode] = useState('4');
   const [currencyCode, setCurrencyCode] = useState('EUR');
   const [orderDate, setOrderDate] = useState(new Date().toISOString().split('T')[0]);
-  const [orderNote, setOrderNote] = useState('');
-
+  
   // Product Search
   const [productSearch, setProductSearch] = useState('');
   const [productSuggestions, setProductSuggestions] = useState<ProductSearchItem[]>([]);
@@ -159,11 +158,11 @@ const OrderCreatePage: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // ==================== CUSTOMER SEARCH ====================
+  // ==================== CUSTOMER SEARCH (GÜNCELLENDİ) ====================
   useEffect(() => {
     if (customerTimeoutRef.current) clearTimeout(customerTimeoutRef.current);
     
-    if (customerSearch.length < 2) {
+    if (customerSearch.length < 3) {
       setCustomerSuggestions([]);
       setShowCustomerDropdown(false);
       setLoadingCustomer(false);
@@ -173,24 +172,20 @@ const OrderCreatePage: React.FC = () => {
     setLoadingCustomer(true);
     customerTimeoutRef.current = window.setTimeout(async () => {
       try {
-        let customers = [];
-        if (orderType === 'normal') {
-           const res = await api.get('/api/Customers', { 
-             params: { searchTerm: customerSearch, take: 10 } 
-           });
-           customers = res.data.customers || res.data || [];
-        } else {
-           const res = await api.get('/api/StoreOrders/search-customers', { 
-             params: { search: customerSearch } 
-           });
-           customers = res.data.map((c: any) => ({
-             id: c.currAccCode, 
-             currAccCode: c.currAccCode, 
-             currAccDescription: c.currAccDescription, 
-             creditLimit: c.creditLimit,
-             customerType: 0
-           }));
-        }
+        // İSTEK: Hem normal hem contract modunda Nebim arama API'sini kullan
+        // Bu endpoint tüm Nebim müşterilerinde arama yapar
+        const res = await api.get('/api/StoreOrders/search-customers', { 
+          params: { search: customerSearch } 
+        });
+        
+        const customers = res.data.map((c: any) => ({
+          id: c.currAccCode, 
+          currAccCode: c.currAccCode, 
+          currAccDescription: c.currAccDescription, 
+          creditLimit: c.creditLimit || 0,
+          customerType: 0
+        }));
+
         setCustomerSuggestions(customers);
         setShowCustomerDropdown(customers.length > 0);
       } catch (err) {
@@ -200,43 +195,35 @@ const OrderCreatePage: React.FC = () => {
         setLoadingCustomer(false);
       }
     }, 500);
-  }, [customerSearch, orderType]);
+  }, [customerSearch]); // orderType dependency kaldırıldı çünkü her iki modda da aynı API
 
-  // ==================== SELECT CUSTOMER & FETCH DEPENDENCIES ====================
+  // ==================== SELECT CUSTOMER ====================
   const handleSelectCustomer = async (customer: Customer) => {
     setSelectedCustomer(customer);
     setCustomerSearch('');
     setShowCustomerDropdown(false);
     setError(null);
     
-    // Sözleşmeli modda depo ve sözleşmeleri çek
+    // Contract modunda ek verileri çek
     if (orderType === 'contract' && customer.currAccCode) {
-      // 1. Depoları Çek
       setLoadingWarehouses(true);
       try {
         const res = await api.get(`/api/StoreOrders/customer-warehouses/${customer.currAccCode}`);
         setCustomerWarehouses(res.data);
-        if (res.data.length === 1) {
-          setSelectedWarehouseCode(res.data[0].warehouseCode);
-        }
+        if (res.data.length === 1) setSelectedWarehouseCode(res.data[0].warehouseCode);
       } catch (err) {
-        console.error("Depo yükleme hatası:", err);
+        console.error("Depo hatası:", err);
         setError("Müşteri depoları yüklenemedi");
-      } finally {
-        setLoadingWarehouses(false);
-      }
+      } finally { setLoadingWarehouses(false); }
 
-      // 2. Sözleşmeleri Çek
       setLoadingContracts(true);
       try {
         const res = await api.get(`/api/StoreOrders/contracts/${customer.currAccCode}`);
         setActiveContracts(res.data);
       } catch (err) {
-        console.error("Sözleşme yükleme hatası:", err);
+        console.error("Sözleşme hatası:", err);
         setError("Aktif sözleşmeler yüklenemedi");
-      } finally {
-        setLoadingContracts(false);
-      }
+      } finally { setLoadingContracts(false); }
     }
   };
 
@@ -249,18 +236,12 @@ const OrderCreatePage: React.FC = () => {
     
     if (productTimeoutRef.current) clearTimeout(productTimeoutRef.current);
     
-    // Contract modunda sözleşme seçili değilse arama yapma
     if (orderType === 'contract' && !selectedContract) {
-      setProductSuggestions([]);
-      setShowProductDropdown(false);
-      return;
+      setProductSuggestions([]); setShowProductDropdown(false); return;
     }
     
-    // Minimum karakter kontrolü
     if (productSearch.length < 3) { 
-      setProductSuggestions([]); 
-      setShowProductDropdown(false); 
-      return; 
+      setProductSuggestions([]); setShowProductDropdown(false); return; 
     }
 
     setLoadingProducts(true);
@@ -282,10 +263,7 @@ const OrderCreatePage: React.FC = () => {
 
         } else if (orderType === 'contract' && selectedContract) {
            const res = await api.get('/api/StoreOrders/contract-products-search', {
-             params: { 
-                 contractId: selectedContract.id,
-                 searchTerm: productSearch 
-             }
+             params: { contractId: selectedContract.id, searchTerm: productSearch }
            });
            
            items = res.data.map((p: any) => ({
@@ -296,11 +274,7 @@ const OrderCreatePage: React.FC = () => {
              inventoryQty1: p.stockQty,
              colorCode: p.colorCode || "",
              itemDim1Code: p.itemDim1Code || "",
-             hasVariants: p.hasVariants,
              barcode: p.barcode || "",
-             unitOfMeasureCode: p.unitOfMeasureCode || "ADET",
-             vatRate: p.vatRate || 0,
-             imageUrl: p.imageUrl || null
            }));
         }
 
@@ -318,7 +292,7 @@ const OrderCreatePage: React.FC = () => {
 
   }, [productSearch, orderType, selectedContract, currencyCode, selectedCustomer]);
 
-  // ==================== ADD PRODUCT TO LIST ====================
+  // ==================== ORDER LINE LOGIC ====================
   const addProduct = (p: ProductSearchItem) => {
     isProgrammaticChange.current = true;
     setProductSearch('');
@@ -326,7 +300,6 @@ const OrderCreatePage: React.FC = () => {
 
     const vatRate = TAX_RATES[taxTypeCode] || 0;
     const existingIndex = orderLines.findIndex(l => l.itemCode === p.itemCode);
-    
     const price = p.salePrice || 0; 
 
     if (existingIndex >= 0) {
@@ -396,21 +369,9 @@ const OrderCreatePage: React.FC = () => {
 
   // ==================== SUBMIT ====================
   const handleSubmit = async () => {
-    // Validasyonlar
-    if (!selectedCustomer) {
-      setError("Lütfen bir müşteri seçiniz");
-      return;
-    }
-    
-    if (orderType === 'contract' && !selectedWarehouseCode) {
-      setError("Lütfen bir depo seçiniz");
-      return;
-    }
-    
-    if (orderLines.length === 0) {
-      setError("Lütfen en az bir ürün ekleyiniz");
-      return;
-    }
+    if (!selectedCustomer) { setError("Lütfen bir müşteri seçiniz"); return; }
+    if (orderType === 'contract' && !selectedWarehouseCode) { setError("Lütfen bir depo seçiniz"); return; }
+    if (orderLines.length === 0) { setError("Lütfen en az bir ürün ekleyiniz"); return; }
 
     setLoadingSubmit(true);
     setError(null);
@@ -426,483 +387,184 @@ const OrderCreatePage: React.FC = () => {
           Quantity: l.qty
         }))
       };
-     
-      console.log("Backend'e giden veri:", payload);
-
+      
       await api.post('/api/StoreOrders/create-store-order', payload);
       setSuccess(true);
-      
-      setTimeout(() => {
-        navigate('/orders');
-      }, 1500);
+      setTimeout(() => navigate('/orders'), 1500);
       
     } catch (err: any) {
-      console.error("Sipariş oluşturma hatası:", err);
-      setError(err.response?.data?.message || "Sipariş oluşturulurken bir hata oluştu");
+      console.error("Sipariş hatası:", err);
+      setError(err.response?.data?.message || "Sipariş oluşturulamadı");
     } finally {
       setLoadingSubmit(false);
     }
   };
 
-  // ==================== RENDER ====================
   return (
     <div className="order-page-container">
       {/* HEADER */}
       <div className="page-header">
-        <h1 className="page-title">
-          {isEditMode ? '📝 Sipariş Düzenle' : '✨ Yeni Sipariş Oluştur'}
-        </h1>
-        <button className="btn btn-secondary" onClick={() => navigate('/orders')}>
-          ← Geri Dön
-        </button>
+        <h1 className="page-title">{isEditMode ? '📝 Sipariş Düzenle' : '➕ Yeni Sipariş Oluştur'}</h1>
+        <button className="btn btn-secondary" onClick={() => navigate('/orders')}>← Geri Dön</button>
       </div>
 
-      {/* ALERTS */}
-      {error && (
-        <div className="alert alert-danger">
-          ⚠️ {error}
-        </div>
-      )}
-      
-      {success && (
-        <div className="alert alert-success">
-          ✅ Sipariş başarıyla oluşturuldu! Yönlendiriliyorsunuz...
-        </div>
-      )}
+      {error && <div className="alert alert-danger">⚠️ {error}</div>}
+      {success && <div className="alert alert-success">✅ Sipariş başarıyla oluşturuldu!</div>}
 
       {/* MODE SELECTION */}
       <div className="mode-switch-container">
-        <button 
-          className={`mode-btn ${orderType === 'normal' ? 'active' : ''}`}
-          onClick={() => handleModeChange('normal')}
-        >
-          📦 Normal Sipariş
-        </button>
-        <button 
-          className={`mode-btn ${orderType === 'contract' ? 'active' : ''}`}
-          onClick={() => handleModeChange('contract')}
-        >
-          🤝 Sözleşmeli / Mağaza Siparişi
-        </button>
+        <button className={`mode-btn ${orderType === 'normal' ? 'active' : ''}`} onClick={() => handleModeChange('normal')}>📦 Normal Sipariş</button>
+        <button className={`mode-btn ${orderType === 'contract' ? 'active' : ''}`} onClick={() => handleModeChange('contract')}>🤝 Sözleşmeli Sipariş</button>
       </div>
 
-      {/* 1. CUSTOMER & DETAILS CARD */}
+      {/* 1. CUSTOMER & DETAILS */}
       <div className="card">
-        <h3 className="section-title">
-          👤 1. Müşteri ve Koşullar
-        </h3>
+        <h3 className="section-title">👤 1. Müşteri ve Koşullar</h3>
         
-        {/* Müşteri Seçilmemişse -> Arama Göster */}
         {!selectedCustomer ? (
            <div className="form-group" ref={customerDropdownRef}>
-              <label className="form-label">Müşteri Arama</label>
+              <label className="form-label">Müşteri Arama </label>
               <div className="input-loading-wrapper">
-                 <input 
-                   type="text" 
-                   className="form-input" 
-                   placeholder={
-                     orderType === 'contract' 
-                       ? "🔍 Nebim Müşteri Kodu veya Adı yazın..." 
-                       : "🔍 Müşteri Kodu, Adı veya Vergi No..."
-                   }
-                   value={customerSearch}
-                   onChange={(e) => setCustomerSearch(e.target.value)}
-                   autoFocus
-                 />
+                 <input type="text" className="form-input" placeholder="🔍 Müşteri Kodu veya Adı..." value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} autoFocus />
                  {loadingCustomer && <div className="spinner input-loading-icon"></div>}
               </div>
               
               {showCustomerDropdown && customerSuggestions.length > 0 && (
                 <div className="search-dropdown">
                   {customerSuggestions.map(c => (
-                    <div 
-                      key={c.id} 
-                      className="search-item" 
-                      onClick={() => handleSelectCustomer(c)}
-                    >
-                      <div className="search-item-title">
-                        {c.currAccCode || c.id}
-                      </div>
-                      <div className="search-item-subtitle">
-                        {c.currAccDescription}
-                      </div>
-                      {c.creditLimit > 0 && (
-                        <div style={{fontSize:'0.75rem', color:'var(--text-secondary)', marginTop:'4px'}}>
-                          💳 Kredi Limiti: {formatMoney(c.creditLimit)} TL
-                        </div>
-                      )}
+                    <div key={c.id} className="search-item" onClick={() => handleSelectCustomer(c)}>
+                      <div className="search-item-title">{c.currAccCode || c.id}</div>
+                      <div className="search-item-subtitle">{c.currAccDescription}</div>
+                      {c.creditLimit > 0 && <div className="search-item-meta">💳 Limit: {formatMoney(c.creditLimit)}</div>}
                     </div>
                   ))}
                 </div>
               )}
-              
-              {!loadingCustomer && customerSearch.length >= 2 && customerSuggestions.length === 0 && (
-                <div style={{
-                  marginTop: '8px', 
-                  padding: '12px', 
-                  backgroundColor: 'var(--warning-bg)',
-                  borderRadius: '8px',
-                  fontSize: '0.9rem',
-                  color: 'var(--warning-text)'
-                }}>
-                  ℹ️ Eşleşen müşteri bulunamadı
-                </div>
-              )}
            </div>
         ) : (
-           /* Müşteri Seçilmişse -> INFO CARD Göster */
            <>
              <div className="customer-info-card">
-               <div className="customer-avatar">
-                  {selectedCustomer.currAccDescription.charAt(0).toUpperCase()}
-               </div>
+               <div className="customer-avatar">{selectedCustomer.currAccDescription.charAt(0)}</div>
                <div className="customer-details">
                  <h3>{selectedCustomer.currAccDescription}</h3>
-                 <p>📋 {selectedCustomer.currAccCode || selectedCustomer.id}</p>
+                 <p>📋 {selectedCustomer.currAccCode}</p>
                </div>
-               <button 
-                 className="btn btn-secondary change-customer-btn" 
-                 onClick={resetSelection}
-                 type="button"
-               >
-                 🔄 Müşteriyi Değiştir
-               </button>
+               <button className="btn btn-secondary change-customer-btn" onClick={resetSelection}>🔄 Değiştir</button>
              </div>
 
-             {/* Sadece Sözleşmeli Moddaysa Depo/Sözleşme Seçimlerini Göster */}
              {orderType === 'contract' && (
                <div className="sub-options-grid">
-                 {/* Depo Seçimi */}
                  <div className="form-group">
-                    <label className="form-label">
-                      🏭 Teslim Alacak Depo
-                      {loadingWarehouses && <span className="spinner"></span>}
-                    </label>
-                    <select 
-                      className="form-select" 
-                      value={selectedWarehouseCode}
-                      onChange={(e) => setSelectedWarehouseCode(e.target.value)}
-                      disabled={loadingWarehouses || customerWarehouses.length === 0}
-                    >
+                    <label className="form-label">🏭 Depo {loadingWarehouses && <span className="spinner"></span>}</label>
+                    <select className="form-select" value={selectedWarehouseCode} onChange={(e) => setSelectedWarehouseCode(e.target.value)} disabled={loadingWarehouses || customerWarehouses.length === 0}>
                       <option value="">-- Depo Seçiniz --</option>
-                      {customerWarehouses.map(w => (
-                        <option key={w.warehouseCode} value={w.warehouseCode}>
-                          {w.warehouseDescription}
-                        </option>
-                      ))}
+                      {customerWarehouses.map(w => <option key={w.warehouseCode} value={w.warehouseCode}>{w.warehouseDescription}</option>)}
                     </select>
-                    {customerWarehouses.length === 0 && !loadingWarehouses && (
-                      <div style={{fontSize:'0.8rem', color:'var(--text-secondary)', marginTop:'4px'}}>
-                        ⚠️ Bu müşteriye tanımlı depo bulunamadı
-                      </div>
-                    )}
                  </div>
-
-                 {/* Sözleşme Seçimi */}
                  <div className="form-group">
-                   <label className="form-label">
-                       📄 Aktif Sözleşme
-                       {loadingContracts && <span className="spinner"></span>}
-                   </label>
-                   <select 
-                     className="form-select"
-                     onChange={(e) => {
-                         const c = activeContracts.find(ac => ac.id === e.target.value) || null;
-                         setSelectedContract(c);
-                         setOrderLines([]); 
-                         setProductSearch('');
-                     }}
-                     disabled={loadingContracts || activeContracts.length === 0}
-                   >
-                     <option value="">-- Sözleşme Seçiniz --</option>
-                     
-                     {activeContracts.map(c => {
-                         const hasLines = c.contractLines && c.contractLines.length > 0;
-                         const firstLine = hasLines ? c.contractLines[0] : null;
-                         const groupDesc = firstLine?.productGroupDescription || 'Grup Yok';
-                         const modelDesc = firstLine?.modelDescription || 'Model Yok';
-
-                         return (
-                           <option key={c.id} value={c.id}>
-                             {c.contractNumber} 
-                             {hasLines 
-                               ? ` - ${groupDesc} / ${modelDesc}`
-                               : ' - (Detay Yok)'} 
-                           </option>
-                         );
-                     })}
-                   </select>
-                   {activeContracts.length === 0 && !loadingContracts && (
-                     <div style={{fontSize:'0.8rem', color:'var(--text-secondary)', marginTop:'4px'}}>
-                       ⚠️ Bu müşteriye ait aktif sözleşme bulunamadı
-                     </div>
-                   )}
+                    <label className="form-label">📄 Sözleşme {loadingContracts && <span className="spinner"></span>}</label>
+                    <select className="form-select" onChange={(e) => {
+                        const c = activeContracts.find(ac => ac.id === e.target.value) || null;
+                        setSelectedContract(c); setOrderLines([]); setProductSearch('');
+                    }} disabled={loadingContracts || activeContracts.length === 0}>
+                      <option value="">-- Sözleşme Seçiniz --</option>
+                      {activeContracts.map(c => <option key={c.id} value={c.id}>{c.contractNumber}</option>)}
+                    </select>
                  </div>
                </div>
              )}
            </>
         )}
 
-        {/* Ortak Alanlar (Tarih, Para Birimi, Vergi) */}
         {selectedCustomer && (
           <div className="grid-3">
              <div className="form-group">
-               <label className="form-label">📅 Sipariş Tarihi</label>
-               <input 
-                 type="date" 
-                 className="form-input" 
-                 value={orderDate} 
-                 onChange={e => setOrderDate(e.target.value)} 
-               />
+               <label className="form-label">📅 Tarih</label>
+               <input type="date" className="form-input" value={orderDate} onChange={e => setOrderDate(e.target.value)} />
              </div>
-             
              <div className="form-group">
                <label className="form-label">💱 Para Birimi</label>
-               <select 
-                 className="form-select" 
-                 value={currencyCode} 
-                 onChange={e => setCurrencyCode(e.target.value)}
-               >
-                 <option value="EUR">€ EUR - Euro</option>
-                 <option value="TRY">₺ TRY - Türk Lirası</option>
-                 <option value="USD">$ USD - Amerikan Doları</option>
+               <select className="form-select" value={currencyCode} onChange={e => setCurrencyCode(e.target.value)}>
+                 <option value="EUR">€ EUR</option><option value="TRY">₺ TRY</option><option value="USD">$ USD</option>
                </select>
              </div>
-             
              <div className="form-group">
-               <label className="form-label">🧾 Vergi Tipi</label>
-               <select 
-                 className="form-select" 
-                 value={taxTypeCode} 
-                 onChange={e => setTaxTypeCode(e.target.value)}
-               >
-                 <option value="4">🆓 Muaf (KDV %0)</option>
-                 <option value="1">📊 Dahil (KDV %20)</option>
+               <label className="form-label">🧾 Vergi</label>
+               <select className="form-select" value={taxTypeCode} onChange={e => setTaxTypeCode(e.target.value)}>
+                 <option value="4">Muaf (%0)</option><option value="1">Dahil (%20)</option>
                </select>
              </div>
           </div>
         )}
       </div>
 
-      {/* 2. PRODUCT ENTRY */}
-      <div 
-        className="card" 
-        style={{
-          opacity: (!selectedCustomer) ? 0.5 : 1, 
-          pointerEvents: (!selectedCustomer) ? 'none' : 'auto'
-        }}
-      >
-        <h3 className="section-title">
-          🛍️ 2. Ürün Ekleme
-        </h3>
-        
+      {/* 2. PRODUCT SEARCH */}
+      <div className={`card ${!selectedCustomer ? 'disabled' : ''}`}>
+        <h3 className="section-title">🛍️ 2. Ürün Ekleme</h3>
         <div className="form-group" ref={productDropdownRef}>
           <div className="input-loading-wrapper">
-             <input 
-               type="text" 
-               className="form-input" 
-               placeholder={
-                 orderType === 'contract' && !selectedContract
-                   ? "⚠️ Önce yukarıdan bir sözleşme seçiniz..."
-                   : "🔍 Ürün Kodu, Barkod veya İsim ile ara..."
-               }
-               value={productSearch}
-               onChange={e => setProductSearch(e.target.value)}
-               disabled={orderType === 'contract' && !selectedContract}
-             />
+             <input type="text" className="form-input" placeholder={orderType === 'contract' && !selectedContract ? "⚠️ Önce sözleşme seçiniz..." : "🔍 Ürün ara..."} value={productSearch} onChange={e => setProductSearch(e.target.value)} disabled={orderType === 'contract' && !selectedContract} />
              {loadingProducts && <div className="spinner input-loading-icon"></div>}
           </div>
-
           {showProductDropdown && productSuggestions.length > 0 && (
              <div className="search-dropdown">
                 {productSuggestions.map((p, i) => (
-                   <div 
-                     key={i} 
-                     className="search-item" 
-                     onClick={() => addProduct(p)}
-                   >
-                      <div className="search-item-title">
-                        {p.itemCode}
-                        {p.itemDim1Code && (
-                          <span style={{
-                            marginLeft: '8px',
-                            fontSize: '0.75rem',
-                            padding: '2px 6px',
-                            backgroundColor: 'var(--primary-light)',
-                            borderRadius: '4px',
-                            color: 'var(--primary-color)'
-                          }}>
-                            {p.itemDim1Code}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="search-item-subtitle">
-                        {p.itemDescription}
-                      </div>
-                      
-                      <div style={{
-                        fontSize:'0.8rem', 
-                        color:'var(--text-secondary)', 
-                        display:'flex', 
-                        gap:'12px',
-                        marginTop: '6px'
-                      }}>
-                         <span>📦 Stok: {p.inventoryQty1}</span>
-                         <span>💰 {formatMoney(p.salePrice)} {p.docCurrencyCode}</span>
-                      </div>
+                   <div key={i} className="search-item" onClick={() => addProduct(p)}>
+                      <div className="search-item-title">{p.itemCode} <span className="badge">{p.itemDim1Code}</span></div>
+                      <div className="search-item-subtitle">{p.itemDescription}</div>
+                      <div className="search-item-meta"><span>📦 {p.inventoryQty1}</span><span>💰 {formatMoney(p.salePrice)} {p.docCurrencyCode}</span></div>
                    </div>
                 ))}
              </div>
           )}
-          
-          {!loadingProducts && productSearch.length >= 3 && productSuggestions.length === 0 && (
-            <div style={{
-              marginTop: '8px',
-              padding: '12px',
-              backgroundColor: 'var(--warning-bg)',
-              borderRadius: '8px',
-              fontSize: '0.9rem',
-              color: 'var(--warning-text)'
-            }}>
-              ℹ️ Eşleşen ürün bulunamadı
-            </div>
-          )}
         </div>
       </div>
 
-      {/* 3. ORDER GRID */}
+      {/* 3. ORDER LINES */}
       {orderLines.length > 0 && (
         <div className="card">
-           <h3 className="section-title">
-             📋 3. Sipariş Detayları ({orderLines.length} Ürün)
-           </h3>
-           
-           <div className="order-table-container">
+           <h3 className="section-title">📋 3. Detaylar ({orderLines.length})</h3>
+           <div className="order-table-wrapper"> {/* Responsive Wrapper */}
              <table className="order-table">
                <thead>
                  <tr>
-                   <th>Ürün Kodu</th>
+                   <th>Kod</th>
                    <th>Açıklama</th>
-                   <th>Miktar</th>
-                   <th>Birim Fiyat</th>
+                   <th style={{width: '80px'}}>Miktar</th>
+                   <th style={{width: '100px'}}>Fiyat</th>
                    <th>Toplam</th>
-                   <th>İşlem</th>
+                   <th style={{width: '50px'}}></th>
                  </tr>
                </thead>
                <tbody>
                  {orderLines.map(line => (
                    <tr key={line.id}>
+                     <td><strong className="text-primary">{line.itemCode}</strong></td>
                      <td>
-                       <strong style={{color: 'var(--primary-color)'}}>
-                         {line.itemCode}
-                       </strong>
+                        <div className="line-desc">{line.itemDescription}</div>
+                        {line.itemDim1Code && <div className="line-meta">📏 {line.itemDim1Code}</div>}
                      </td>
-                     <td>
-                        <div>{line.itemDescription}</div>
-                        {line.itemDim1Code && (
-                          <div style={{
-                            fontSize:'0.8rem', 
-                            color:'var(--text-secondary)',
-                            marginTop: '4px'
-                          }}>
-                            📏 Beden: {line.itemDim1Code}
-                          </div>
-                        )}
-                     </td>
-                     <td>
-                       <input 
-                         type="number" 
-                         className="table-input" 
-                         value={line.qty} 
-                         onChange={e => handleLineChange(line.id, 'qty', e.target.value)}
-                         min="1"
-                       />
-                     </td>
-                     <td>
-                       <input 
-                         type="number" 
-                         className="table-input" 
-                         value={line.unitPrice} 
-                         onChange={e => handleLineChange(line.id, 'unitPrice', e.target.value)}
-                         min="0"
-                         step="0.01"
-                       />
-                     </td>
-                     <td>
-                       <strong style={{color: 'var(--text-primary)'}}>
-                         {formatMoney(line.totalAmount)} {currencyCode}
-                       </strong>
-                     </td>
-                     <td>
-                       <button 
-                         className="btn btn-danger-outline" 
-                         onClick={() => removeLine(line.id)}
-                         type="button"
-                       >
-                         🗑️ Sil
-                       </button>
-                     </td>
+                     <td><input type="number" className="table-input" value={line.qty} onChange={e => handleLineChange(line.id, 'qty', e.target.value)} min="1" /></td>
+                     <td><input type="number" className="table-input" value={line.unitPrice} onChange={e => handleLineChange(line.id, 'unitPrice', e.target.value)} min="0" step="0.01" /></td>
+                     <td><strong>{formatMoney(line.totalAmount)}</strong></td>
+                     <td><button className="btn-icon-danger" onClick={() => removeLine(line.id)}>🗑️</button></td>
                    </tr>
                  ))}
                </tbody>
              </table>
            </div>
 
-           {/* TOTALS */}
            <div className="totals-section">
-              <div className="total-row">
-                <span>Ara Toplam:</span> 
-                <span>{formatMoney(netAmount)} {currencyCode}</span>
-              </div>
-              <div className="total-row">
-                <span>KDV (%{TAX_RATES[taxTypeCode] || 0}):</span> 
-                <span>{formatMoney(vatAmount)} {currencyCode}</span>
-              </div>
-              <div className="total-row grand-total">
-                <span>💰 GENEL TOPLAM:</span> 
-                <span>{formatMoney(totalAmount)} {currencyCode}</span>
-              </div>
+              <div className="total-row"><span>Ara Toplam:</span><span>{formatMoney(netAmount)} {currencyCode}</span></div>
+              <div className="total-row"><span>KDV:</span><span>{formatMoney(vatAmount)} {currencyCode}</span></div>
+              <div className="total-row grand-total"><span>GENEL TOPLAM:</span><span>{formatMoney(totalAmount)} {currencyCode}</span></div>
            </div>
 
-           {/* SUBMIT BUTTON */}
-           <div style={{marginTop:24, textAlign:'right'}}>
-              <button 
-                className="btn btn-primary" 
-                onClick={handleSubmit} 
-                disabled={loadingSubmit}
-                type="button"
-              >
-                 {loadingSubmit ? (
-                   <> 
-                     <span className="spinner" style={{
-                       borderColor:'rgba(255,255,255,0.3)', 
-                       borderTopColor:'white'
-                     }}></span> 
-                     Kaydediliyor... 
-                   </> 
-                 ) : (
-                   <>✅ Siparişi Tamamla</>
-                 )}
+           <div className="actions-footer">
+              <button className="btn btn-primary" onClick={handleSubmit} disabled={loadingSubmit}>
+                 {loadingSubmit ? 'Kaydediliyor...' : '✅ Siparişi Tamamla'}
               </button>
            </div>
-        </div>
-      )}
-      
-      {/* BOS STATE - Henüz ürün eklenmemişse */}
-      {selectedCustomer && orderLines.length === 0 && (
-        <div style={{
-          textAlign: 'center',
-          padding: '48px 24px',
-          color: 'var(--text-secondary)'
-        }}>
-          <div style={{fontSize: '3rem', marginBottom: '16px'}}>📦</div>
-          <h3 style={{marginBottom: '8px', color: 'var(--text-primary)'}}>
-            Henüz ürün eklenmedi
-          </h3>
-          <p>
-            Yukarıdaki arama kutusundan ürün ekleyerek siparişinizi oluşturmaya başlayın
-          </p>
         </div>
       )}
     </div>

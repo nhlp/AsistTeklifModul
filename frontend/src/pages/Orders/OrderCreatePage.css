@@ -22,9 +22,7 @@
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
-/* ============================================ */
-/* 🌙 DARK MODE - GÜÇLENDİRİLMİŞ SEÇÜCÜLER */
-/* ============================================ */
+
 
 /* Body ve Container için Dark Mode */
 body.dark-mode,
@@ -146,9 +144,7 @@ html.dark-mode .mode-btn.active,
   color: var(--primary-color) !important;
 }
 
-/* ============================================ */
-/* NORMAL STYLES (Önceki stillerin devamı) */
-/* ============================================ */
+
 
 /* --- Layout --- */
 .order-page-container {
@@ -609,25 +605,37 @@ html.dark-mode .mode-btn.active,
   pointer-events: none;
 }
 
-/* --- Responsive Design --- */
+/* ============================================ */
+/* RESPONSIVE DESIGN (MOBİL UYUMLULUK)          */
+/* ============================================ */
+
 @media (max-width: 768px) {
   .order-page-container {
-    padding: 16px;
+    padding: 16px; /* Mobilde kenar boşluğunu azalt */
   }
 
+  /* Header Mobilde Alt Alta */
   .page-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
   }
+  
+  .page-header .btn {
+    width: 100%; /* Geri dön butonu tam genişlik */
+    justify-content: center;
+  }
 
+  /* Mod Seçici Alt Alta */
   .mode-switch-container {
     flex-direction: column;
   }
 
+  /* Seçili Müşteri Kartı Alt Alta */
   .customer-info-card {
     flex-direction: column;
     text-align: center;
+    padding: 16px;
   }
 
   .change-customer-btn {
@@ -636,21 +644,39 @@ html.dark-mode .mode-btn.active,
     width: 100%;
   }
 
-  .grid-3,
+  /* Grid Sistemlerini Tek Kolona Düşür */
+  .grid-3, 
   .sub-options-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr !important;
+    gap: 16px;
   }
 
-  .totals-section {
-    max-width: 100%;
-  }
-
+  /* Tabloyu Yatay Kaydırılabilir Yap */
   .order-table-container {
-    margin: -16px;
-    padding: 16px;
+    margin: 0 -16px; /* Ekran kenarına yapıştır */
+    padding: 0 16px; /* İçeriği hizala */
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* iOS için yumuşak kaydırma */
+  }
+
+  .order-table {
+    min-width: 600px; /* Tablonun mobilde sıkışmaması için minimum genişlik */
+  }
+
+  /* Toplamlar Bölümü */
+  .totals-section {
+    max-width: 100%; /* Mobilde tam genişlik */
+    margin-left: 0;
+  }
+
+  /* Mobilde Input Yazı Boyutunu Büyüt (Tıklamayı kolaylaştırır) */
+  .form-input, 
+  .form-select, 
+  .btn {
+    font-size: 16px; 
+    padding: 14px; /* Dokunmatik alanı genişlet */
   }
 }
-
 /* --- Accessibility --- */
 .btn:focus-visible,
 .form-input:focus-visible,

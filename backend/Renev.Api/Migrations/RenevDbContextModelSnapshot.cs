@@ -1772,6 +1772,19 @@ namespace Renev.Api.Migrations
                     b.ToTable("Roles");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.RolePermission", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Permission")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("RoleId", "Permission");
+
+                    b.ToTable("RolePermissions");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.TaxOffice", b =>
                 {
                     b.Property<string>("TaxOfficeCode")
@@ -1992,6 +2005,17 @@ namespace Renev.Api.Migrations
                     b.Navigation("Quote");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.RolePermission", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.Role", "Role")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.UserRole", b =>
                 {
                     b.HasOne("Renev.Api.Domain.Entities.Role", "Role")
@@ -2058,6 +2082,8 @@ namespace Renev.Api.Migrations
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.Role", b =>
                 {
+                    b.Navigation("RolePermissions");
+
                     b.Navigation("UserRoles");
                 });
 

@@ -1,9 +1,14 @@
-// src/auth/AuthContext.tsx
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import apiClient, { authService } from '../api/apiClient';
 
-// User tipi
-type User = { id: string; userName: string; email: string; roles?: string[] };
+
+type User = { 
+    id: string; 
+    userName: string; 
+    email: string; 
+    roles?: string[]; 
+    permissions?: string[]; 
+};
 
 type AuthCtx = {
     user: User | null;
@@ -15,7 +20,6 @@ type AuthCtx = {
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
 
-// Token'ı API client'a uygula
 const applyToken = (): string | null => {
     const token = localStorage.getItem('access_token');
     if (token) {
@@ -30,7 +34,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
 
-    // Uygulama ilk açıldığında token'ı kontrol et ve kullanıcıyı çek
     useEffect(() => {
         const token = applyToken();
         if (!token) {
@@ -41,11 +44,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (async () => {
             try {
                 const me = await authService.me();
-                console.log("Kullanıcı bilgisi başarıyla alındı:", me); 
+                // console.log("User Data:", me); // Debug için bakabilirsin
                 setUser(me as User);
             } catch(error) {
-             console.error("Kullanıcı bilgileri alınamadı (authService.me failed):", error); 
-              setUser(null);
+                console.error("Kullanıcı bilgisi alınamadı:", error);
+                setUser(null);
                 localStorage.removeItem('access_token');
             } finally {
                 setLoading(false);
@@ -57,19 +60,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const response = await authService.login(email, password);
         const token = response.token;
 
-        if (!token) {
-            throw new Error("Login yanıtında token bulunamadı.");
-        }
+        if (!token) throw new Error("Token bulunamadı.");
 
         localStorage.setItem('access_token', token);
         applyToken();
 
+        // Login sonrası user bilgisini (permissionlarla birlikte) çek
         const me = await authService.me();
         setUser(me as User);
     };
 
     const logout = async () => {
-        await authService.logout();
+        try {
+            await authService.logout();
+        } catch { /* ignore */ }
         localStorage.removeItem('access_token');
         applyToken();
         setUser(null);

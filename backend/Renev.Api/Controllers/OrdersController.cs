@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Renev.Api.Dtos;
 using Renev.Api.Services;
 using System.Security.Claims;
+using Renev.Api.Domain.Constants;
 
 namespace Renev.Api.Controllers;
 
@@ -91,10 +92,9 @@ public class OrdersController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Sipariş güncelle
-    /// </summary>
+    // Sipariş güncelleme (Satış temsilcisi yapabilir)
     [HttpPut("{id}")]
+    [Authorize(Policy = Permissions.Orders.Edit)] //  DÜZENLEME YETKİSİ
     public async Task<ActionResult<OrderDetailDto>> UpdateOrder(Guid id, [FromBody] UpdateOrderDto dto)
     {
         try
@@ -120,10 +120,9 @@ public class OrdersController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Sipariş sil
-    /// </summary>
+    // Sipariş silme
     [HttpDelete("{id}")]
+    [Authorize(Policy = Permissions.Orders.Edit)] // SİLME YETKİSİ (Edit ile aynı tuttuk)
     public async Task<ActionResult> DeleteOrder(Guid id)
     {
         try
@@ -149,6 +148,7 @@ public class OrdersController : ControllerBase
     /// Sipariş durumu değiştir
     /// </summary>
     [HttpPost("change-status")]
+    [Authorize(Policy = Permissions.Orders.Edit)]
     public async Task<ActionResult<OrderDetailDto>> ChangeStatus([FromBody] ChangeOrderStatusDto dto)
     {
         try
@@ -169,10 +169,11 @@ public class OrdersController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Siparişi Nebim'e gönder
-    /// </summary>
+    // NEBİM ENTEGRASYONU
+    // Analize göre: "Sipariş Onayı ve Validasyonu (Depo Ekibi)"
+    // Bu yüzden bu endpoint'i Depo yetkisine bağlıyoruz.
     [HttpPost("{id}/sync-to-nebim")]
+    [Authorize(Policy = Permissions.Orders.Validate)] //DEPO YETKİSİ
     public async Task<ActionResult<NebimOrderResponseDto>> SyncToNebim(Guid id)
     {
         try

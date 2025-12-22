@@ -339,7 +339,7 @@ public class EmailService : IEmailService
 
         // Footer
         sb.AppendLine("<div class='footer'>");
-        sb.AppendLine("<p>RENEV Elektrik</p>");
+        sb.AppendLine("<p>RENEV</p>");
         sb.AppendLine("<p>Bu otomatik bir emaildir, lütfen yanıtlamayın.</p>");
         sb.AppendLine("</div>");
 

@@ -1,0 +1,203 @@
+import React, { useEffect, useState } from 'react';
+import {
+    Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions,
+    DialogContent, DialogTitle, Divider, FormControlLabel, Grid, IconButton,
+    Paper, Stack, TextField, Typography
+} from '@mui/material';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import AddIcon from '@mui/icons-material/Add';
+import SecurityIcon from '@mui/icons-material/Security';
+import { roleService, RoleDto } from '../../services/roleService';
+import { getPermissionLabel, getPermissionDesc } from '../../constants/permissionTranslations';
+
+const groupPermissions = (perms: string[]) => {
+    const groups: { [key: string]: string[] } = {};
+    perms.forEach(p => {
+        const parts = p.split('.');
+        const groupName = parts.length > 2 ? parts[1] : 'General';
+        if (!groups[groupName]) groups[groupName] = [];
+        groups[groupName].push(p);
+    });
+    return groups;
+};
+
+export default function RolesPage() {
+    const [roles, setRoles] = useState<RoleDto[]>([]);
+    const [allPermissions, setAllPermissions] = useState<string[]>([]);
+    const [open, setOpen] = useState(false);
+    
+    const [editingRole, setEditingRole] = useState<RoleDto | null>(null);
+    const [roleName, setRoleName] = useState('');
+    const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const fetchData = async () => {
+        try {
+            const [rolesData, permsData] = await Promise.all([
+                roleService.getAllRoles(),
+                roleService.getAllPermissions()
+            ]);
+            setRoles(rolesData);
+            setAllPermissions(permsData);
+        } catch (error) {
+            console.error("Roller yüklenirken hata oluştu", error);
+        }
+    };
+
+    const handleOpen = (role?: RoleDto) => {
+        if (role) {
+            setEditingRole(role);
+            setRoleName(role.name);
+            setSelectedPerms(role.permissions);
+        } else {
+            setEditingRole(null);
+            setRoleName('');
+            setSelectedPerms([]);
+        }
+        setOpen(true);
+    };
+
+    const handleClose = () => setOpen(false);
+
+    const handleSave = async () => {
+        try {
+            const dto = { name: roleName, permissions: selectedPerms };
+            if (editingRole) {
+                await roleService.updateRole(editingRole.id, dto);
+            } else {
+                await roleService.createRole(dto);
+            }
+            setOpen(false);
+            fetchData();
+        } catch (error) {
+            alert('İşlem başarısız oldu. Hata konsolda.');
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        if (window.confirm('Bu rolü silmek istediğinize emin misiniz?')) {
+            try {
+                await roleService.deleteRole(id);
+                fetchData();
+            } catch (error) {
+                alert('Silinemedi.');
+            }
+        }
+    };
+
+    const togglePermission = (perm: string) => {
+        setSelectedPerms(prev => 
+            prev.includes(perm) ? prev.filter(p => p !== perm) : [...prev, perm]
+        );
+    };
+
+    const groupedPermissions = groupPermissions(allPermissions);
+
+    return (
+        <Box sx={{ p: 3 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+                <Typography variant="h5" fontWeight="bold">Rol ve Yetki Yönetimi</Typography>
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => handleOpen()}>
+                    Yeni Rol Ekle
+                </Button>
+            </Stack>
+
+            <Grid container spacing={3}>
+                {roles.map((role) => (
+                    <Grid item xs={12} md={6} lg={4} key={role.id}>
+                        <Card elevation={3} sx={{ borderRadius: 3, height: '100%' }}>
+                            <CardContent>
+                                <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+                                    <SecurityIcon color="primary" />
+                                    <Typography variant="h6">{role.name}</Typography>
+                                </Stack>
+                                <Divider sx={{ mb: 2 }} />
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
+                                    {role.permissions.length > 0 ? (
+                                        role.permissions.slice(0, 5).map(p => (
+                                            <Chip key={p} label={p.split('.').pop()} size="small" variant="outlined" />
+                                        ))
+                                    ) : (
+                                        <Typography variant="caption" color="text.secondary">Yetki yok</Typography>
+                                    )}
+                                    {role.permissions.length > 5 && (
+                                        <Chip label={`+${role.permissions.length - 5}`} size="small" color="primary" />
+                                    )}
+                                </Box>
+                                <Stack direction="row" justifyContent="flex-end" spacing={1}>
+                                    <IconButton size="small" onClick={() => handleOpen(role)}><EditIcon /></IconButton>
+                                    {role.name !== 'Admin' && (
+                                        <IconButton size="small" color="error" onClick={() => handleDelete(role.id)}><DeleteIcon /></IconButton>
+                                    )}
+                                </Stack>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                ))}
+            </Grid>
+
+            {/* Dialog */}
+            <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
+                <DialogTitle>{editingRole ? 'Rolü Düzenle' : 'Yeni Rol Oluştur'}</DialogTitle>
+                <DialogContent dividers>
+                    <TextField
+                        autoFocus
+                        margin="dense"
+                        label="Rol Adı"
+                        fullWidth
+                        value={roleName}
+                        onChange={(e) => setRoleName(e.target.value)}
+                        disabled={editingRole?.name === 'Admin'}
+                        sx={{ mb: 3 }}
+                    />
+                    <Typography variant="subtitle1" gutterBottom fontWeight="bold">Yetkiler</Typography>
+                    <Grid container spacing={2}>
+                        {Object.keys(groupedPermissions).map(group => (
+                            <Grid item xs={12} sm={6} key={group}>
+                                <Paper variant="outlined" sx={{ p: 2 }}>
+                                    <Typography variant="caption" color="primary" fontWeight="bold">
+                                        {group.toUpperCase()}
+                                    </Typography>
+                                    <Stack>
+                                  
+{groupedPermissions[group].map(perm => (
+    <FormControlLabel
+        key={perm}
+        control={
+            <Checkbox 
+                checked={selectedPerms.includes(perm)}
+                onChange={() => togglePermission(perm)}
+                size="small"
+            />
+        }
+        label={
+            <Box>
+                <Typography variant="body2" fontWeight="500">
+                    {getPermissionLabel(perm)} {/* Türkçe İsim */}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {getPermissionDesc(perm)} {/* Açıklama */}
+                </Typography>
+            </Box>
+        }
+        sx={{ alignItems: 'flex-start', mb: 1 }} // Hizalama ayarı
+    />
+))}
+                                    </Stack>
+                                </Paper>
+                            </Grid>
+                        ))}
+                    </Grid>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={handleClose}>İptal</Button>
+                    <Button onClick={handleSave} variant="contained">Kaydet</Button>
+                </DialogActions>
+            </Dialog>
+        </Box>
+    );
+}

@@ -7,22 +7,21 @@ import {
     Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
     DialogContent, DialogActions, Divider, Tooltip, Stack, FormControl,
     InputLabel, Select, Card, CardContent, Grid, Collapse, Badge, Checkbox,
-    Snackbar
+    Snackbar, useTheme, useMediaQuery
 } from '@mui/material';
 import {
     Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon, Search as SearchIcon,
     FileDownload as ExportIcon, Print as PrintIcon, MoreVert as MoreIcon,
     Visibility as ViewIcon, Clear as ClearIcon, ExpandMore, ExpandLess,
-    Refresh as RefreshIcon, Email as EmailIcon, Description as ContractIcon,
-    CheckCircle as ApproveIcon, Cancel as RejectIcon, FilterList as FilterIcon,
-    Assignment
+    Refresh as RefreshIcon, Description as ContractIcon, FilterList as FilterIcon,
+    Assignment, CalendarToday, AttachMoney
 } from '@mui/icons-material';
 import { quoteApi, QuoteListItemDto, QuoteDetailDto, QuoteStatus, getQuoteStatusText, getQuoteStatusColor } from '../../api/quoteApi';
 import { contractApi } from '../../api/contractApi'; 
 import QuoteStatusChip from '../../components/QuoteStatusChip';
 import QuoteDetailModal from './components/QuoteDetailModal'; 
 import SendEmailModal from './components/SendEmailModal'; 
-
+import { PermissionGuard } from '../../auth/PermissionGuard';
 // Utility Functions
 const formatDate = (dateString: string): string => {
     return new Date(dateString).toLocaleDateString('tr-TR', {
@@ -126,6 +125,8 @@ const printTable = (quotes: QuoteListItemDto[]) => {
 
 export default function QuoteListPage() {
     const navigate = useNavigate();
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
     const [quotes, setQuotes] = useState<QuoteListItemDto[]>([]);
     const [loading, setLoading] = useState(true);
@@ -360,9 +361,9 @@ export default function QuoteListPage() {
     }
 
     return (
-        <Box sx={{ p: 3 }}>
+<Box sx={{ p: { xs: 1, md: 3 } }}>
             {/* Header */}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, mb: 3, gap: 2 }}>
                 <Box>
                     <Typography variant="h4" component="h1" fontWeight="bold">
                         Teklif Yönetimi
@@ -371,23 +372,21 @@ export default function QuoteListPage() {
                         Toplam {stats.total} teklif • {stats.approved} onaylandı • {stats.converted} sözleşmeye çevrildi
                     </Typography>
                 </Box>
-                <Stack direction="row" spacing={2}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<RefreshIcon />}
-                        onClick={loadQuotes}
-                        disabled={loading}
-                    >
+          <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' }, justifyContent: 'flex-end' }}>
+                    <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadQuotes} sx={{ display: { xs: 'none', sm: 'flex' } }}>
                         Yenile
                     </Button>
+                    <PermissionGuard permission="Permissions.Quotes.Create">
                     <Button
                         variant="contained"
                         startIcon={<AddIcon />}
                         onClick={() => navigate('/quotes/new')}
-                        size="large"
+                        fullWidth={isMobile}
+                       
                     >
                         Yeni Teklif
                     </Button>
+                    </PermissionGuard>
 
                     <IconButton
                         onClick={(e) => setMenuAnchor(e.currentTarget)}
@@ -420,6 +419,7 @@ export default function QuoteListPage() {
             </Box>
 
             {/* İstatistikler */}
+            <Box sx={{ overflowX: 'auto', pb: 1, mb: 2 }}>
             <Grid container spacing={2} sx={{ mb: 3 }}>
                 <Grid item xs={6} sm={4} md={2}>
                     <Card>
@@ -494,14 +494,17 @@ export default function QuoteListPage() {
                     </Card>
                 </Grid>
             </Grid>
-
+</Box>
             {/* Filtreler */}
             <Paper sx={{ p: 2, mb: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+               <Grid container spacing={2} alignItems="center">
+                    <Grid item xs={12} md={6}>
                     <TextField
                         placeholder="Teklif no, müşteri kodu veya adı..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
+                        fullWidth
+                        size="small"
                         InputProps={{
                             startAdornment: (
                                 <InputAdornment position="start">
@@ -518,7 +521,8 @@ export default function QuoteListPage() {
                         }}
                         sx={{ flexGrow: 1, mr: 2 }}
                     />
-
+</Grid>
+                    <Grid item xs={6} md={3}>
                     <Button
                         variant="outlined"
                         startIcon={<FilterIcon />}
@@ -531,7 +535,7 @@ export default function QuoteListPage() {
                             <Badge color="primary" variant="dot" sx={{ ml: 1 }} />
                         )}
                     </Button>
-
+</Grid>
                     {(searchTerm || statusFilter !== 'all' || convertedFilter !== 'all') && (
                         <Button
                             variant="outlined"
@@ -543,11 +547,12 @@ export default function QuoteListPage() {
                             Temizle
                         </Button>
                     )}
-                </Box>
-
+                    
+                
+</Grid>
                 <Collapse in={filtersExpanded}>
                     <Divider sx={{ mb: 2 }} />
-                    <Grid container spacing={2} alignItems="center">
+               <Grid container spacing={2} sx={{ mt: 1 }}>
                         <Grid item xs={12} sm={4}>
                             <FormControl fullWidth size="small">
                                 <InputLabel>Durum</InputLabel>
@@ -794,26 +799,16 @@ export default function QuoteListPage() {
 
                     {/* Pagination */}
                     {totalPages > 1 && (
-                        <Box sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            mt: 3
-                        }}>
-                            <Typography variant="body2" color="text.secondary">
-                                Sayfa {page} / {totalPages} •
-                                Gösterilen: {((page - 1) * rowsPerPage) + 1}-{Math.min(page * rowsPerPage, filteredAndSortedQuotes.length)} / {filteredAndSortedQuotes.length}
-                            </Typography>
+               <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
 
-                            <Pagination
-                                count={totalPages}
-                                page={page}
-                                onChange={(_, newPage) => setPage(newPage)}
-                                color="primary"
-                                size="large"
-                                showFirstButton
-                                showLastButton
-                            />
+
+                  <Pagination 
+                    count={totalPages} 
+                    page={page} 
+                    onChange={(_, p) => setPage(p)} 
+                    color="primary" 
+                    size={isMobile ? "small" : "large"} 
+                />
                         </Box>
                     )}
                 </>
