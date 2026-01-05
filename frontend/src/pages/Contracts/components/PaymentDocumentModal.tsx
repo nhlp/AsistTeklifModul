@@ -24,7 +24,9 @@ import {
   Grid,
   InputAdornment,
   IconButton,
-  Tooltip
+  Tooltip,
+  useTheme,
+  useMediaQuery
 } from '@mui/material';
 import {
   AttachMoney,
@@ -34,7 +36,8 @@ import {
   CreditCard,
   Description,
   Refresh,
-  Info
+  Info,
+  Close as ClearIcon
 } from '@mui/icons-material';
 import FileUploader from '../../../components/FileUploader';
 import PaymentHistoryList from './PaymentHistoryList';
@@ -147,19 +150,19 @@ const validateIBAN = (iban: string): boolean => {
   if (!iban || iban.length !== 26 || !iban.startsWith('TR')) {
     return false;
   }
-  
+
   // IBAN checksum algoritması
   const rearrangedIBAN = iban.substring(4) + iban.substring(0, 4);
-  const numericIBAN = rearrangedIBAN.replace(/[A-Z]/g, (char) => 
+  const numericIBAN = rearrangedIBAN.replace(/[A-Z]/g, (char) =>
     (char.charCodeAt(0) - 55).toString()
   );
-  
+
   // Mod 97 kontrolü
   let remainder = '';
   for (let i = 0; i < numericIBAN.length; i++) {
     remainder = (parseInt(remainder + numericIBAN[i]) % 97).toString();
   }
-  
+
   return remainder === '1';
 };
 
@@ -174,17 +177,17 @@ const getUserFriendlyError = (error: any): string => {
     '404': 'İstenen kayıt bulunamadı',
     '500': 'Sunucu hatası oluştu, lütfen daha sonra tekrar deneyin'
   };
-  
+
   const message = error.response?.status?.toString() || error.message;
   return errorMap[message] || 'Beklenmeyen bir hata oluştu';
 };
 
 
-const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({ 
-  open, 
-  onClose, 
-  contract, 
-  onSuccess 
+const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
+  open,
+  onClose,
+  contract,
+  onSuccess
 }) => {
 
 
@@ -212,16 +215,16 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
   const [installmentCount, setInstallmentCount] = useState<number>(1);
   const [acquirerBankCode, setAcquirerBankCode] = useState(''); // Anlaşmalı Banka
   const [issuerBankCode, setIssuerBankCode] = useState(''); // Kart Sahibi Bankası
-  const [creditCardPaymentTypeCode, setCreditCardPaymentTypeCode] = useState(3); 
+  const [creditCardPaymentTypeCode, setCreditCardPaymentTypeCode] = useState(3);
 
   // ÇEK/SENET İçin Alanlar
   //const [bankCode, setBankCode] = useState('');
   //const [bankBranchCode, setBankBranchCode] = useState('');
-const [bankList, setBankList] = useState<BankListItemDto[]>([]);
+  const [bankList, setBankList] = useState<BankListItemDto[]>([]);
   const [branchList, setBranchList] = useState<BankBranchListItemDto[]>([]);
   const [loadingBankData, setLoadingBankData] = useState(false);
 
-const [bankCode, setBankCode] = useState('');
+  const [bankCode, setBankCode] = useState('');
   const [bankBranchCode, setBankBranchCode] = useState('');
   const [dueDate, setDueDate] = useState<string>('');
   const [currencyCode, setCurrencyCode] = useState('TRY');
@@ -231,8 +234,8 @@ const [bankCode, setBankCode] = useState('');
   const [receiverBankBranchCode, setReceiverBankBranchCode] = useState('');
   const [bankCurrAccCode, setBankCurrAccCode] = useState('');
   const [iban, setIban] = useState('');
-//  const [receiverBankCode, setReceiverBankCode] = useState('');
- // const [receiverBankBranchCode, setReceiverBankBranchCode] = useState('');
+  //  const [receiverBankCode, setReceiverBankCode] = useState('');
+  // const [receiverBankBranchCode, setReceiverBankBranchCode] = useState('');
   const [transferDueDate, setTransferDueDate] = useState<string>('');
 
   // UI State
@@ -245,7 +248,7 @@ const [bankCode, setBankCode] = useState('');
   const handleFilesChange = (files: File[]) => {
     setSelectedFiles(files);
   };
-const loadPaymentHistory = async () => {
+  const loadPaymentHistory = async () => {
     if (!contract.id) return; // Prop'un gelmesini bekle
     setLoadingHistory(true);
     try {
@@ -259,62 +262,62 @@ const loadPaymentHistory = async () => {
     }
   };
 
-// YENİ: Banka Listesini Çekme (DTO uyumu sağlandı)
-    const loadBanks = async () => {
-        setLoadingBankData(true);
-        try {
-            // API endpoint: /api/Contracts/banks
-            const response = await api.get<BankListItemDto[]>('/api/Contracts/banks');
-            setBankList(response.data);
-        } catch (err) {
-            console.error('Banka listesi yüklenemedi:', err);
-            setBankList([]);
-        } finally {
-            setLoadingBankData(false);
-        }
-    };
+  // YENİ: Banka Listesini Çekme (DTO uyumu sağlandı)
+  const loadBanks = async () => {
+    setLoadingBankData(true);
+    try {
+      // API endpoint: /api/Contracts/banks
+      const response = await api.get<BankListItemDto[]>('/api/Contracts/banks');
+      setBankList(response.data);
+    } catch (err) {
+      console.error('Banka listesi yüklenemedi:', err);
+      setBankList([]);
+    } finally {
+      setLoadingBankData(false);
+    }
+  };
 
-    // YENİ: Şube Listesini Çekme (DTO uyumu sağlandı)
-    const loadBranches = async (code: string) => {
-        if (!code) {
-            setBranchList([]);
-            return;
-        }
+  // YENİ: Şube Listesini Çekme (DTO uyumu sağlandı)
+  const loadBranches = async (code: string) => {
+    if (!code) {
+      setBranchList([]);
+      return;
+    }
 
-        setLoadingBankData(true);
-        try {
-            // API endpoint: /api/Contracts/banks/{bankCode}/branches
-            const response = await api.get<BankBranchListItemDto[]>(`/api/Contracts/banks/${code}/branches`);
-            setBranchList(response.data);
-            // Seçilen banka değiştiği için şubeyi de sıfırla
-            setBankBranchCode('');
-            setReceiverBankBranchCode(''); 
-        } catch (err) {
-            console.error(`Şube listesi yüklenemedi (${code}):`, err);
-            setBranchList([]);
-        } finally {
-            setLoadingBankData(false);
-        }
-    };
+    setLoadingBankData(true);
+    try {
+      // API endpoint: /api/Contracts/banks/{bankCode}/branches
+      const response = await api.get<BankBranchListItemDto[]>(`/api/Contracts/banks/${code}/branches`);
+      setBranchList(response.data);
+      // Seçilen banka değiştiği için şubeyi de sıfırla
+      setBankBranchCode('');
+      setReceiverBankBranchCode('');
+    } catch (err) {
+      console.error(`Şube listesi yüklenemedi (${code}):`, err);
+      setBranchList([]);
+    } finally {
+      setLoadingBankData(false);
+    }
+  };
 
 
-    // BAĞIMLILIK: BankCode değiştiğinde ÇEK için Şubeyi Yükle
-    useEffect(() => {
-        if (bankCode && paymentMethod === PaymentMethodType.Check) {
-            loadBranches(bankCode);
-        } else if (paymentMethod === PaymentMethodType.Check) {
-             setBranchList([]);
-        }
-    }, [bankCode, paymentMethod]); // bankCode ve ödeme metodu değiştiğinde çalışır
+  // BAĞIMLILIK: BankCode değiştiğinde ÇEK için Şubeyi Yükle
+  useEffect(() => {
+    if (bankCode && paymentMethod === PaymentMethodType.Check) {
+      loadBranches(bankCode);
+    } else if (paymentMethod === PaymentMethodType.Check) {
+      setBranchList([]);
+    }
+  }, [bankCode, paymentMethod]); // bankCode ve ödeme metodu değiştiğinde çalışır
 
-    // BAĞIMLILIK: ReceiverBankCode değiştiğinde BANK TRANSFER için Şubeyi Yükle
-    useEffect(() => {
-        if (receiverBankCode && paymentMethod === PaymentMethodType.BankTransfer) {
-            loadBranches(receiverBankCode);
-        } else if (paymentMethod === PaymentMethodType.BankTransfer) {
-             setBranchList([]);
-        }
-    }, [receiverBankCode, paymentMethod]); // receiverBankCode ve ödeme metodu değiştiğinde çalışır
+  // BAĞIMLILIK: ReceiverBankCode değiştiğinde BANK TRANSFER için Şubeyi Yükle
+  useEffect(() => {
+    if (receiverBankCode && paymentMethod === PaymentMethodType.BankTransfer) {
+      loadBranches(receiverBankCode);
+    } else if (paymentMethod === PaymentMethodType.BankTransfer) {
+      setBranchList([]);
+    }
+  }, [receiverBankCode, paymentMethod]); // receiverBankCode ve ödeme metodu değiştiğinde çalışır
 
 
   // Belge numarası otomatik oluşturma
@@ -351,16 +354,16 @@ const loadPaymentHistory = async () => {
     if (open) {
       loadPaymentHistory();
       loadBanks();
-    // contract.remainingAmount'ı doğrudan number state'e atamadan önce 0 olup olmadığını kontrol ediyoruz.
-          // Eğer 0 ise, null/undefined gibi bir değer ayarlayarak input'u boş bırakacağız.
-          // Ancak paidAmount number olduğu için:
-          
-          // Eğer kalan tutar 0'dan büyükse ayarla, değilse 0 kalmasına izin ver (ve arayüzde boş göstereceğiz)
-          if (contract.remainingAmount > 0) {
-            setPaidAmount(contract.remainingAmount);
-          } else {
-            setPaidAmount(0); // Arka plan değeri 0 kalsın
-          }
+      // contract.remainingAmount'ı doğrudan number state'e atamadan önce 0 olup olmadığını kontrol ediyoruz.
+      // Eğer 0 ise, null/undefined gibi bir değer ayarlayarak input'u boş bırakacağız.
+      // Ancak paidAmount number olduğu için:
+
+      // Eğer kalan tutar 0'dan büyükse ayarla, değilse 0 kalmasına izin ver (ve arayüzde boş göstereceğiz)
+      if (contract.remainingAmount > 0) {
+        setPaidAmount(contract.remainingAmount);
+      } else {
+        setPaidAmount(0); // Arka plan değeri 0 kalsın
+      }
       generateDocumentNumber();
       // Varsayılan değerler
       setCurrAccCode(contract.customerCode);
@@ -376,15 +379,15 @@ const loadPaymentHistory = async () => {
       return false;
     }
 
- if (actualPaidAmount <= 0) {
-    setError('Ödenen tutar 0\'dan büyük olmalı');
-    return false;
-}
+    if (actualPaidAmount <= 0) {
+      setError('Ödenen tutar 0\'dan büyük olmalı');
+      return false;
+    }
 
-if (actualPaidAmount > contract.remainingAmount) {
-    setError('Ödenen tutar kalan tutardan fazla olamaz');
-    return false;
-}
+    if (actualPaidAmount > contract.remainingAmount) {
+      setError('Ödenen tutar kalan tutardan fazla olamaz');
+      return false;
+    }
 
     // Ödeme tipine göre validasyon
     switch (paymentMethod) {
@@ -419,16 +422,16 @@ if (actualPaidAmount > contract.remainingAmount) {
           setError('Banka hesap kodu seçiniz');
           return false;
         }
-      if (!iban) {
-        setError('IBAN numarası giriniz');
-        return false;
-      }
-      
-      const cleanIBAN = iban.replace(/\s/g, '').toUpperCase();
-      if (!validateIBAN(cleanIBAN)) {
-        setError('Geçersiz IBAN numarası. Lütfen kontrol edin.');
-        return false;
-      }
+        if (!iban) {
+          setError('IBAN numarası giriniz');
+          return false;
+        }
+
+        const cleanIBAN = iban.replace(/\s/g, '').toUpperCase();
+        if (!validateIBAN(cleanIBAN)) {
+          setError('Geçersiz IBAN numarası. Lütfen kontrol edin.');
+          return false;
+        }
         if (!receiverBankCode) {
           setError('Alıcı banka kodu seçiniz');
           return false;
@@ -500,21 +503,21 @@ if (actualPaidAmount > contract.remainingAmount) {
       case PaymentMethodType.CreditCard:
         return {
           ...basePayload,
-DocumentNumber: documentNumber, 
-          CompanyCode: 1, 
+          DocumentNumber: documentNumber,
+          CompanyCode: 1,
           CreditCardPaymentTypeCode: creditCardPaymentTypeCode,
           CurrAccCode: currAccCode,
           CurrAccTypeCode: currAccTypeCode,
           DocCurrencyCode: docCurrencyCode,
-          ExchangeRate: 1, 
-          IsCompleted: true, 
-          IsLocked: false, 
+          ExchangeRate: 1,
+          IsCompleted: true,
+          IsLocked: false,
           Lines: [
             {
               AcquirerBankCode: acquirerBankCode,
               Amount: paidAmount,
               CreditCardInstallmentCount: installmentCount - 1,
-              CreditCardNum: '', 
+              CreditCardNum: '',
               CreditCardTypeCode: creditCardTypeCode,
               IssuerBankCode: issuerBankCode
             }
@@ -571,14 +574,14 @@ DocumentNumber: documentNumber,
         return basePayload;
     }
   };
-const getCleanPaidAmount = (amount: number) => {
+  const getCleanPaidAmount = (amount: number) => {
     // Eğer paidAmount state'i 0 ise (yani kullanıcı sildi veya hiç girilmediyse), 
     // arka planda 0 olarak kabul et.
     return amount > 0 ? amount : 0;
-};
+  };
 
-// Bu, API'a, hesaplamalara ve validasyona gidecek olan asıl değerdir.
-const actualPaidAmount = getCleanPaidAmount(paidAmount); 
+  // Bu, API'a, hesaplamalara ve validasyona gidecek olan asıl değerdir.
+  const actualPaidAmount = getCleanPaidAmount(paidAmount);
 
 
   const handleSubmit = async () => {
@@ -594,124 +597,124 @@ const actualPaidAmount = getCleanPaidAmount(paidAmount);
       const formData = new FormData();
 
       // Temel alanları ekle
-    formData.append('PaymentDocumentNumber', documentNumber.trim());
-  formData.append('PaidAmount', actualPaidAmount.toString());
-    formData.append('PaymentMethod', paymentMethod.toString());
+      formData.append('PaymentDocumentNumber', documentNumber.trim());
+      formData.append('PaidAmount', actualPaidAmount.toString());
+      formData.append('PaymentMethod', paymentMethod.toString());
 
       if (notes) {
         formData.append('Notes', notes.trim());
       }
-  // C# DTO'da null olabilir DateTime'lar için kontrol
-    const paymentDate = new Date();
-    formData.append('PaymentDate', paymentDate.toISOString());
+      // C# DTO'da null olabilir DateTime'lar için kontrol
+      const paymentDate = new Date();
+      formData.append('PaymentDate', paymentDate.toISOString());
 
-// Ödeme tipine göre özel alanları ekle (PascalCase)
-    switch (paymentMethod) {
-      case PaymentMethodType.Cash:
-        formData.append('OfficeCode', officeCode);
-        formData.append('CashAccountCode', cashAccountCode);
-        formData.append('CashTransTypeCode', cashTransTypeCode.toString());
-        formData.append('DocCurrencyCode', docCurrencyCode);
-        formData.append('LocalCurrencyCode', localCurrencyCode);
-        formData.append('CurrAccCode', currAccCode);
-        formData.append('CurrAccTypeCode', currAccTypeCode.toString());
-        break;
+      // Ödeme tipine göre özel alanları ekle (PascalCase)
+      switch (paymentMethod) {
+        case PaymentMethodType.Cash:
+          formData.append('OfficeCode', officeCode);
+          formData.append('CashAccountCode', cashAccountCode);
+          formData.append('CashTransTypeCode', cashTransTypeCode.toString());
+          formData.append('DocCurrencyCode', docCurrencyCode);
+          formData.append('LocalCurrencyCode', localCurrencyCode);
+          formData.append('CurrAccCode', currAccCode);
+          formData.append('CurrAccTypeCode', currAccTypeCode.toString());
+          break;
 
-      case PaymentMethodType.CreditCard:
-        formData.append('OfficeCode', officeCode);
-        formData.append('CreditCardTypeCode', creditCardTypeCode);
-        formData.append('InstallmentCount', installmentCount.toString());
-        formData.append('AcquirerBankCode', acquirerBankCode);
-        formData.append('IssuerBankCode', issuerBankCode);
-        formData.append('CreditCardPaymentTypeCode', creditCardPaymentTypeCode.toString());
-        formData.append('CurrAccCode', currAccCode);
-        formData.append('CurrAccTypeCode', currAccTypeCode.toString());
-        formData.append('DocCurrencyCode', docCurrencyCode);
-        break;
+        case PaymentMethodType.CreditCard:
+          formData.append('OfficeCode', officeCode);
+          formData.append('CreditCardTypeCode', creditCardTypeCode);
+          formData.append('InstallmentCount', installmentCount.toString());
+          formData.append('AcquirerBankCode', acquirerBankCode);
+          formData.append('IssuerBankCode', issuerBankCode);
+          formData.append('CreditCardPaymentTypeCode', creditCardPaymentTypeCode.toString());
+          formData.append('CurrAccCode', currAccCode);
+          formData.append('CurrAccTypeCode', currAccTypeCode.toString());
+          formData.append('DocCurrencyCode', docCurrencyCode);
+          break;
 
-      case PaymentMethodType.BankTransfer:
-        formData.append('OfficeCode', officeCode);
-        formData.append('BankCurrAccCode', bankCurrAccCode);
-        formData.append('Iban', iban);
-        formData.append('ReceiverBankCode', receiverBankCode);
-        if (receiverBankBranchCode) {
-          formData.append('ReceiverBankBranchCode', receiverBankBranchCode);
-        }
-        if (transferDueDate) {
-          formData.append('TransferDueDate', transferDueDate);
-        }
-        formData.append('CurrAccCode', currAccCode);
-        formData.append('CurrAccTypeCode', currAccTypeCode.toString());
-        formData.append('DocCurrencyCode', docCurrencyCode);
-        break;
+        case PaymentMethodType.BankTransfer:
+          formData.append('OfficeCode', officeCode);
+          formData.append('BankCurrAccCode', bankCurrAccCode);
+          formData.append('Iban', iban);
+          formData.append('ReceiverBankCode', receiverBankCode);
+          if (receiverBankBranchCode) {
+            formData.append('ReceiverBankBranchCode', receiverBankBranchCode);
+          }
+          if (transferDueDate) {
+            formData.append('TransferDueDate', transferDueDate);
+          }
+          formData.append('CurrAccCode', currAccCode);
+          formData.append('CurrAccTypeCode', currAccTypeCode.toString());
+          formData.append('DocCurrencyCode', docCurrencyCode);
+          break;
 
-      case PaymentMethodType.Check:
-        formData.append('BankCode', bankCode);
-        if (bankBranchCode) {
-          formData.append('BankBranchCode', bankBranchCode);
-        }
-        formData.append('DueDate', dueDate);
-        formData.append('CurrencyCode', currencyCode);
-        formData.append('CurrAccCode', currAccCode);
-        formData.append('CurrAccTypeCode', currAccTypeCode.toString());
-        break;
+        case PaymentMethodType.Check:
+          formData.append('BankCode', bankCode);
+          if (bankBranchCode) {
+            formData.append('BankBranchCode', bankBranchCode);
+          }
+          formData.append('DueDate', dueDate);
+          formData.append('CurrencyCode', currencyCode);
+          formData.append('CurrAccCode', currAccCode);
+          formData.append('CurrAccTypeCode', currAccTypeCode.toString());
+          break;
 
-      case PaymentMethodType.PromissoryNote:
-        formData.append('DueDate', dueDate);
-        formData.append('CurrencyCode', currencyCode);
-        formData.append('CurrAccCode', currAccCode);
-        formData.append('CurrAccTypeCode', currAccTypeCode.toString());
-        break;
-    }
-
-    // Dosyalar varsa ekle (Anahtar 'files' olmalı, controller'da [FromForm] List<IFormFile>? files)
-    selectedFiles.forEach((file) => {
-      formData.append('files', file);
-    });
-
-    // API çağrısı - 'fetch' YERİNE 'api' (AXIOS) KULLAN
-    // Bu, 'Authorization' başlığını otomatik olarak ekleyecektir.
-    const response = await api.post(
-      `/api/Contracts/${contract.id}/payments/with-files`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        case PaymentMethodType.PromissoryNote:
+          formData.append('DueDate', dueDate);
+          formData.append('CurrencyCode', currencyCode);
+          formData.append('CurrAccCode', currAccCode);
+          formData.append('CurrAccTypeCode', currAccTypeCode.toString());
+          break;
       }
-    );
 
-    // Başarılı (Axios 2xx dışındaki durumlar için hata fırlatır)
-    onSuccess();
-    onClose();
+      // Dosyalar varsa ekle (Anahtar 'files' olmalı, controller'da [FromForm] List<IFormFile>? files)
+      selectedFiles.forEach((file) => {
+        formData.append('files', file);
+      });
 
-  } catch (err: any) {
-  // ⬇️ KULLANICI DOSTU HATA MESAJI
-  const friendlyError = getUserFriendlyError(err);
-  let detailMessage = '';
-  
-  if (err.response?.data?.message) {
-    detailMessage = err.response.data.message;
-  } else if (err.response?.data?.errors) {
-    // Validation hatalarını topla
-    const errors = Object.values(err.response.data.errors).flat();
-    detailMessage = errors.join(', ');
-  }
-  
-  setError(friendlyError + (detailMessage ? `: ${detailMessage}` : ''));
-} finally {
-  setLoading(false);
-}
-};
+      // API çağrısı - 'fetch' YERİNE 'api' (AXIOS) KULLAN
+      // Bu, 'Authorization' başlığını otomatik olarak ekleyecektir.
+      const response = await api.post(
+        `/api/Contracts/${contract.id}/payments/with-files`,
+        formData,
+        {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        }
+      );
+
+      // Başarılı (Axios 2xx dışındaki durumlar için hata fırlatır)
+      onSuccess();
+      onClose();
+
+    } catch (err: any) {
+      // ⬇️ KULLANICI DOSTU HATA MESAJI
+      const friendlyError = getUserFriendlyError(err);
+      let detailMessage = '';
+
+      if (err.response?.data?.message) {
+        detailMessage = err.response.data.message;
+      } else if (err.response?.data?.errors) {
+        // Validation hatalarını topla
+        const errors = Object.values(err.response.data.errors).flat();
+        detailMessage = errors.join(', ');
+      }
+
+      setError(friendlyError + (detailMessage ? `: ${detailMessage}` : ''));
+    } finally {
+      setLoading(false);
+    }
+  };
 
 
-const renderPaymentFields = () => {
+  const renderPaymentFields = () => {
     switch (paymentMethod) {
       case PaymentMethodType.Cash:
         return (
           <Stack spacing={2}>
             <Typography variant="subtitle2" color="primary">Nakit Ödeme Bilgileri</Typography>
-          <Grid container spacing={2} alignItems="flex-start">
+            <Grid container spacing={2} alignItems="flex-start">
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Şube/Ofis Kodu</InputLabel>
@@ -745,20 +748,20 @@ const renderPaymentFields = () => {
                 <FormControl fullWidth required>
                   <InputLabel>Para Birimi</InputLabel>
                   <Select value={docCurrencyCode} label="Para Birimi" onChange={(e) => {
-         const selectedCurrency = e.target.value;
-         setDocCurrencyCode(selectedCurrency);
-         
+                    const selectedCurrency = e.target.value;
+                    setDocCurrencyCode(selectedCurrency);
 
-         setLocalCurrencyCode(selectedCurrency); 
-      }}
-    >
+
+                    setLocalCurrencyCode(selectedCurrency);
+                  }}
+                  >
                     <MenuItem value="TRY">TRY - Türk Lirası</MenuItem>
                     <MenuItem value="USD">USD - Amerikan Doları</MenuItem>
                     <MenuItem value="EUR">EUR - Euro</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
-               {/*  <Grid item xs={12} sm={6}>
+              {/*  <Grid item xs={12} sm={6}>
                 <TextField
                   label="Cari Hesap Kodu"
                   value={currAccCode}
@@ -786,7 +789,7 @@ const renderPaymentFields = () => {
         return (
           <Stack spacing={2}>
             <Typography variant="subtitle2" color="primary">Kredi Kartı Ödeme Bilgileri</Typography>
-         <Grid container spacing={2} alignItems="flex-start">
+            <Grid container spacing={2} alignItems="flex-start">
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Şube/Ofis Kodu</InputLabel>
@@ -797,7 +800,7 @@ const renderPaymentFields = () => {
                   </Select>
                 </FormControl>
               </Grid>
-      {/*         <Grid item xs={12} sm={6}>
+              {/*         <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Ödeme Tipi</InputLabel>
                   <Select value={creditCardPaymentTypeCode} label="Ödeme Tipi" onChange={(e) => setCreditCardPaymentTypeCode(Number(e.target.value))}>
@@ -832,31 +835,31 @@ const renderPaymentFields = () => {
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Anlaşmalı Banka (POS)</InputLabel>
-<Select 
-        value={acquirerBankCode} 
-        label="Anlaşmalı Banka (POS)" 
-        onChange={(e) => setAcquirerBankCode(e.target.value)}
-        disabled={loadingBankData}
-    >
-      {bankList.map(bank => ( 
-        <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
-      ))}
-    </Select>
+                  <Select
+                    value={acquirerBankCode}
+                    label="Anlaşmalı Banka (POS)"
+                    onChange={(e) => setAcquirerBankCode(e.target.value)}
+                    disabled={loadingBankData}
+                  >
+                    {bankList.map(bank => (
+                      <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
+                    ))}
+                  </Select>
                 </FormControl>
               </Grid>
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Kart Sahibi Bankası</InputLabel>
-<Select 
-        value={issuerBankCode} 
-        label="Kart Sahibi Bankası" 
-        onChange={(e) => setIssuerBankCode(e.target.value)}
-        disabled={loadingBankData}
-    >
-      {bankList.map(bank => ( 
-        <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
-      ))}
-    </Select>
+                  <Select
+                    value={issuerBankCode}
+                    label="Kart Sahibi Bankası"
+                    onChange={(e) => setIssuerBankCode(e.target.value)}
+                    disabled={loadingBankData}
+                  >
+                    {bankList.map(bank => (
+                      <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
+                    ))}
+                  </Select>
                 </FormControl>
               </Grid>
               {/*  <Grid item xs={12} sm={6}>
@@ -887,8 +890,8 @@ const renderPaymentFields = () => {
         return (
           <Stack spacing={2}>
             <Typography variant="subtitle2" color="primary">Banka Havalesi / EFT Bilgileri</Typography>
-           <Grid container spacing={2} alignItems="flex-start">
-               <Grid item xs={12} sm={6}>
+            <Grid container spacing={2} alignItems="flex-start">
+              <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Şube/Ofis Kodu</InputLabel>
                   <Select value={officeCode} label="Şube/Ofis Kodu" onChange={(e) => setOfficeCode(e.target.value)}>
@@ -898,7 +901,7 @@ const renderPaymentFields = () => {
                   </Select>
                 </FormControl>
               </Grid>
-               <Grid item xs={12} sm={6}>
+              <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Banka Hesap Kodu (Gönderen)</InputLabel>
                   <Select value={bankCurrAccCode} label="Banka Hesap Kodu (Gönderen)" onChange={(e) => setBankCurrAccCode(e.target.value)}>
@@ -912,15 +915,15 @@ const renderPaymentFields = () => {
                 <TextField
                   label="Alıcı IBAN"
                   value={iban}
-         onChange={(e) => {
+                  onChange={(e) => {
                     // Gelen metindeki tüm boşlukları (sadece space değil, tüm whitespace'i) kaldır
                     const sanitizedIban = e.target.value
                       .replace(/\s/g, '') // Bütün boşlukları kaldırır
                       .toUpperCase();      // Büyük harfe çevirir (bunu zaten yapıyordunuz)
-                    
+
                     // Temizlenmiş metnin 26 karakterden uzun olmamasını sağla
                     const finalIban = sanitizedIban.substring(0, 26);
-                    
+
                     setIban(finalIban);
                   }}
                   required
@@ -929,44 +932,44 @@ const renderPaymentFields = () => {
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
-                 <FormControl fullWidth required>
+                <FormControl fullWidth required>
                   <InputLabel>Alıcı Banka Kodu</InputLabel>
-<Select 
-        value={receiverBankCode} 
-        label="Alıcı Banka Kodu" 
-        onChange={(e) => setReceiverBankCode(e.target.value)}
-        disabled={loadingBankData}
-      >
-        {bankList.map(bank => ( 
+                  <Select
+                    value={receiverBankCode}
+                    label="Alıcı Banka Kodu"
+                    onChange={(e) => setReceiverBankCode(e.target.value)}
+                    disabled={loadingBankData}
+                  >
+                    {bankList.map(bank => (
 
-              <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
-        ))}
-      </Select>
+                      <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
+                    ))}
+                  </Select>
                 </FormControl>
               </Grid>
-<Grid item xs={12} sm={6}>
-   <FormControl fullWidth>
-      <InputLabel>Alıcı Banka Şube Kodu</InputLabel>
-      <Select 
-        value={receiverBankBranchCode} 
-        label="Alıcı Banka Şube Kodu" 
-        onChange={(e) => setReceiverBankBranchCode(e.target.value)}
-        // Banka seçilmeden ve veri yüklenirken disabled
-        disabled={!receiverBankCode || loadingBankData} 
-      >
-        {loadingBankData && receiverBankCode && (
-            <MenuItem disabled>Şubeler yükleniyor...</MenuItem>
-        )}
-        {branchList.length === 0 && receiverBankCode && !loadingBankData && (
-            <MenuItem disabled>Bu bankaya ait şube bulunamadı.</MenuItem>
-        )}
-        {branchList.map(branch => ( 
-          <MenuItem key={branch.bankBranchCode} value={branch.bankBranchCode}>{branch.description}</MenuItem>
-        ))}
-      </Select>
-    </FormControl>
-</Grid>
-               <Grid item xs={12} sm={6}>
+              <Grid item xs={12} sm={6}>
+                <FormControl fullWidth>
+                  <InputLabel>Alıcı Banka Şube Kodu</InputLabel>
+                  <Select
+                    value={receiverBankBranchCode}
+                    label="Alıcı Banka Şube Kodu"
+                    onChange={(e) => setReceiverBankBranchCode(e.target.value)}
+                    // Banka seçilmeden ve veri yüklenirken disabled
+                    disabled={!receiverBankCode || loadingBankData}
+                  >
+                    {loadingBankData && receiverBankCode && (
+                      <MenuItem disabled>Şubeler yükleniyor...</MenuItem>
+                    )}
+                    {branchList.length === 0 && receiverBankCode && !loadingBankData && (
+                      <MenuItem disabled>Bu bankaya ait şube bulunamadı.</MenuItem>
+                    )}
+                    {branchList.map(branch => (
+                      <MenuItem key={branch.bankBranchCode} value={branch.bankBranchCode}>{branch.description}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid item xs={12} sm={6}>
                 <TextField
                   label="İşlem/Valör Tarihi"
                   type="date"
@@ -977,7 +980,7 @@ const renderPaymentFields = () => {
                   helperText="Opsiyonel, varsayılan bugündür"
                 />
               </Grid>
-             {/*  <Grid item xs={12} sm={6}>
+              {/*  <Grid item xs={12} sm={6}>
                 <TextField
                   label="Cari Hesap Kodu"
                   value={currAccCode}
@@ -996,7 +999,7 @@ const renderPaymentFields = () => {
                   </Select>
                 </FormControl>
               </Grid> */}
-               <Grid item xs={12} sm={6}>
+              <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Para Birimi</InputLabel>
                   <Select value={docCurrencyCode} label="Para Birimi" onChange={(e) => setDocCurrencyCode(e.target.value)}>
@@ -1012,51 +1015,51 @@ const renderPaymentFields = () => {
 
       // EKLENDİ: Çek
       case PaymentMethodType.Check:
-return (
+        return (
           <Stack spacing={2}>
             <Typography variant="subtitle2" color="primary">Çek Bilgileri</Typography>
-           <Grid container spacing={2} alignItems="flex-start">
-<Grid item xs={12} sm={6}>
-  <FormControl fullWidth required>
-    <InputLabel>Banka Kodu</InputLabel>
-    <Select 
-        value={bankCode} 
-        label="Banka Kodu" 
-        onChange={(e) => { 
-            setBankCode(e.target.value); 
-            setBankBranchCode(''); // Banka değişince şubeyi sıfırla
-        }}
-        disabled={loadingBankData}
-    >
-      {bankList.map(bank => ( 
-            <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
-      ))}
-    </Select>
-  </FormControl>
-</Grid>
- <Grid item xs={12} sm={6}>
-    <FormControl fullWidth>
-        <InputLabel>Banka Şube Kodu</InputLabel>
-        <Select 
-            value={bankBranchCode} 
-            label="Banka Şube Kodu" 
-            onChange={(e) => setBankBranchCode(e.target.value)}
-            // Banka seçilmeden ve veri yüklenirken disabled
-            disabled={!bankCode || loadingBankData} 
-        >
-            {loadingBankData && bankCode && (
-                <MenuItem disabled>Şubeler yükleniyor...</MenuItem>
-            )}
-            {branchList.length === 0 && bankCode && !loadingBankData && (
-                <MenuItem disabled>Bu bankaya ait şube bulunamadı.</MenuItem>
-            )}
-            {branchList.map(branch => ( 
-          <MenuItem key={branch.bankBranchCode} value={branch.bankBranchCode}>{branch.description}</MenuItem>
+            <Grid container spacing={2} alignItems="flex-start">
+              <Grid item xs={12} sm={6}>
+                <FormControl fullWidth required>
+                  <InputLabel>Banka Kodu</InputLabel>
+                  <Select
+                    value={bankCode}
+                    label="Banka Kodu"
+                    onChange={(e) => {
+                      setBankCode(e.target.value);
+                      setBankBranchCode(''); // Banka değişince şubeyi sıfırla
+                    }}
+                    disabled={loadingBankData}
+                  >
+                    {bankList.map(bank => (
+                      <MenuItem key={bank.bankCode} value={bank.bankCode}>{bank.bankDescription}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <FormControl fullWidth>
+                  <InputLabel>Banka Şube Kodu</InputLabel>
+                  <Select
+                    value={bankBranchCode}
+                    label="Banka Şube Kodu"
+                    onChange={(e) => setBankBranchCode(e.target.value)}
+                    // Banka seçilmeden ve veri yüklenirken disabled
+                    disabled={!bankCode || loadingBankData}
+                  >
+                    {loadingBankData && bankCode && (
+                      <MenuItem disabled>Şubeler yükleniyor...</MenuItem>
+                    )}
+                    {branchList.length === 0 && bankCode && !loadingBankData && (
+                      <MenuItem disabled>Bu bankaya ait şube bulunamadı.</MenuItem>
+                    )}
+                    {branchList.map(branch => (
+                      <MenuItem key={branch.bankBranchCode} value={branch.bankBranchCode}>{branch.description}</MenuItem>
 
-            ))}
-        </Select>
-    </FormControl>
-</Grid>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Para Birimi</InputLabel>
@@ -1088,7 +1091,7 @@ return (
         return (
           <Stack spacing={2}>
             <Typography variant="subtitle2" color="primary">Senet Bilgileri</Typography>
-           <Grid container spacing={2} alignItems="flex-start">
+            <Grid container spacing={2} alignItems="flex-start">
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Para Birimi</InputLabel>
@@ -1111,7 +1114,7 @@ return (
                   inputProps={{ min: new Date().toISOString().split('T')[0] }}
                 />
               </Grid>
-   {/*            <Grid item xs={12} sm={6}>
+              {/*            <Grid item xs={12} sm={6}>
                 <TextField
                   label="Cari Hesap Kodu"
                   value={currAccCode}
@@ -1120,7 +1123,7 @@ return (
                   fullWidth
                 />
               </Grid> */}
-            {/*   <Grid item xs={12} sm={6}>
+              {/*   <Grid item xs={12} sm={6}>
                 <FormControl fullWidth required>
                   <InputLabel>Cari Hesap Tipi</InputLabel>
                   <Select value={currAccTypeCode} label="Cari Hesap Tipi" onChange={(e) => setCurrAccTypeCode(Number(e.target.value))}>
@@ -1141,14 +1144,30 @@ return (
 
   const newRemainingAmount = contract.remainingAmount - paidAmount;
 
+  // DOĞRUSU
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
   return (
-// DOĞRUSU
-<Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="lg"
+      fullWidth
+      fullScreen={isMobile}
+    >
+      <DialogTitle sx={{ px: isMobile ? 2 : 3, py: 2 }}>
         <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
           <Stack direction="row" spacing={1} alignItems="center">
+            {isMobile && (
+              <IconButton edge="start" color="inherit" onClick={onClose} aria-label="close" sx={{ mr: 1 }}>
+                <ClearIcon />
+              </IconButton>
+            )}
             <AttachMoney />
-            <span>Ödeme Evrakı Girişi</span>
+            <Typography variant={isMobile ? "subtitle1" : "h6"}>
+              Ödeme Evrakı Girişi
+            </Typography>
           </Stack>
           <Tooltip title="API Payload Görüntüle">
             <IconButton size="small" onClick={() => console.log('API Payload:', buildApiPayload())}>
@@ -1161,17 +1180,18 @@ return (
       <Tabs
         value={activeTab}
         onChange={(_, newValue) => setActiveTab(newValue)}
-        sx={{ borderBottom: 1, borderColor: 'divider', px: 3 }}
+        sx={{ borderBottom: 1, borderColor: 'divider', px: isMobile ? 2 : 3 }}
+        variant={isMobile ? "fullWidth" : "standard"}
       >
         <Tab label="Yeni Ödeme" />
         <Tab
-         label={`Ödeme Geçmişi (${paymentHistory?.paymentCount ?? 0})`}
+          label={`Geçmiş (${paymentHistory?.paymentCount ?? 0})`}
           icon={<History />}
           iconPosition="start"
         />
       </Tabs>
 
-      <DialogContent>
+      <DialogContent sx={{ px: isMobile ? 2 : 3 }}>
         {activeTab === 0 ? (
           <Stack spacing={3} sx={{ mt: 2 }}>
             {error && (
@@ -1181,11 +1201,10 @@ return (
             )}
 
             {/* Sözleşme Bilgileri */}
-            <Box sx={{ 
-                p: 2, 
-        
-                bgcolor: 'background.default', 
-                borderRadius: 1 
+            <Box sx={{
+              p: 2,
+              bgcolor: 'background.default',
+              borderRadius: 1
             }}>
               <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                 Sözleşme Bilgileri
@@ -1215,65 +1234,67 @@ return (
                   </Typography>
                 </Grid>
                 <Grid item xs={12} sm={4}>
-                 <Typography variant="body2" color="success.main">
-                   <strong>Ödenen:</strong> {formatPrice(paymentHistory?.totalPaid ?? contract.paidAmount)} {contract.currencyCode}
-                 </Typography>
+                  <Typography variant="body2" color="success.main">
+                    <strong>Ödenen:</strong> {formatPrice(paymentHistory?.totalPaid ?? contract.paidAmount)} {contract.currencyCode}
+                  </Typography>
                 </Grid>
                 <Grid item xs={12} sm={4}>
                   <Typography variant="body2" color="error.main">
-                   <strong>Kalan:</strong> {formatPrice(paymentHistory?.remainingAmount ?? contract.remainingAmount)} {contract.currencyCode}
+                    <strong>Kalan:</strong> {formatPrice(paymentHistory?.remainingAmount ?? contract.remainingAmount)} {contract.currencyCode}
                   </Typography>
                 </Grid>
               </Grid>
             </Box>
-   <Grid container spacing={2} alignItems="flex-start">
-            {/* Ödeme Tipi Seçimi */}
-            <FormControl fullWidth required margin="dense">
-              <InputLabel>Ödeme Tipi</InputLabel>
-              <Select
-                value={paymentMethod}
-                label="Ödeme Tipi"
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethodType)}
-              >
-                <MenuItem value={PaymentMethodType.Cash}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <AttachMoney />
-                    <span>Nakit </span>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value={PaymentMethodType.CreditCard}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <CreditCard />
-                    <span>Kredi Kartı </span>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value={PaymentMethodType.BankTransfer}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <AccountBalance />
-                    <span>Banka Havalesi / EFT </span>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value={PaymentMethodType.Check}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Description />
-                    <span>Çek </span>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value={PaymentMethodType.PromissoryNote}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Description />
-                    <span>Senet </span>
-                  </Stack>
-                </MenuItem>
-              </Select>
-            </FormControl>
+            <Grid container spacing={2} alignItems="flex-start">
+              {/* Ödeme Tipi Seçimi */}
+              <Grid item xs={12}>
+                <FormControl fullWidth required margin="dense">
+                  <InputLabel>Ödeme Tipi</InputLabel>
+                  <Select
+                    value={paymentMethod}
+                    label="Ödeme Tipi"
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethodType)}
+                  >
+                    <MenuItem value={PaymentMethodType.Cash}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AttachMoney />
+                        <span>Nakit </span>
+                      </Stack>
+                    </MenuItem>
+                    <MenuItem value={PaymentMethodType.CreditCard}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <CreditCard />
+                        <span>Kredi Kartı </span>
+                      </Stack>
+                    </MenuItem>
+                    <MenuItem value={PaymentMethodType.BankTransfer}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AccountBalance />
+                        <span>Banka Havalesi / EFT </span>
+                      </Stack>
+                    </MenuItem>
+                    <MenuItem value={PaymentMethodType.Check}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Description />
+                        <span>Çek </span>
+                      </Stack>
+                    </MenuItem>
+                    <MenuItem value={PaymentMethodType.PromissoryNote}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Description />
+                        <span>Senet </span>
+                      </Stack>
+                    </MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
 
-            {/* Genel Bilgiler */}
-         
+              {/* Genel Bilgiler */}
+
               <Grid item xs={12} sm={6}>
                 <TextField
                   label="Belge Numarası"
-              
+
                   value={documentNumber}
                   onChange={(e) => setDocumentNumber(e.target.value)}
                   required
@@ -1292,19 +1313,20 @@ return (
                 />
               </Grid>
 
-        <Grid item xs={12} sm={6}>
+              <Grid item xs={12} sm={6}>
                 <TextField
                   label="Ödenen Tutar"
                   type="number"
-               value={paidAmount === 0 ? '' : paidAmount}
+                  value={paidAmount === 0 ? '' : paidAmount}
                   onChange={(e) => {
-    const value = e.target.value;
-    if (value === '') {
-      setPaidAmount(0); // Input boşsa, state'i arka planda 0 olarak tut.
-    } else {
-      // Sayıya çevir ve state'e ayarla.
-      setPaidAmount(parseFloat(value) || 0);
-    }}}
+                    const value = e.target.value;
+                    if (value === '') {
+                      setPaidAmount(0); // Input boşsa, state'i arka planda 0 olarak tut.
+                    } else {
+                      // Sayıya çevir ve state'e ayarla.
+                      setPaidAmount(parseFloat(value) || 0);
+                    }
+                  }}
                   required
                   fullWidth
                   inputProps={{
@@ -1415,39 +1437,40 @@ return (
               </AccordionDetails>
             </Accordion>
           </Stack>
-  ) : (
-        // ÖDEME GEÇMİŞİ TAB (Güncellendi)
-        <Box sx={{ mt: 2 }}>
-          {loadingHistory ? (
-            <Box display="flex" justifyContent="center" p={3}>
-              <CircularProgress />
-            </Box>
-          ) : paymentHistory && paymentHistory.payments.length > 0 ? (
-            <PaymentHistoryList 
-              history={paymentHistory}
-              currencyCode={contract.currencyCode}
-              onUpdate={loadPaymentHistory} // Silme/güncelleme sonrası listeyi yenilemek için
-            />
-          ) : (
-            <Alert severity="info">
-              Bu sözleşme için henüz ödeme kaydı bulunmamaktadır.
-            </Alert>
-          )}
-        </Box>
-      )}
-    </DialogContent>
+        ) : (
+          // ÖDEME GEÇMİŞİ TAB (Güncellendi)
+          <Box sx={{ mt: 2 }}>
+            {loadingHistory ? (
+              <Box display="flex" justifyContent="center" p={3}>
+                <CircularProgress />
+              </Box>
+            ) : paymentHistory && paymentHistory.payments.length > 0 ? (
+              <PaymentHistoryList
+                history={paymentHistory}
+                currencyCode={contract.currencyCode}
+                onUpdate={loadPaymentHistory} // Silme/güncelleme sonrası listeyi yenilemek için
+              />
+            ) : (
+              <Alert severity="info">
+                Bu sözleşme için henüz ödeme kaydı bulunmamaktadır.
+              </Alert>
+            )}
+          </Box>
+        )}
+      </DialogContent>
 
-      <DialogActions sx={{ px: 3, py: 2 }}>
-   <Button onClick={onClose} disabled={loading}>
-  İptal
-</Button>
+      <DialogActions sx={{ px: isMobile ? 2 : 3, py: 2 }}>
+        <Button onClick={onClose} disabled={loading}>
+          İptal
+        </Button>
         {activeTab === 0 && (
           <Button
             onClick={handleSubmit}
             variant="contained"
             color="success"
             startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <AttachMoney />}
-           disabled={loading || !documentNumber.trim() || actualPaidAmount <= 0}
+            disabled={loading || !documentNumber.trim() || actualPaidAmount <= 0}
+            fullWidth={isMobile}
           >
             {loading ? 'Kaydediliyor...' : 'Ödemeyi Kaydet'}
           </Button>

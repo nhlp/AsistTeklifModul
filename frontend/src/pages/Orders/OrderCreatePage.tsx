@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../api/apiClient';
+import { contractApi } from '../../api/contractApi';
 import './OrderCreatePage.css';
 
 // ==================== INTERFACES (Aynen korundu) ====================
@@ -68,7 +69,10 @@ const TAX_RATES: Record<string, number> = { '1': 20, '2': 20, '4': 0 };
 const OrderCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const contractIdParam = searchParams.get('contractId');
   const isEditMode = Boolean(id);
+  const isContractModeInit = useRef(false);
 
   // ==================== STATE ====================
   const [orderType, setOrderType] = useState<'normal' | 'contract'>('normal');
@@ -198,7 +202,69 @@ const OrderCreatePage: React.FC = () => {
         setLoadingCustomer(false);
       }
     }, 500);
+
   }, [customerSearch]); // orderType dependency kaldırıldı çünkü her iki modda da aynı API
+
+  // ==================== CONTRACT INIT LOGIC ====================
+  useEffect(() => {
+    if (contractIdParam && !isContractModeInit.current && !isEditMode) {
+      isContractModeInit.current = true;
+      setOrderType('contract');
+
+      const initContractOrder = async () => {
+        try {
+          const contractDetail = await contractApi.getById(contractIdParam);
+          if (!contractDetail?.customerCode) return;
+
+          // Müşteriyi bul
+          const res = await api.get('/api/CustomerSearch/hybrid', {
+            params: { search: contractDetail.customerCode }
+          });
+          const customers = res.data.customers || res.data || [];
+          const customerData = customers.find((c: any) => c.currAccCode === contractDetail.customerCode) || customers[0];
+
+          if (customerData) {
+            const customer: Customer = {
+              id: customerData.currAccCode || customerData.id,
+              currAccCode: customerData.currAccCode,
+              currAccDescription: customerData.currAccDescription,
+              creditLimit: customerData.creditLimit || 0,
+              customerType: customerData.customerType || 0,
+              isProspect: customerData.isProspect,
+              prospectCode: customerData.prospectCode
+            };
+            await handleSelectCustomer(customer);
+
+            // MANULLY FETCH CONTRACTS (State update batching workaround)
+            // handleSelectCustomer sees stale orderType ('normal') here, so we fetch contracts manually.
+            try {
+              setLoadingContracts(true);
+              const contractRes = await api.get(`/api/StoreOrders/contracts/${customer.currAccCode}`);
+              setActiveContracts(contractRes.data);
+            } catch (e) {
+              console.error("Auto-fetch contracts error:", e);
+            } finally {
+              setLoadingContracts(false);
+            }
+          }
+        } catch (error) {
+          console.error("Contract init error:", error);
+          setError("Sözleşme bilgileri yüklenirken hata oluştu.");
+        }
+      };
+      initContractOrder();
+    }
+  }, [contractIdParam, isEditMode]);
+
+  // Contract seçimi: ActiveContracts yüklendikten sonra
+  useEffect(() => {
+    if (contractIdParam && activeContracts.length > 0 && !selectedContract) {
+      const target = activeContracts.find(c => c.id === contractIdParam);
+      if (target) {
+        setSelectedContract(target);
+      }
+    }
+  }, [activeContracts, contractIdParam, selectedContract]);
 
   // ==================== SELECT CUSTOMER ====================
   const handleSelectCustomer = async (customer: Customer) => {
@@ -475,7 +541,7 @@ const OrderCreatePage: React.FC = () => {
               {orderType === 'contract' && (
                 <div className="form-group">
                   <label className="form-label">📄 Sözleşme {loadingContracts && <span className="spinner"></span>}</label>
-                  <select className="form-select" onChange={(e) => {
+                  <select className="form-select" value={selectedContract?.id || ''} onChange={(e) => {
                     const c = activeContracts.find(ac => ac.id === e.target.value) || null;
                     setSelectedContract(c); setOrderLines([]); setProductSearch('');
                   }} disabled={loadingContracts || activeContracts.length === 0}>

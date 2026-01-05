@@ -70,6 +70,9 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
     const canApproveManager = usePermission("Permissions.Quotes.ApproveManager");
     const canApproveOwner = usePermission("Permissions.Quotes.ApproveOwner");
 
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
     if (!quote) return null;
 
     const paymentMethod = (quote.paymentPlan && quote.paymentPlan.length > 0)
@@ -154,10 +157,11 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
             onClose={onClose}
             maxWidth="xl"
             fullWidth
+            fullScreen={isMobile}
             PaperProps={{
                 sx: {
-                    minHeight: '90vh',
-                    maxHeight: '90vh'
+                    minHeight: isMobile ? '100vh' : '90vh',
+                    maxHeight: isMobile ? '100vh' : '90vh'
                 }
             }}
         >
@@ -168,9 +172,10 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                 bgcolor: 'background.paper',
                 color: 'text.primary',
                 borderBottom: 1,
-                borderColor: 'divider'
+                borderColor: 'divider',
+                pr: isMobile ? 6 : 2
             }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <Assignment fontSize="large" color="primary" />
                         <Box>
@@ -182,7 +187,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                             </Typography>
                         </Box>
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: isMobile ? 1 : 0 }}>
                         <QuoteStatusChip status={quote.status} size="medium" />
                         {quote.isConvertedToContract && (
                             <Chip
@@ -192,6 +197,20 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                 size="medium"
                                 sx={{ fontWeight: 'bold' }}
                             />
+                        )}
+                        {isMobile && (
+                            <IconButton
+                                aria-label="close"
+                                onClick={onClose}
+                                sx={{
+                                    position: 'absolute',
+                                    right: 8,
+                                    top: 8,
+                                    color: (theme) => theme.palette.grey[500],
+                                }}
+                            >
+                                <CloseIcon />
+                            </IconButton>
                         )}
                     </Box>
                 </Box>
@@ -203,17 +222,18 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                         <CircularProgress size={60} />
                     </Box>
                 ) : (
-                    <Grid container spacing={0} sx={{ height: '100%' }}>
+                    <Grid container spacing={0} sx={{ height: isMobile ? 'auto' : '100%' }}>
 
                         {/* 2. SOL PANEL (Dark Mode Uyumlu Arka Plan) */}
                         <Grid item xs={12} md={4} sx={{
-                            borderRight: 1,
+                            borderRight: isMobile ? 0 : 1,
+                            borderBottom: isMobile ? 1 : 0,
                             borderColor: 'divider',
                             // ✨ Dark Mode uyumu: background.default kullan
                             bgcolor: 'background.default',
-                            overflowY: 'auto'
+                            overflowY: 'auto' // Mobile already handled by page scroll if height is auto
                         }}>
-                            <Box sx={{ p: 3 }}>
+                            <Box sx={{ p: isMobile ? 2 : 3 }}>
                                 {/* Müşteri */}
                                 <Card sx={{ mb: 2, boxShadow: 2 }}>
                                     <CardContent>
@@ -348,7 +368,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
 
                         {/* 3. SAĞ PANEL */}
                         <Grid item xs={12} md={8} sx={{ overflowY: 'auto' }}>
-                            <Box sx={{ p: 3 }}>
+                            <Box sx={{ p: isMobile ? 2 : 3 }}>
                                 {/* Teklif Satırları */}
                                 <Card sx={{ mb: 2, boxShadow: 3 }}>
                                     <CardContent>
@@ -439,7 +459,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
 
                                 {/* 4. FİNANSAL ÖZET (Sadeleştirilmiş ve Dark Mode Uyumlu) */}
                                 <Card sx={{ mb: 2, boxShadow: 3, bgcolor: 'background.paper' }}>
-                                    <CardContent sx={{ p: 3 }}>
+                                    <CardContent sx={{ p: isMobile ? 2 : 3 }}>
                                         <Typography variant="h6" fontWeight="bold" gutterBottom color="text.primary" sx={{ mb: 2 }}>
                                             💰 FİNANSAL ÖZET
                                         </Typography>
@@ -486,10 +506,10 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                                 bgcolor: 'primary.dark', // Başlık renginin koyu tonunu kullanıyoruz
                                                 borderRadius: 1
                                             }}>
-                                                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white' }}>
+                                                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white', fontSize: isMobile ? '1.2rem' : '1.5rem' }}>
                                                     GENEL TOPLAM
                                                 </Typography>
-                                                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white' }}>
+                                                <Typography variant="h5" fontWeight="bold" sx={{ color: 'white', fontSize: isMobile ? '1.2rem' : '1.5rem' }}>
                                                     {formatPrice(quote.totalAmount)} {quote.currencyCode}
                                                 </Typography>
                                             </Box>
@@ -558,19 +578,22 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                 bgcolor: 'background.default',
                 borderTop: 1,
                 borderColor: 'divider',
-                justifyContent: 'space-between'
+                flexDirection: isMobile ? 'column-reverse' : 'row',
+                justifyContent: isMobile ? 'stretch' : 'space-between',
+                gap: isMobile ? 2 : 0
             }}>
-                <Box>
+                <Box sx={{ width: isMobile ? '100%' : 'auto' }}>
                     <Button
                         onClick={onClose}
                         variant="outlined"
-                        size="large"
+                        size={isMobile ? "medium" : "large"}
+                        fullWidth={isMobile}
                     >
                         ❌ Kapat
                     </Button>
                 </Box>
 
-                <Stack direction="row" spacing={2}>
+                <Stack direction={isMobile ? "column" : "row"} spacing={2} sx={{ width: isMobile ? '100%' : 'auto' }}>
                     {quote.status === QuoteStatus.Draft && (
                         <Button
                             variant="outlined"
@@ -579,7 +602,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                 navigate(`/quotes/edit/${quote.id}`);
                                 onClose();
                             }}
-                            size="large"
+                            size={isMobile ? "medium" : "large"}
+                            fullWidth={isMobile}
                         >
                             Düzenle
                         </Button>
@@ -589,7 +613,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                         variant="outlined"
                         startIcon={<EmailIcon />}
                         onClick={() => onSendEmail(quote.id)}
-                        size="large"
+                        size={isMobile ? "medium" : "large"}
+                        fullWidth={isMobile}
                     >
                         Email Gönder
                     </Button>
@@ -602,7 +627,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                             startIcon={<SendIcon />}
                             onClick={handleSendForApproval}
                             disabled={loading}
-                            size="large"
+                            size={isMobile ? "medium" : "large"}
+                            fullWidth={isMobile}
                         >
                             Onaya Gönder
                         </Button>
@@ -619,7 +645,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     startIcon={<RejectIcon />}
                                     onClick={handleReject}
                                     disabled={loading}
-                                    size="large"
+                                    size={isMobile ? "medium" : "large"}
+                                    fullWidth={isMobile}
                                 >
                                     Reddet
                                 </Button>
@@ -630,7 +657,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     startIcon={<ApproveIcon />}
                                     onClick={handleApprove}
                                     disabled={loading}
-                                    size="large"
+                                    size={isMobile ? "medium" : "large"}
+                                    fullWidth={isMobile}
                                 >
                                     Satış Müdürü Onayla
                                 </Button>
@@ -655,7 +683,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     startIcon={<RejectIcon />}
                                     onClick={handleReject}
                                     disabled={loading}
-                                    size="large"
+                                    size={isMobile ? "medium" : "large"}
+                                    fullWidth={isMobile}
                                 >
                                     Reddet
                                 </Button>
@@ -666,7 +695,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     startIcon={<ApproveIcon />}
                                     onClick={handleApprove}
                                     disabled={loading}
-                                    size="large"
+                                    size={isMobile ? "medium" : "large"}
+                                    fullWidth={isMobile}
                                 >
                                     İşletme Sahibi Onayla
                                 </Button>
@@ -688,7 +718,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                             color="primary"
                             startIcon={<ContractIcon />}
                             onClick={() => onConvertToContract(quote.id)}
-                            size="large"
+                            size={isMobile ? "medium" : "large"}
+                            fullWidth={isMobile}
                         >
                             Sözleşmeye Çevir
                         </Button>

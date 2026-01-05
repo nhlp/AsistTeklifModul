@@ -376,53 +376,61 @@ export default function ContractListPage() {
 
             {/* Filtreler */}
             <Paper sx={{ p: 2, mb: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <TextField
-                        placeholder="Sözleşme no, teklif no, müşteri..."
-                        value={searchTerm}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon />
-                                </InputAdornment>
-                            ),
-                            endAdornment: searchTerm && (
-                                <InputAdornment position="end">
-                                    <IconButton size="small" onClick={() => setSearchTerm('')}>
-                                        <ClearIcon />
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ flexGrow: 1, mr: 2 }}
-                    />
+                <Grid container spacing={2} alignItems="center">
+                    <Grid item xs={12} md={6}>
+                        <TextField
+                            placeholder="Sözleşme no, teklif no, müşteri..."
+                            value={searchTerm}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+                            fullWidth
+                            size="small"
+                            InputProps={{
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <SearchIcon />
+                                    </InputAdornment>
+                                ),
+                                endAdornment: searchTerm && (
+                                    <InputAdornment position="end">
+                                        <IconButton size="small" onClick={() => setSearchTerm('')}>
+                                            <ClearIcon />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            }}
+                        />
+                    </Grid>
 
-                    <Button
-                        variant="outlined"
-                        startIcon={<FilterIcon />}
-                        endIcon={filtersExpanded ? <ExpandLess /> : <ExpandMore />}
-                        onClick={() => setFiltersExpanded(!filtersExpanded)}
-                        sx={{ mr: 1 }}
-                    >
-                        Filtreler
-                        {(statusFilter !== 'all' || paymentFilter !== 'all' || orderFilter !== 'all') && (
-                            <Badge color="primary" variant="dot" sx={{ ml: 1 }} />
-                        )}
-                    </Button>
-
-                    {(searchTerm || statusFilter !== 'all' || paymentFilter !== 'all' || orderFilter !== 'all') && (
+                    <Grid item xs={6} md={3}>
                         <Button
                             variant="outlined"
-                            color="error"
-                            size="small"
-                            onClick={clearAllFilters}
-                            startIcon={<ClearIcon />}
+                            startIcon={<FilterIcon />}
+                            endIcon={filtersExpanded ? <ExpandLess /> : <ExpandMore />}
+                            onClick={() => setFiltersExpanded(!filtersExpanded)}
+                            fullWidth
                         >
-                            Temizle
+                            Filtreler
+                            {(statusFilter !== 'all' || paymentFilter !== 'all' || orderFilter !== 'all') && (
+                                <Badge color="primary" variant="dot" sx={{ ml: 1 }} />
+                            )}
                         </Button>
+                    </Grid>
+
+                    {(searchTerm || statusFilter !== 'all' || paymentFilter !== 'all' || orderFilter !== 'all') && (
+                        <Grid item xs={6} md={3}>
+                            <Button
+                                variant="outlined"
+                                color="error"
+                                size="small"
+                                onClick={clearAllFilters}
+                                startIcon={<ClearIcon />}
+                                fullWidth
+                            >
+                                Temizle
+                            </Button>
+                        </Grid>
                     )}
-                </Box>
+                </Grid>
 
                 <Collapse in={filtersExpanded}>
                     <Divider sx={{ mb: 2 }} />

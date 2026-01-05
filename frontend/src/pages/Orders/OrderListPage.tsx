@@ -1069,16 +1069,17 @@ export default function OrderListPage() {
         fullWidth
         PaperProps={{
           sx: {
-            minHeight: '90vh',
-            maxHeight: '90vh'
+            minHeight: isMobile ? '100vh' : '90vh',
+            maxHeight: isMobile ? '100vh' : '90vh'
           }
         }}
       >
         <DialogTitle sx={{
           pb: 1, bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.primary.main,
-          color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+          color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white',
+          pr: isMobile ? 6 : 2
         }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Assignment fontSize="large" />
               <Box>
@@ -1091,7 +1092,7 @@ export default function OrderListPage() {
               </Box>
             </Box>
             {selectedOrder && (
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: isMobile ? 1 : 0 }}>
                 <Chip
                   label={getStatusText(selectedOrder.status)}
                   color={getStatusColor(selectedOrder.status)}
@@ -1125,6 +1126,20 @@ export default function OrderListPage() {
                     }}
                   />
                 )}
+                {isMobile && (
+                  <IconButton
+                    aria-label="close"
+                    onClick={() => setViewModalOpen(false)}
+                    sx={{
+                      position: 'absolute',
+                      right: 8,
+                      top: 8,
+                      color: 'inherit',
+                    }}
+                  >
+                    <ClearIcon />
+                  </IconButton>
+                )}
               </Box>
             )}
           </Box>
@@ -1137,15 +1152,16 @@ export default function OrderListPage() {
               <Typography sx={{ ml: 2 }} variant="h6">Yükleniyor...</Typography>
             </Box>
           ) : selectedOrder && (
-            <Grid container spacing={0} sx={{ height: '100%' }}>
+            <Grid container spacing={0} sx={{ height: isMobile ? 'auto' : '100%' }}>
               {/* SOL PANEL - Genel Bilgiler */}
               <Grid item xs={12} md={4} sx={{
-                borderRight: 1,
+                borderRight: isMobile ? 0 : 1,
+                borderBottom: isMobile ? 1 : 0,
                 borderColor: 'divider',
                 // Önceden: bgcolor: 'grey.50' 
                 bgcolor: (theme) => theme.palette.background.default // Dark mode'da koyu, Light mode'da açık olur
               }}>
-                <Box sx={{ p: 3 }}>
+                <Box sx={{ p: isMobile ? 2 : 3 }}>
                   {/* Müşteri Bilgileri */}
                   <Card sx={{ mb: 2, boxShadow: 2 }}>
                     <CardContent>
@@ -1372,7 +1388,7 @@ export default function OrderListPage() {
 
               {/* SAĞ PANEL - Ürünler ve Tutarlar */}
               <Grid item xs={12} md={8}>
-                <Box sx={{ p: 3 }}>
+                <Box sx={{ p: isMobile ? 2 : 3 }}>
                   {/* Sipariş Satırları */}
                   <Card sx={{ mb: 3, boxShadow: 3 }}>
                     <CardContent>
@@ -1612,19 +1628,22 @@ export default function OrderListPage() {
           p: 2,
           // Önceden: bgcolor: 'grey.50' 
           bgcolor: (theme) => theme.palette.background.default,
-          justifyContent: 'space-between'
+          flexDirection: isMobile ? 'column-reverse' : 'row',
+          justifyContent: isMobile ? 'stretch' : 'space-between',
+          gap: isMobile ? 2 : 0
         }}>
-          <Box>
+          <Box sx={{ width: isMobile ? '100%' : 'auto' }}>
             <Button
               onClick={() => setViewModalOpen(false)}
               variant="outlined"
-              size="large"
+              size={isMobile ? "medium" : "large"}
+              fullWidth={isMobile}
             >
               ❌ Kapat
             </Button>
           </Box>
 
-          <Stack direction="row" spacing={2}>
+          <Stack direction={isMobile ? "column" : "row"} spacing={2} sx={{ width: isMobile ? '100%' : 'auto' }}>
             {selectedOrder && (selectedOrder.status === 0 || selectedOrder.status === 1) && (
               <PermissionGuard permission="Permissions.Orders.Edit">
                 <>
@@ -1638,7 +1657,8 @@ export default function OrderListPage() {
                       setDeleteDialogOpen(true);
                       setViewModalOpen(false);
                     }}
-                    size="large"
+                    size={isMobile ? "medium" : "large"}
+                    fullWidth={isMobile}
                   >
                     Sil
                   </Button>
@@ -1649,7 +1669,8 @@ export default function OrderListPage() {
                       navigate(`/orders/edit/${selectedOrder.id}`);
                       setViewModalOpen(false);
                     }}
-                    size="large"
+                    size={isMobile ? "medium" : "large"}
+                    fullWidth={isMobile}
                   >
                     Düzenle
                   </Button>
@@ -1665,7 +1686,8 @@ export default function OrderListPage() {
                     variant="outlined"
                     startIcon={<RejectIcon />}
                     onClick={() => handleReject(selectedOrder.id)}
-                    size="large"
+                    size={isMobile ? "medium" : "large"}
+                    fullWidth={isMobile}
                   >
                     Reddet
                   </Button>
@@ -1703,7 +1725,8 @@ export default function OrderListPage() {
                         });
                       }
                     }}
-                    size="large"
+                    size={isMobile ? "medium" : "large"}
+                    fullWidth={isMobile}
                     sx={{ minWidth: '220px' }}
                   >
                     Onayla & Nebim'e Gönder
@@ -1720,7 +1743,8 @@ export default function OrderListPage() {
                   color="primary"
                   startIcon={<Business />}
                   onClick={() => handleSyncToNebim(selectedOrder.id)}
-                  size="large"
+                  size={isMobile ? "medium" : "large"}
+                  fullWidth={isMobile}
                 >
                   Nebim'e Gönder
                 </Button>
