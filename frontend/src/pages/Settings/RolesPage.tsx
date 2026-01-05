@@ -26,10 +26,11 @@ export default function RolesPage() {
     const [roles, setRoles] = useState<RoleDto[]>([]);
     const [allPermissions, setAllPermissions] = useState<string[]>([]);
     const [open, setOpen] = useState(false);
-    
+
     const [editingRole, setEditingRole] = useState<RoleDto | null>(null);
     const [roleName, setRoleName] = useState('');
     const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+    const [expandedRoleIds, setExpandedRoleIds] = useState<string[]>([]);
 
     useEffect(() => {
         fetchData();
@@ -90,8 +91,14 @@ export default function RolesPage() {
     };
 
     const togglePermission = (perm: string) => {
-        setSelectedPerms(prev => 
+        setSelectedPerms(prev =>
             prev.includes(perm) ? prev.filter(p => p !== perm) : [...prev, perm]
+        );
+    };
+
+    const toggleExpand = (roleId: string) => {
+        setExpandedRoleIds(prev =>
+            prev.includes(roleId) ? prev.filter(id => id !== roleId) : [...prev, roleId]
         );
     };
 
@@ -107,37 +114,52 @@ export default function RolesPage() {
             </Stack>
 
             <Grid container spacing={3}>
-                {roles.map((role) => (
-                    <Grid item xs={12} md={6} lg={4} key={role.id}>
-                        <Card elevation={3} sx={{ borderRadius: 3, height: '100%' }}>
-                            <CardContent>
-                                <Stack direction="row" alignItems="center" spacing={1} mb={2}>
-                                    <SecurityIcon color="primary" />
-                                    <Typography variant="h6">{role.name}</Typography>
-                                </Stack>
-                                <Divider sx={{ mb: 2 }} />
-                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
-                                    {role.permissions.length > 0 ? (
-                                        role.permissions.slice(0, 5).map(p => (
-                                            <Chip key={p} label={p.split('.').pop()} size="small" variant="outlined" />
-                                        ))
-                                    ) : (
-                                        <Typography variant="caption" color="text.secondary">Yetki yok</Typography>
-                                    )}
-                                    {role.permissions.length > 5 && (
-                                        <Chip label={`+${role.permissions.length - 5}`} size="small" color="primary" />
-                                    )}
-                                </Box>
-                                <Stack direction="row" justifyContent="flex-end" spacing={1}>
-                                    <IconButton size="small" onClick={() => handleOpen(role)}><EditIcon /></IconButton>
-                                    {role.name !== 'Admin' && (
-                                        <IconButton size="small" color="error" onClick={() => handleDelete(role.id)}><DeleteIcon /></IconButton>
-                                    )}
-                                </Stack>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                ))}
+                {roles.map((role) => {
+                    const isExpanded = expandedRoleIds.includes(role.id);
+                    const visiblePerms = isExpanded ? role.permissions : role.permissions.slice(0, 5);
+                    const remainingCount = role.permissions.length - 5;
+
+                    return (
+                        <Grid item xs={12} md={6} lg={4} key={role.id}>
+                            <Card elevation={3} sx={{ borderRadius: 3, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                                <CardContent sx={{ flexGrow: 1 }}>
+                                    <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+                                        <SecurityIcon color="primary" />
+                                        <Typography variant="h6">{role.name}</Typography>
+                                    </Stack>
+                                    <Divider sx={{ mb: 2 }} />
+                                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
+                                        {visiblePerms.length > 0 ? (
+                                            visiblePerms.map(p => (
+                                                <Chip key={p} label={p.split('.').pop()} size="small" variant="outlined" />
+                                            ))
+                                        ) : (
+                                            <Typography variant="caption" color="text.secondary">Yetki yok</Typography>
+                                        )}
+
+                                        {role.permissions.length > 5 && (
+                                            <Chip
+                                                label={isExpanded ? "Daha az" : `+${remainingCount} daha`}
+                                                size="small"
+                                                color="primary"
+                                                onClick={() => toggleExpand(role.id)}
+                                                sx={{ cursor: 'pointer', fontWeight: 'bold' }}
+                                            />
+                                        )}
+                                    </Box>
+                                </CardContent>
+                                <CardContent sx={{ pt: 0 }}>
+                                    <Stack direction="row" justifyContent="flex-end" spacing={1}>
+                                        <IconButton size="small" onClick={() => handleOpen(role)}><EditIcon /></IconButton>
+                                        {role.name !== 'Admin' && (
+                                            <IconButton size="small" color="error" onClick={() => handleDelete(role.id)}><DeleteIcon /></IconButton>
+                                        )}
+                                    </Stack>
+                                </CardContent>
+                            </Card>
+                        </Grid>
+                    );
+                })}
             </Grid>
 
             {/* Dialog */}
@@ -163,30 +185,30 @@ export default function RolesPage() {
                                         {group.toUpperCase()}
                                     </Typography>
                                     <Stack>
-                                  
-{groupedPermissions[group].map(perm => (
-    <FormControlLabel
-        key={perm}
-        control={
-            <Checkbox 
-                checked={selectedPerms.includes(perm)}
-                onChange={() => togglePermission(perm)}
-                size="small"
-            />
-        }
-        label={
-            <Box>
-                <Typography variant="body2" fontWeight="500">
-                    {getPermissionLabel(perm)} {/* Türkçe İsim */}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                    {getPermissionDesc(perm)} {/* Açıklama */}
-                </Typography>
-            </Box>
-        }
-        sx={{ alignItems: 'flex-start', mb: 1 }} // Hizalama ayarı
-    />
-))}
+
+                                        {groupedPermissions[group].map(perm => (
+                                            <FormControlLabel
+                                                key={perm}
+                                                control={
+                                                    <Checkbox
+                                                        checked={selectedPerms.includes(perm)}
+                                                        onChange={() => togglePermission(perm)}
+                                                        size="small"
+                                                    />
+                                                }
+                                                label={
+                                                    <Box>
+                                                        <Typography variant="body2" fontWeight="500">
+                                                            {getPermissionLabel(perm)} {/* Türkçe İsim */}
+                                                        </Typography>
+                                                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                                            {getPermissionDesc(perm)} {/* Açıklama */}
+                                                        </Typography>
+                                                    </Box>
+                                                }
+                                                sx={{ alignItems: 'flex-start', mb: 1 }} // Hizalama ayarı
+                                            />
+                                        ))}
                                     </Stack>
                                 </Paper>
                             </Grid>

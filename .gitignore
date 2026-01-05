@@ -71,3 +71,5 @@ artifacts/
 # ==== Proje özel (opsiyonel) ====
 frontend_eski/
 # Eğer bu klasörü repoda tutmak istersen yukarıdaki satırı sil.
+
+publish_iis/
