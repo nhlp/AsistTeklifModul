@@ -7,7 +7,7 @@ import {
   Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
   DialogContent, DialogActions, Divider, Tooltip, Stack, List, ListItem,
   ListItemText, FormControl, InputLabel, Select, Card, CardContent, Grid,
-  Collapse, Badge, Checkbox, Snackbar, useTheme, useMediaQuery
+  Collapse, Badge, Snackbar, useTheme, useMediaQuery
 } from '@mui/material';
 import {
   Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon, Search as SearchIcon,
@@ -18,6 +18,8 @@ import {
   Assignment, Warning, Sync as SyncIcon, FilterList as FilterIcon, TableChart as TableIcon,
   Business,
 } from '@mui/icons-material';
+import { useDebounce } from '../../hooks/useDebounce';
+import { exportToCSV, printTable } from '../../utils/exportHelper';
 import api from '../../api/apiClient';
 import { PermissionGuard } from '../../auth/PermissionGuard';
 
@@ -110,100 +112,26 @@ const getStatusColor = (status: number) => {
 };
 
 const formatDate = (dateString: string): string => {
-  return new Date(dateString).toLocaleDateString('tr-TR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  if (!dateString) return '-';
+  const date = new Date(dateString);
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const year = date.getFullYear();
+  const hour = date.getHours().toString().padStart(2, '0');
+  const minute = date.getMinutes().toString().padStart(2, '0');
+  return `${day}.${month}.${year} ${hour}:${minute}`;
 };
 
-const exportToCSV = (orders: Order[], filename: string = 'siparisler.csv') => {
-  const headers = ['Sipariş No', 'Müşteri Kodu', 'Müşteri Adı', 'Tarih', 'Tutar', 'Para Birimi', 'Durum', 'Nebim'];
-  const csvContent = [
-    headers.join(','),
-    ...orders.map(order => [
-      order.orderNumber || 'Bekliyor',
-      order.customerCode,
-      `"${order.customerName}"`,
-      formatDate(order.orderDate),
-      order.totalAmount.toFixed(2),
-      order.currencyCode,
-      getStatusText(order.status),
-      order.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor'
-    ].join(','))
-  ].join('\n');
-
-  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = filename;
-  link.click();
-};
-
-const printTable = (orders: Order[]) => {
-  const printContent = `
-        <html>
-        <head>
-            <title>Sipariş Listesi</title>
-            <style>
-                body { font-family: Arial, sans-serif; font-size: 12px; }
-                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
-                th { background-color: #f5f5f5; font-weight: bold; }
-                .header { text-align: center; margin-bottom: 20px; }
-                .summary { background-color: #f9f9f9; padding: 10px; margin-bottom: 20px; }
-            </style>
-        </head>
-        <body>
-            <div class="header">
-                <h1>Sipariş Listesi</h1>
-                <p>Tarih: ${new Date().toLocaleDateString('tr-TR')}</p>
-                <p>Toplam: ${orders.length} sipariş</p>
-            </div>
-            <div class="summary">
-                <strong>Özet:</strong>
-                Beklemede: ${orders.filter(o => o.status === 1).length}, 
-                Onaylandı: ${orders.filter(o => o.status === 2).length}, 
-                İşleniyor: ${orders.filter(o => o.status === 3).length},
-                Nebim'e Gönderilmemiş: ${orders.filter(o => !o.isSyncedWithNebim && o.status === 2).length}
-            </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Sipariş No</th>
-                        <th>Müşteri</th>
-                        <th>Tarih</th>
-                        <th>Tutar</th>
-                        <th>Durum</th>
-                        <th>Nebim</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${orders.map(order => `
-                        <tr>
-                            <td>${order.orderNumber || 'Bekliyor'}</td>
-                            <td>${order.customerCode} - ${order.customerName}</td>
-                            <td>${formatDate(order.orderDate)}</td>
-                            <td>${order.totalAmount.toFixed(2)} ${order.currencyCode}</td>
-                            <td>${getStatusText(order.status)}</td>
-                            <td>${order.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor'}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-        </body>
-        </html>
-    `;
-
-  const printWindow = window.open('', '_blank');
-  if (printWindow) {
-    printWindow.document.write(printContent);
-    printWindow.document.close();
-    printWindow.print();
-  }
-};
+// Column definitions
+const getOrderColumns = () => [
+  { header: 'Sipariş No', accessor: (o: Order) => o.orderNumber || 'Bekliyor' },
+  { header: 'Müşteri Kodu', accessor: (o: Order) => o.customerCode },
+  { header: 'Müşteri Adı', accessor: (o: Order) => o.customerName },
+  { header: 'İşlem Tarihi', accessor: (o: Order) => formatDate(o.createdAt) },
+  { header: 'Tutar', accessor: (o: Order) => `${o.totalAmount.toFixed(2)} ${o.currencyCode}`, align: 'right' as const },
+  { header: 'Durum', accessor: (o: Order) => getStatusText(o.status) },
+  { header: 'Nebim', accessor: (o: Order) => o.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor' }
+];
 
 export default function OrderListPage() {
   const navigate = useNavigate();
@@ -231,6 +159,7 @@ export default function OrderListPage() {
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [statusFilter, setStatusFilter] = useState<number | 'all'>('all');
   const [syncFilter, setSyncFilter] = useState<'all' | 'synced' | 'unsynced'>('all');
   const [sortField, setSortField] = useState<'date' | 'amount' | 'status'>('date');
@@ -243,7 +172,6 @@ export default function OrderListPage() {
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
-  const [selectedRows, setSelectedRows] = useState<string[]>([]);
 
   // İstatistikler
   const stats = useMemo(() => {
@@ -258,9 +186,18 @@ export default function OrderListPage() {
     return { total, draft, pending, approved, processing, shipped, unsyncedApproved };
   }, [orders]);
 
+  // --- SERVER SIDE STATE ---
+  const [totalCount, setTotalCount] = useState(0);
+
+  // Etkili Filters (Arama ve filtreleme değiştiğinde sayfa 1'e dönmeli)
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearchTerm, statusFilter, syncFilter, sortField, sortOrder]);
+
+  // Veri Yükleme
   useEffect(() => {
     loadOrders();
-  }, []);
+  }, [page, rowsPerPage, debouncedSearchTerm, statusFilter, syncFilter, sortField, sortOrder]);
 
   const loadOrders = async () => {
     try {
@@ -269,12 +206,17 @@ export default function OrderListPage() {
 
       const response = await api.get('/api/Orders/search', {
         params: {
-          skip: 0,
-          take: 1000
+          searchTerm: debouncedSearchTerm,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          isSyncedWithNebim: syncFilter === 'all' ? undefined : (syncFilter === 'synced' ? true : false),
+          skip: (page - 1) * rowsPerPage,
+          take: rowsPerPage
         }
       });
 
       setOrders(response.data.orders || []);
+      setTotalCount(response.data.totalCount || 0);
+
     } catch (err: any) {
       console.error('API hatası:', err);
       setError(`Siparişler yüklenemedi: ${err.response?.data?.message || err.message}`);
@@ -374,7 +316,12 @@ export default function OrderListPage() {
         severity: 'success'
       });
 
-      setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
+      if (orders.length === 1 && page > 1) {
+        setPage(prev => prev - 1);
+      } else {
+        loadOrders();
+      }
+
       setDeleteDialogOpen(false);
       setOrderToDelete(null);
     } catch (err: any) {
@@ -414,50 +361,11 @@ export default function OrderListPage() {
     }
   };
 
-  // Filtreleme ve sıralama
-  const filteredAndSortedOrders = useMemo(() => {
-    let filtered = orders.filter(order => {
-      const matchesSearch = searchTerm === '' ||
-        order.orderNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.customerCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.customerName.toLowerCase().includes(searchTerm.toLowerCase());
+  // Client-side filtering REMOVED
+  // Server-side data used directly
+  const paginatedOrders = orders;
 
-      const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-
-      const matchesSync = syncFilter === 'all' ||
-        (syncFilter === 'synced' && order.isSyncedWithNebim) ||
-        (syncFilter === 'unsynced' && !order.isSyncedWithNebim);
-
-      return matchesSearch && matchesStatus && matchesSync;
-    });
-
-    filtered.sort((a, b) => {
-      let comparison = 0;
-
-      switch (sortField) {
-        case 'date':
-          comparison = new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime();
-          break;
-        case 'amount':
-          comparison = a.totalAmount - b.totalAmount;
-          break;
-        case 'status':
-          comparison = a.status - b.status;
-          break;
-      }
-
-      return sortOrder === 'asc' ? comparison : -comparison;
-    });
-
-    return filtered;
-  }, [orders, searchTerm, statusFilter, syncFilter, sortField, sortOrder]);
-
-  const paginatedOrders = useMemo(() => {
-    const startIndex = (page - 1) * rowsPerPage;
-    return filteredAndSortedOrders.slice(startIndex, startIndex + rowsPerPage);
-  }, [filteredAndSortedOrders, page, rowsPerPage]);
-
-  const totalPages = Math.ceil(filteredAndSortedOrders.length / rowsPerPage);
+  const totalPages = Math.ceil(totalCount / rowsPerPage);
 
   const handleMenuClose = () => setMenuAnchor(null);
 
@@ -479,21 +387,7 @@ export default function OrderListPage() {
     }
   };
 
-  const handleSelectRow = (orderId: string) => {
-    setSelectedRows(prev =>
-      prev.includes(orderId)
-        ? prev.filter(id => id !== orderId)
-        : [...prev, orderId]
-    );
-  };
 
-  const handleSelectAll = () => {
-    if (selectedRows.length === paginatedOrders.length) {
-      setSelectedRows([]);
-    } else {
-      setSelectedRows(paginatedOrders.map(o => o.id));
-    }
-  };
 
   if (loading) {
     return (
@@ -505,7 +399,7 @@ export default function OrderListPage() {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}> {/* Mobilde padding'i biraz azalttık */}
+    <Box sx={{ p: { xs: 2, md: 3 }, overflowX: 'hidden' }}> {/* Mobilde padding'i biraz azalttık, overflow-x engellendi */}
 
       {/* Header - Mobilde alt alta */}
       <Box sx={{
@@ -531,7 +425,7 @@ export default function OrderListPage() {
             startIcon={<RefreshIcon />}
             onClick={loadOrders}
             disabled={loading}
-            fullWidth={isMobile} // Mobilde tam genişlik
+            sx={{ display: { xs: 'none', sm: 'flex' } }} // Sadece masaüstünde göster
           >
             Yenile
           </Button>
@@ -541,14 +435,23 @@ export default function OrderListPage() {
               startIcon={<AddIcon />}
               onClick={() => navigate('/orders/new')}
               size="large"
-              fullWidth={isMobile} // Mobilde tam genişlik
+              sx={{ display: { xs: 'none', sm: 'flex' } }} // Sadece masaüstünde göster
             >
               Yeni Sipariş
             </Button>
           </PermissionGuard>
+          <Button
+            variant="outlined"
+            startIcon={<PrintIcon />}
+            onClick={() => printTable('Sipariş Listesi', orders, getOrderColumns())}
+            sx={{ display: { xs: 'flex', sm: 'none' }, width: '100%' }} // Sadece mobilde göster
+          >
+            Yazdır
+          </Button>
+
           <IconButton
             onClick={(e) => setMenuAnchor(e.currentTarget)}
-            sx={{ border: 1, borderColor: 'divider' }}
+            sx={{ border: 1, borderColor: 'divider', display: { xs: 'none', sm: 'flex' } }} // Mobilde gizle (sadece yazdır var)
           >
             <MoreIcon />
           </IconButton>
@@ -559,35 +462,39 @@ export default function OrderListPage() {
             onClose={handleMenuClose}
           >
             <MenuItem onClick={() => {
-              exportToCSV(filteredAndSortedOrders);
+              exportToCSV(
+                orders,
+                ['Sipariş No', 'Müşteri Kodu', 'Müşteri Adı', 'Tarih', 'Tutar', 'Durum', 'Nebim'],
+                (o) => [
+                  o.orderNumber || 'Bekliyor',
+                  o.customerCode,
+                  `"${o.customerName}"`,
+                  formatDate(o.orderDate),
+                  o.totalAmount.toFixed(2),
+                  getStatusText(o.status),
+                  o.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor'
+                ],
+                'siparisler.csv'
+              );
               handleMenuClose();
             }}>
               <ExportIcon sx={{ mr: 1 }} />
-              Excel'e Aktar ({filteredAndSortedOrders.length})
+              Excel'e Aktar (Bu Sayfa)
             </MenuItem>
             <MenuItem onClick={() => {
-              printTable(filteredAndSortedOrders);
+              printTable('Sipariş Listesi', orders, getOrderColumns());
               handleMenuClose();
             }}>
               <PrintIcon sx={{ mr: 1 }} />
-              Yazdır ({filteredAndSortedOrders.length})
+              Yazdır (Bu Sayfa)
             </MenuItem>
-            {selectedRows.length > 0 && (
-              <MenuItem onClick={() => {
-                const selectedCustomers = orders.filter(c => selectedRows.includes(c.id));
-                exportToCSV(selectedCustomers, 'secili-siparisler.csv');
-                handleMenuClose();
-              }}>
-                <TableIcon sx={{ mr: 1 }} />
-                Seçilenleri Aktar ({selectedRows.length})
-              </MenuItem>
-            )}
+
           </Menu>
         </Stack>
       </Box>
 
       {/* İstatistikler */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
+      <Grid container spacing={2} sx={{ mb: 3, display: { xs: 'none', md: 'flex' } }}>
         <Grid item xs={6} sm={4} md={2}>
           <Card>
             <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
@@ -768,8 +675,7 @@ export default function OrderListPage() {
 
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
           <Typography variant="body2" color="text.secondary">
-            {filteredAndSortedOrders.length} sipariş bulundu
-            {selectedRows.length > 0 && ` • ${selectedRows.length} seçili`}
+            {totalCount} sipariş bulundu
           </Typography>
 
           <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -820,229 +726,333 @@ export default function OrderListPage() {
         </Paper>
       ) : (
         <>
-          <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                        <Table sx={{ minWidth: 800 }}> {/* Min genişlik vererek sıkışmayı önledik */}
-                            <TableHead>
-                <TableRow sx={{
-
-                  backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
-                }}>
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      checked={selectedRows.length === paginatedOrders.length && paginatedOrders.length > 0}
-                      indeterminate={selectedRows.length > 0 && selectedRows.length < paginatedOrders.length}
-                      onChange={handleSelectAll}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Sipariş No</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Müşteri</TableCell>
-                  <TableCell
-                    sx={{ fontWeight: 'bold', cursor: 'pointer' }}
-                    onClick={() => handleSort('date')}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      Tarih
-                      <SortIcon sx={{ ml: 1, fontSize: 16 }} />
-                    </Box>
-                  </TableCell>
-                  <TableCell
-                    sx={{ fontWeight: 'bold', cursor: 'pointer' }}
-                    onClick={() => handleSort('amount')}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      Tutar
-                      <SortIcon sx={{ ml: 1, fontSize: 16 }} />
-                    </Box>
-                  </TableCell>
-                  <TableCell
-                    sx={{ fontWeight: 'bold', cursor: 'pointer' }}
-                    onClick={() => handleSort('status')}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      Durum
-                      <SortIcon sx={{ ml: 1, fontSize: 16 }} />
-                    </Box>
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Nebim</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 'bold' }}>İşlemler</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {paginatedOrders.map((order) => (
-                  <TableRow
-                    key={order.id}
-                    hover
-                    selected={selectedRows.includes(order.id)}
-                    sx={{
-                      bgcolor: !order.isSyncedWithNebim && order.status === 2 ? 'warning.50' : 'inherit'
-                    }}
-                  >
-                    <TableCell padding="checkbox">
-                      <Checkbox
-                        checked={selectedRows.includes(order.id)}
-                        onChange={() => handleSelectRow(order.id)}
-                      />
-                    </TableCell>
-
-                    <TableCell>
-                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        <Assignment sx={{ mr: 1, color: 'primary.main' }} />
-                        <Box>
-                          <Typography variant="body2" fontWeight="bold" color="primary">
-                            {order.orderNumber || 'Bekliyor'}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {order.lineCount} ürün
-                          </Typography>
-                        </Box>
-                      </Box>
-                    </TableCell>
-
-                    <TableCell>
+          {isMobile ? (
+            <Stack spacing={2}>
+              {paginatedOrders.map((order) => (
+                <Card key={order.id} sx={{ mb: 2 }}>
+                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                       <Box>
-                        <Typography variant="body2" fontWeight="medium">
-                          {order.customerCode}
+                        <Typography variant="subtitle1" fontWeight="bold" color="primary">
+                          {order.orderNumber || 'Bekliyor'}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="body2" color="text.secondary">
                           {order.customerName}
                         </Typography>
                       </Box>
-                    </TableCell>
-
-                    <TableCell>
-                      <Stack spacing={0.5}>
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
-                          <Typography variant="body2">
-                            {formatDate(order.orderDate)}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </TableCell>
-
-                    <TableCell>
-                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-
-                        <Typography variant="body2" fontWeight="bold">
-                          {order.totalAmount.toFixed(2)} {order.currencyCode}
-                        </Typography>
-                      </Box>
-                    </TableCell>
-
-                    <TableCell>
                       <Chip
                         label={getStatusText(order.status)}
                         color={getStatusColor(order.status)}
                         size="small"
                       />
-                    </TableCell>
+                    </Box>
 
-                    <TableCell>
-                      {order.isSyncedWithNebim ? (
-                        <Chip
-                          label="Gönderildi"
-                          color="success"
-                          size="small"
-                          icon={<SyncIcon />}
-                        />
-                      ) : (
-                        <Chip
-                          label="Bekliyor"
-                          color="error"
-                          size="small"
-                          icon={<Warning />}
-                          variant="outlined"
-                        />
-                      )}
-                    </TableCell>
+                    <Divider sx={{ my: 1 }} />
 
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={1} justifyContent="flex-end">
-                        <Tooltip title="Detay Görüntüle">
+                    <Grid container spacing={1} sx={{ mb: 2 }}>
+                      <Grid item xs={6}>
+                        <Typography variant="caption" color="text.secondary" display="block">İşlem Tarihi</Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
+                          <Typography variant="body2">{formatDate(order.createdAt)}</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid item xs={6}>
+                        <Typography variant="caption" color="text.secondary" display="block">Tutar</Typography>
+                        <Typography variant="body2" fontWeight="bold">
+                          {order.totalAmount.toFixed(2)} {order.currencyCode}
+                        </Typography>
+                      </Grid>
+                      <Grid item xs={6}>
+                        <Typography variant="caption" color="text.secondary" display="block">Nebim</Typography>
+                        {order.isSyncedWithNebim ? (
+                          <Chip label="Gönderildi" color="success" size="small" icon={<SyncIcon />} sx={{ height: 24 }} />
+                        ) : (
+                          <Chip label="Bekliyor" color="error" size="small" icon={<Warning />} variant="outlined" sx={{ height: 24 }} />
+                        )}
+                      </Grid>
+                    </Grid>
+
+                    <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 1 }}>
+                      <Tooltip title="Detay Görüntüle">
+                        <IconButton
+                          size="small"
+                          color="info"
+                          onClick={() => loadOrderDetail(order.id)}
+                          sx={{ border: 1, borderColor: 'divider' }}
+                        >
+                          <ViewIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+
+                      {(order.status === 0 || order.status === 1) && (
+                        <Tooltip title="Düzenle">
                           <IconButton
                             size="small"
-                            color="info"
-                            onClick={() => loadOrderDetail(order.id)}
+                            color="primary"
+                            onClick={() => navigate(`/orders/edit/${order.id}`)}
+                            sx={{ border: 1, borderColor: 'divider' }}
                           >
-                            <ViewIcon fontSize="small" />
+                            <EditIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
+                      )}
 
-                        {(order.status === 0 || order.status === 1) && (
-                          <Tooltip title="Düzenle">
-                            <IconButton
-                              size="small"
-                              color="primary"
-                              onClick={() => navigate(`/orders/edit/${order.id}`)}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-
-                        {order.status === 2 && !order.isSyncedWithNebim && (
-                          <Tooltip title="Nebim'e Gönder">
-                            <IconButton
-                              size="small"
-                              color="success"
-                              onClick={() => handleSyncToNebim(order.id)}
-                            >
-                              <Business fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-
-                        <Tooltip title={
-                          !!order.orderNumber
-                            ? "Nebim'de kayıtlı sipariş silinemez."
-                            : "Siparişi Sil"
-                        }>
-                          <span>
-                            <IconButton
-                              size="small"
-                              color="error"
-                              disabled={!!order.orderNumber || order.status === 0}
-                              onClick={() => {
-                                setOrderToDelete(order);
-                                setDeleteDialogOpen(true);
-                              }}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </span>
+                      {order.status === 2 && !order.isSyncedWithNebim && (
+                        <Tooltip title="Nebim'e Gönder">
+                          <IconButton
+                            size="small"
+                            color="success"
+                            onClick={() => handleSyncToNebim(order.id)}
+                            sx={{ border: 1, borderColor: 'divider' }}
+                          >
+                            <Business fontSize="small" />
+                          </IconButton>
                         </Tooltip>
-                      </Stack>
+                      )}
+
+                      <Tooltip title={
+                        !!order.orderNumber
+                          ? "Nebim'de kayıtlı sipariş silinemez."
+                          : "Siparişi Sil"
+                      }>
+                        <span>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={!!order.orderNumber || order.status === 0}
+                            onClick={() => {
+                              setOrderToDelete(order);
+                              setDeleteDialogOpen(true);
+                            }}
+                            sx={{ border: 1, borderColor: 'divider' }}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              ))}
+            </Stack>
+          ) : (
+            <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
+              <Table sx={{ minWidth: 800 }}> {/* Min genişlik vererek sıkışmayı önledik */}
+                <TableHead>
+                  <TableRow sx={{
+
+                    backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
+                  }}>
+                    <TableCell sx={{ fontWeight: 'bold', width: 50 }}>#</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Sipariş No</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Müşteri</TableCell>
+                    <TableCell
+                      sx={{ fontWeight: 'bold', cursor: 'pointer' }}
+                      onClick={() => handleSort('date')}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        İşlem Tarihi
+                        <SortIcon sx={{ ml: 1, fontSize: 16 }} />
+                      </Box>
                     </TableCell>
+                    <TableCell
+                      sx={{ fontWeight: 'bold', cursor: 'pointer' }}
+                      onClick={() => handleSort('amount')}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        Tutar
+                        <SortIcon sx={{ ml: 1, fontSize: 16 }} />
+                      </Box>
+                    </TableCell>
+                    <TableCell
+                      sx={{ fontWeight: 'bold', cursor: 'pointer' }}
+                      onClick={() => handleSort('status')}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        Durum
+                        <SortIcon sx={{ ml: 1, fontSize: 16 }} />
+                      </Box>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Nebim</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 'bold' }}>İşlemler</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHead>
+                <TableBody>
+                  {paginatedOrders.map((order) => (
+                    <TableRow
+                      key={order.id}
+                      hover
+                      sx={{
+                        bgcolor: !order.isSyncedWithNebim && order.status === 2 ? 'warning.50' : 'inherit'
+                      }}
+                    >
+                      <TableCell>
+                        <Typography variant="body2" color="text.secondary">
+                          {(page - 1) * rowsPerPage + paginatedOrders.indexOf(order) + 1}
+                        </Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          <Assignment sx={{ mr: 1, color: 'primary.main' }} />
+                          <Box>
+                            <Typography variant="body2" fontWeight="bold" color="primary">
+                              {order.orderNumber || 'Bekliyor'}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {order.lineCount} ürün
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </TableCell>
+
+                      <TableCell>
+                        <Box>
+                          <Typography variant="body2" fontWeight="medium">
+                            {order.customerCode}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {order.customerName}
+                          </Typography>
+                        </Box>
+                      </TableCell>
+
+                      <TableCell>
+                        <Stack spacing={0.5}>
+                          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                            <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
+                            <Typography variant="body2">
+                              {formatDate(order.createdAt)}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      </TableCell>
+
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+
+                          <Typography variant="body2" fontWeight="bold">
+                            {order.totalAmount.toFixed(2)} {order.currencyCode}
+                          </Typography>
+                        </Box>
+                      </TableCell>
+
+                      <TableCell>
+                        <Chip
+                          label={getStatusText(order.status)}
+                          color={getStatusColor(order.status)}
+                          size="small"
+                        />
+                      </TableCell>
+
+                      <TableCell>
+                        {order.isSyncedWithNebim ? (
+                          <Chip
+                            label="Gönderildi"
+                            color="success"
+                            size="small"
+                            icon={<SyncIcon />}
+                          />
+                        ) : (
+                          <Chip
+                            label="Bekliyor"
+                            color="error"
+                            size="small"
+                            icon={<Warning />}
+                            variant="outlined"
+                          />
+                        )}
+                      </TableCell>
+
+                      <TableCell align="right">
+                        <Stack direction="row" spacing={1} justifyContent="flex-end">
+                          <Tooltip title="Detay Görüntüle">
+                            <IconButton
+                              size="small"
+                              color="info"
+                              onClick={() => loadOrderDetail(order.id)}
+                            >
+                              <ViewIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+
+                          {(order.status === 0 || order.status === 1) && (
+                            <Tooltip title="Düzenle">
+                              <IconButton
+                                size="small"
+                                color="primary"
+                                onClick={() => navigate(`/orders/edit/${order.id}`)}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+
+                          {order.status === 2 && !order.isSyncedWithNebim && (
+                            <Tooltip title="Nebim'e Gönder">
+                              <IconButton
+                                size="small"
+                                color="success"
+                                onClick={() => handleSyncToNebim(order.id)}
+                              >
+                                <Business fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+
+                          <Tooltip title={
+                            !!order.orderNumber
+                              ? "Nebim'de kayıtlı sipariş silinemez."
+                              : "Siparişi Sil"
+                          }>
+                            <span>
+                              <IconButton
+                                size="small"
+                                color="error"
+                                disabled={!!order.orderNumber || order.status === 0}
+                                onClick={() => {
+                                  setOrderToDelete(order);
+                                  setDeleteDialogOpen(true);
+                                }}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
 
           {/* Pagination */}
           {totalPages > 1 && (
-       <Box sx={{
-                            display: 'flex',
-                            flexDirection: { xs: 'column', sm: 'row' }, // Mobilde alt alta
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            mt: 3,
-                            gap: 2
-                        }}>
+            <Box sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' }, // Mobilde alt alta
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              mt: 3,
+              gap: 2
+            }}>
               <Typography variant="body2" color="text.secondary">
                 Sayfa {page} / {totalPages} •
-                Gösterilen: {((page - 1) * rowsPerPage) + 1}-{Math.min(page * rowsPerPage, filteredAndSortedOrders.length)} / {filteredAndSortedOrders.length}
+                Gösterilen: {((page - 1) * rowsPerPage) + 1}-{Math.min(page * rowsPerPage, totalCount)} / {totalCount}
               </Typography>
 
-       <Pagination
-                                count={totalPages}
-                                page={page}
-                                onChange={(_, newPage) => setPage(newPage)}
-                                color="primary"
-                                size={isMobile ? "small" : "large"} // Mobilde küçük pagination
-                                showFirstButton
-                                showLastButton
-                            />
+              <Pagination
+                count={totalPages}
+                page={page}
+                onChange={(_, newPage) => setPage(newPage)}
+                color="primary"
+                size={isMobile ? "small" : "large"} // Mobilde küçük pagination
+                showFirstButton
+                showLastButton
+              />
             </Box>
           )}
         </>

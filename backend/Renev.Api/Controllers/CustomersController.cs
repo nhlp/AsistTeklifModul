@@ -19,11 +19,13 @@ public class CustomersController : ControllerBase
 {
     private readonly RenevDbContext _context;
     private readonly ILogger<CustomersController> _logger;
+    private readonly INebimV3Service _nebimService;
 
-    public CustomersController(RenevDbContext context, ILogger<CustomersController> logger)
+    public CustomersController(RenevDbContext context, ILogger<CustomersController> logger, INebimV3Service nebimService)
     {
         _context = context;
         _logger = logger;
+        _nebimService = nebimService;
     }
     /// <summary>
     /// Müşteri arama - sadece searchTerm'e göre filtrele
@@ -35,6 +37,7 @@ public class CustomersController : ControllerBase
     public async Task<ActionResult> GetCustomers(
         [FromQuery] string? searchTerm = null,
         [FromQuery] bool? isProspect = null,
+        [FromQuery] CustomerTypeCode? customerType = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 50)
     {
@@ -50,7 +53,13 @@ public class CustomersController : ControllerBase
                 query = query.Where(c => c.IsProspect == isProspect.Value);
             }
 
-            // 2. ARAMA FİLTRESİ
+            // 2. TİP FİLTRESİ
+            if (customerType.HasValue)
+            {
+                query = query.Where(c => c.CustomerType == customerType.Value);
+            }
+
+            // 3. ARAMA FİLTRESİ
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
                 var term = searchTerm.ToLower();
@@ -96,7 +105,9 @@ public class CustomersController : ControllerBase
             return StatusCode(500, new { message = "Müşteri listesi alınamadı." });
         }
     }
-    [HttpGet("{id}")]
+
+
+    [HttpGet("{id:guid}")]
     public async Task<ActionResult<CustomerDetailDto>> GetCustomer(Guid id)
     {
         var customer = await _context.Customers
@@ -237,7 +248,7 @@ public class CustomersController : ControllerBase
         }
     }
 
-    [HttpPost("update/{id}")]
+    [HttpPost("update/{id:guid}")]
     public async Task<IActionResult> UpdateCustomer(Guid id, UpdateCustomerDto dto)
     {
         if (id != dto.Id)
@@ -338,7 +349,7 @@ public class CustomersController : ControllerBase
         }
     }
 
-    [HttpPost("deactivate/{id}")]
+    [HttpPost("deactivate/{id:guid}")]
     public async Task<IActionResult> DeactivateCustomer(Guid id)
     {
         var customer = await _context.Customers
@@ -385,7 +396,7 @@ public class CustomersController : ControllerBase
 
     // YENİ: Müşteri adayını müşteriye dönüştür
     // YENİ: Müşteri adayını müşteriye dönüştür
-    [HttpPost("convert-to-customer/{id}")]
+    [HttpPost("convert-to-customer/{id:guid}")]
     public async Task<IActionResult> ConvertProspectToCustomer(Guid id, ConvertProspectToCustomerDto dto)
     {
         var prospect = await _context.Customers

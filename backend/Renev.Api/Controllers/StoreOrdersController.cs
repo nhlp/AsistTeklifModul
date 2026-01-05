@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Renev.Api.Dtos;
 using Renev.Api.Integration.NebimV3.Models;
 using Renev.Api.Services;
+using Microsoft.Extensions.Logging;
 
 namespace Renev.Api.Controllers;
 
@@ -13,12 +14,22 @@ public class StoreOrdersController : ControllerBase
 {
     private readonly INebimV3Service _nebimService;
     private readonly IContractService _contractService;
+    private readonly ILogger<StoreOrdersController> _logger;
+    private readonly IOrderService _orderService;
 
-    public StoreOrdersController(INebimV3Service nebimService, IContractService contractService)
+    public StoreOrdersController(
+        INebimV3Service nebimService, 
+        IContractService contractService,
+        ILogger<StoreOrdersController> logger,
+        IOrderService orderService)
     {
         _nebimService = nebimService;
         _contractService = contractService;
+        _logger = logger;
+        _orderService = orderService;
     }
+
+    private string GetUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "system";
 
     // 1. Müşterinin Aktif Sözleşmelerini Getir
     [HttpGet("contracts/{customerCode}")]
@@ -28,19 +39,6 @@ public class StoreOrdersController : ControllerBase
         return Ok(contracts);
     }
 
- 
-    // 2. Sözleşmedeki Kriterlere Göre Ürünleri Getir
-    /*[HttpGet("products")]
-    public async Task<IActionResult> GetProducts(
-        [FromQuery] string groupCode,
-        [FromQuery] string modelCode,
-        [FromQuery] string warehouseCode = "1-0-138" // , string warehouseCode = "1-0-138")
-    )
-    {
-        // groupCode -> ProductAtt01, modelCode -> ProductAtt05, warehouseCode -> Depo
-        var products = await _nebimService.GetProductsByContractCriteriaAsync(groupCode, modelCode, "", warehouseCode);
-        return Ok(products);
-    }*/
     // 3. Nebim Müşteri Arama (Canlı)
     [HttpGet("search-customers")]
     public async Task<IActionResult> SearchCustomers([FromQuery] string search)
@@ -70,20 +68,18 @@ public class StoreOrdersController : ControllerBase
         if (contract == null) return NotFound("Sözleşme bulunamadı.");
 
         // 2. Sözleşmedeki Ürün Grubu ve Model kombinasyonlarını çıkar (Distinct)
-        // Aynı grup/modelden birden fazla satır olabilir, SQL'e tekil göndermek performans için iyidir.
         var criteriaList = contract.ContractLines
             .Select(x => new ProductContractCriteriaDto
             {
                 Group = x.ProductGroupCode,
                 Model = x.ModelCode
             })
-            .DistinctBy(x => new { x.Group, x.Model }) // .NET 6+ özelliği
+            .DistinctBy(x => new { x.Group, x.Model }) 
             .ToList();
 
         if (!criteriaList.Any()) return Ok(new List<ProductAutocompleteDto>());
 
         // 3. Nebim'den bu kriterlere uyan, aranan kelimeyi içeren ve merkez stoğu olan ürünleri çek
-        // Not: Merkez depo kodu sabit ise buraya yazılır, dinamikse parametre alınır.
         var nebimProducts = await _nebimService.GetProductsByContractCriteriaAsync(
             criteriaList,
             searchTerm,
@@ -123,70 +119,117 @@ public class StoreOrdersController : ControllerBase
     {
         // --- 1. DETAYLI LOGLAMA (FRONTEND'DEN NE GELDİ?) ---
         var inputJson = System.Text.Json.JsonSerializer.Serialize(input);
+        _logger.LogInformation("CreateStoreOrder Request: {Input}", inputJson);
 
         // --- 2. VALIDASYONLAR ---
         if (string.IsNullOrEmpty(input.CustomerCode) || string.IsNullOrEmpty(input.CustomerWarehouseCode))
         {
+            _logger.LogWarning("CreateStoreOrder Validation Failed: CustomerCode or CustomerWarehouseCode is empty.");
             return BadRequest("Müşteri kodu ve depo seçimi zorunludur.");
         }
 
         if (input.Lines == null || !input.Lines.Any())
         {
+            _logger.LogWarning("CreateStoreOrder Validation Failed: Lines are empty.");
             return BadRequest("Sepette ürün yok.");
         }
 
-        // Barkod Kontrolü: Barkodu olmayan ürün varsa işlemi durdur!
         foreach (var line in input.Lines)
         {
             if (string.IsNullOrWhiteSpace(line.Barcode))
             {
                 var msg = $"HATA: '{line.ItemCode}' kodlu ürünün barkodu bulunamadı! Nebim'e barkodsuz kayıt gönderilemez.";
+                _logger.LogWarning("CreateStoreOrder Barcode Missing: {Message}", msg);
                 return BadRequest(msg);
             }
         }
 
-        // --- 3. NEBIM FORMATINA HAZIRLIK ---
-
-        // Tarih Formatlama (dd-MM-yyyy)
-        string formattedDate;
-        if (DateTime.TryParse(input.OrderDate, out var parsedDate))
-            formattedDate = parsedDate.ToString("dd-MM-yyyy");
-        else
-            formattedDate = DateTime.Now.ToString("dd-MM-yyyy");
-
-        var nebimRequest = new NebimStoreOrderRequest
+        try
         {
-            ModelType = 11,
-            CompanyCode = 1,
-            CustomerCode = input.CustomerCode,             // Örn: "120.666"
-            CustomerWarehouseCode = input.CustomerWarehouseCode, // Örn: "IO_001"
-            IsCompleted = true,
-            IsCreditSale = true,
-            OfficeCode = "M",       // Sabit veya parametrik
-            WarehouseCode = "M",    // Sabit Merkez Depo
-            OrderDate = formattedDate,
-            Lines = input.Lines.Select(l => new NebimStoreOrderLine
+            // --- 3. LOCAL DB İÇİN SİPARİŞ OLUŞTURMA (IOrderService Kullanarak) ---
+            // CreateOrderDto'ya map ediyoruz.
+            // Not: Eksik alanlar için varsayılan değerler kullanıyoruz çünkü StoreOrder daha basit.
+            
+            DateTime parsedOrderDate = DateTime.Now;
+            if (DateTime.TryParse(input.OrderDate, out var dt)) parsedOrderDate = dt;
+
+
+            decimal vatRate = 0;
+            if (input.TaxTypeCode == "1" || input.TaxTypeCode == "2")
             {
-                // BURASI KRİTİK: Sadece Barcode gönderiyoruz.
-                UsedBarcode = l.Barcode,
-                Qty1 = l.Quantity
-            }).ToList()
-        };
+                vatRate = 20;
+            }
 
-        // --- 4. DETAYLI LOGLAMA (NEBIM'E NE GİDECEK?) ---
-        var nebimJson = System.Text.Json.JsonSerializer.Serialize(nebimRequest);
+            var createOrderDto = new CreateOrderDto(
+                CustomerCode: input.CustomerCode,
+                CustomerName: input.CustomerName ?? "", 
+                OrderDate: parsedOrderDate,
+                DeliveryDate: parsedOrderDate.AddDays(1),
+                OfficeCode: "M", 
+                WarehouseCode: "M", 
+                DeliveryCompanyCode: "", // Yok
+                ShipmentMethod: Renev.Api.Domain.Enums.ShipmentMethodCode.AnindaTeslim, // Varsayılan
+                RoundsmanCode: "", 
+                TaxTypeCode: input.TaxTypeCode ?? "4", 
+                CurrencyCode: input.CurrencyCode ?? "EUR",
+                DiscountTypeCode: "",
+                DiscountRate: 0,
+                IsDiscountPercentage: false,
+                Description: "Mağaza Siparişi (Mobil/Web)",
+                ContractId: null,
+                ContractNumber: null,
+                OrderLines: input.Lines.Select(l => new CreateOrderLineDto(
+                    ItemCode: l.ItemCode,
+                    ItemDescription: l.ItemDescription ?? "", 
+                    ColorCode: "", 
+                    ColorDescription: "", 
+                    ItemDim1Code: "", 
+                    ItemDim2Code: "", 
+                    Barcode: l.Barcode,
+                    LotCode: "", 
+                    LotQty: 0, 
+                    Qty: (decimal)l.Quantity,
+                    UnitPrice: l.UnitPrice ?? 0, 
+                    DiscountRate: 0,
+                    VatRate: vatRate, // ✅ Correct Valid Type based on TaxTypeCode
+                    MinPrice: 0,
+                    LineDescription: ""
+                )).ToList(),
+                NebimModelType: 11, // MAĞAZA SİPARİŞİ
+                CustomerWarehouseCode: input.CustomerWarehouseCode,
+                IsCreditSale: true
+            );
 
-        // --- 5. GÖNDERİM ---
-        var result = await _nebimService.CreateStoreOrderAsync(nebimRequest);
+            var userId = GetUserId();
+            // Local DB'ye kaydet (Status: Pending olacak)
+            var localOrder = await _orderService.CreateOrderAsync(createOrderDto, userId);
 
-        if (result.Success)
-        {
-            return Ok(new { message = "Sipariş başarıyla oluşturuldu.", documentNumber = result.Data.DocumentNumber });
+            // --- 4. NEBIM'E GÖNDERİM ---
+            // OrderService içindeki SyncOrderToNebimAsync metodunu kullanarak gönderebiliriz.
+            // Bu metod zaten Model 11 kontrolü yapıyor.
+            
+            // Önce durumu Approved yapalım ki Sync çalışsın (kural gereği)
+            await _orderService.ChangeOrderStatusAsync(new ChangeOrderStatusDto(localOrder.Id, Renev.Api.Domain.Enums.OrderStatus.Approved, null), userId);
+
+            // Şimdi Nebim'e gönder
+            var syncResult = await _orderService.SyncOrderToNebimAsync(localOrder.Id);
+
+            if (syncResult.Success)
+            {
+                _logger.LogInformation("Nebim Store Order Created & Synced. DocNum: {DocNum}", syncResult.OrderNumber);
+                return Ok(new { message = "Sipariş başarıyla oluşturuldu ve Nebim'e gönderildi.", documentNumber = syncResult.OrderNumber });
+            }
+            else
+            {
+                _logger.LogError("Nebim Store Order Synced Failed: {Message}", syncResult.Message);
+                // Sipariş yerelde kaldı, kullanıcı listede "Hatalı" olarak görecek
+                return BadRequest(new { message = "Sipariş yerel veritabanına kaydedildi ancak Nebim'e gönderilemedi: " + syncResult.Message });
+            }
         }
-        else
+        catch (Exception ex)
         {
-            // Hata mesajını frontend'e dönüyoruz
-            return BadRequest(new { message = result.Message });
+            _logger.LogError(ex, "CreateStoreOrder Critical Error");
+            return StatusCode(500, new { message = "Sipariş oluşturulurken sunucu hatası: " + ex.Message });
         }
     }
 }

@@ -53,6 +53,7 @@ const MENU_ITEMS_CONFIG = [
     {
         text: 'Ayarlar', icon: <Settings />, permission: 'Permissions.Auth.ViewRoles',
         subItems: [
+            { text: 'Profil', path: '/profile', icon: <AccountCircle />, permission: '' },
             { text: 'Kullanıcılar', path: '/settings/users', icon: <AccountCircle />, permission: 'Permissions.Auth.ManageUsers' },
             { text: 'Roller', path: '/settings/roles', icon: <Security />, permission: 'Permissions.Auth.ViewRoles' }
         ]
@@ -65,11 +66,11 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
     const muiTheme = useMuiTheme();
     const { logout, user } = useAuth();
     const { mode, toggleTheme } = useTheme(); // ThemeContext
-    
+
     // Masaüstü için açık/kapalı state
-    const [open, setOpen] = useState(true); 
+    const [open, setOpen] = useState(true);
     const [expandedMenus, setExpandedMenus] = useState<{ [key: string]: boolean }>({});
-    
+
     // Media Query: Mobilde drawer davranışı farklı olacak
     const isMobile = useMediaQuery(muiTheme.breakpoints.down('md'));
 
@@ -81,7 +82,7 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
     const handleMenuExpand = (menuText: string) => {
         // Eğer menü kapalıysa (ikon modundaysa) önce aç, sonra alt menüyü aç
         if (!open) setOpen(true);
-        
+
         setExpandedMenus(prev => ({ ...prev, [menuText]: !prev[menuText] }));
     };
 
@@ -101,9 +102,9 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
     const drawerContent = (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             {/* Drawer Header */}
-            <Box sx={{ 
-                display: 'flex', alignItems: 'center', justifyContent: open ? 'space-between' : 'center', 
-                p: 2, minHeight: 64 
+            <Box sx={{
+                display: 'flex', alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
+                p: 2, minHeight: 64
             }}>
                 {open && (
                     <Typography variant="h6" fontWeight="bold" color="primary">
@@ -127,7 +128,7 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                                 <ListItem disablePadding sx={{ display: 'block' }}>
                                     <ListItemButton
                                         component={item.path ? Link : 'div'}
-                                        to={item.path || ''}
+                                        to={item.path ? item.path : undefined}
                                         selected={item.path ? location.pathname === item.path : false}
                                         onClick={() => item.subItems ? handleMenuExpand(item.text) : undefined}
                                         sx={{
@@ -136,17 +137,17 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                                             px: 2.5,
                                         }}
                                     >
-                                        <ListItemIcon sx={{ 
-                                            minWidth: 0, 
-                                            mr: open ? 3 : 'auto', 
+                                        <ListItemIcon sx={{
+                                            minWidth: 0,
+                                            mr: open ? 3 : 'auto',
                                             justifyContent: 'center',
                                             color: location.pathname === item.path ? 'primary.main' : 'inherit'
                                         }}>
                                             {item.icon}
                                         </ListItemIcon>
-                                        
+
                                         <ListItemText primary={item.text} sx={{ opacity: open ? 1 : 0 }} />
-                                        
+
                                         {item.subItems && open && (
                                             expandedMenus[item.text] ? <ExpandLess /> : <ExpandMore />
                                         )}
@@ -157,8 +158,8 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                                     <Collapse in={expandedMenus[item.text] && open} timeout="auto" unmountOnExit>
                                         <List component="div" disablePadding>
                                             {item.subItems.map((subItem) => {
-                                                 if (!hasPermission(subItem.permission)) return null;
-                                                 return (
+                                                if (!hasPermission(subItem.permission)) return null;
+                                                return (
                                                     <ListItemButton
                                                         key={subItem.text}
                                                         component={Link}
@@ -168,7 +169,7 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                                                     >
                                                         <ListItemText primary={subItem.text} primaryTypographyProps={{ fontSize: '0.9rem' }} />
                                                     </ListItemButton>
-                                                 );
+                                                );
                                             })}
                                         </List>
                                     </Collapse>
@@ -184,9 +185,9 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
     return (
         <Box sx={{ display: 'flex' }}>
             {/* APP BAR */}
-            <AppBar 
-                position="fixed" 
-                sx={{ 
+            <AppBar
+                position="fixed"
+                sx={{
                     zIndex: (theme) => theme.zIndex.drawer + 1,
                     width: isMobile ? '100%' : `calc(100% - ${open ? drawerWidth : collapsedDrawerWidth}px)`,
                     ml: isMobile ? 0 : `${open ? drawerWidth : collapsedDrawerWidth}px`,
@@ -224,9 +225,23 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
 
                         {user && (
                             <Box sx={{ display: 'flex', alignItems: 'center', ml: 2 }}>
-                                <Typography variant="body2" sx={{ mr: 2, display: { xs: 'none', sm: 'block' } }}>
-                                    {user.userName} ({user.roles?.join(',')})
-                                </Typography>
+                                <Tooltip title="Profilim">
+                                    <Box
+                                        onClick={() => navigate('/profile')}
+                                        sx={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            mr: 2,
+                                            cursor: 'pointer',
+                                            '&:hover': { opacity: 0.8 }
+                                        }}
+                                    >
+                                        <AccountCircle sx={{ mr: 1 }} />
+                                        <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' }, fontWeight: 'medium' }}>
+                                            {user.userName}
+                                        </Typography>
+                                    </Box>
+                                </Tooltip>
                                 <Button color="inherit" onClick={handleLogout} startIcon={<Logout />}>
                                     Çıkış
                                 </Button>
@@ -244,8 +259,8 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                 sx={{
                     width: open ? drawerWidth : collapsedDrawerWidth,
                     flexShrink: 0,
-                    [`& .MuiDrawer-paper`]: { 
-                        width: open ? drawerWidth : collapsedDrawerWidth, 
+                    [`& .MuiDrawer-paper`]: {
+                        width: open ? drawerWidth : collapsedDrawerWidth,
                         boxSizing: 'border-box',
                         transition: muiTheme.transitions.create('width', {
                             easing: muiTheme.transitions.easing.sharp,

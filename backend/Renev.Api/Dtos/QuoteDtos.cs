@@ -107,6 +107,7 @@ public record QuoteDetailDto(
     Guid? CustomerId,
     string CustomerCode,
     string CustomerName,
+    string? CustomerEmail, // ✅ YENİ: Müşteri Email'i
     string ProductGroupCode,
     string ProductGroupDescription,
     string ModelCode,
@@ -197,6 +198,7 @@ public record QuoteSearchFilterDto(
     bool? IsConvertedToContract,
     string? ProductGroupCode,
     string? ModelCode,
+    string? SearchTerm,
     int Skip = 0,
     int Take = 50
 );
@@ -252,7 +254,7 @@ public record ConvertQuoteToContractDto(
 
 public record SendQuoteEmailDto(
     [Required] Guid QuoteId,
-    [Required][EmailAddress] string ToEmail,
+    [Required] string ToEmail, // [EmailAddress] kaldırıldı, çoklu gönderim için
     string? CcEmail,
     string? Subject,
     string? CustomMessage,

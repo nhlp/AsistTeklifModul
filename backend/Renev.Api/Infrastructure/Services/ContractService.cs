@@ -213,10 +213,20 @@ public class ContractService : IContractService
     public async Task<ContractSearchResultDto> SearchContractsAsync(ContractSearchFilterDto filter)
     {
         var query = _context.CustomerContracts
-            .Include(c => c.ContractLines)
-            .Include(c => c.PaymentDocuments)
+
             .Where(c => !c.IsDeleted)
             .AsQueryable();
+        
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.ToLower();
+            query = query.Where(c => 
+                (c.ContractNumber != null && c.ContractNumber.Contains(term)) ||
+                (c.QuoteNumber != null && c.QuoteNumber.ToLower().Contains(term)) ||
+                (c.CustomerCode != null && c.CustomerCode.ToLower().Contains(term)) ||
+                (c.CustomerName != null && c.CustomerName.ToLower().Contains(term))
+            );
+        }
 
         // Filtreler
         if (!string.IsNullOrWhiteSpace(filter.ContractNumber))
@@ -258,12 +268,30 @@ public class ContractService : IContractService
 
         var totalCount = await query.CountAsync();
 
-        var contracts = await query
+        var contractDtos = await query
                .OrderByDescending(c => c.CreatedAt)
                .Skip(filter.Skip)
                .Take(filter.Take)
+               .Select(c => new ContractListItemDto(
+                    c.Id,
+                    c.ContractNumber,
+                    c.QuoteNumber,
+                    c.CustomerCode,
+                    c.CustomerName,
+                    c.ContractDate,
+                    c.EndDate,
+                    c.CurrencyCode,
+                    c.TotalAmount,
+                    c.PaymentDocuments.Where(p => !p.IsDeleted).Sum(p => p.PaidAmount),
+                    c.TotalAmount - c.PaymentDocuments.Where(p => !p.IsDeleted).Sum(p => p.PaidAmount),
+                    c.Status,
+                    c.PaymentDocuments.Any(p => !p.IsDeleted),
+                    c.IsConvertedToOrder,
+                    c.ConvertedOrderCount,
+                    c.ContractLines.Count,
+                    c.CreatedAt
+               ))
                .ToListAsync();
-        var contractDtos = contracts.Select(MapToContractListItemDto).ToList();
 
         return new ContractSearchResultDto(
                 contractDtos, // DTO listesini buraya ver

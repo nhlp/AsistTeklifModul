@@ -143,12 +143,13 @@ public record ContractSearchFilterDto(
     bool? IsConvertedToOrder,
     string? ProductGroupCode,
     string? ModelCode,
+    string? SearchTerm,
     int Skip = 0,
     int Take = 50
 );
 
 public record ContractSearchResultDto(
-    List<ContractStoreListItemDto> Contracts,
+    List<ContractListItemDto> Contracts,
     int TotalCount,
     int Skip,
     int Take,

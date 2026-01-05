@@ -189,6 +189,7 @@ public record OrderSearchFilterDto(
     OrderStatus? Status,
     bool? IsSyncedWithNebim,
     string? CurrencyCode,
+    string? SearchTerm,
     int Skip = 0,
     int Take = 50
 );

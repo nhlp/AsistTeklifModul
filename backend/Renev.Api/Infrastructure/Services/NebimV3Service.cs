@@ -1111,11 +1111,9 @@ public class NebimV3Service : INebimV3Service
 
     public async Task<List<NebimCustomerDto>> SearchNebimCustomersAsync(string searchTerm)
     {
-        // 1. Parametre kontrolü
-        if (string.IsNullOrWhiteSpace(searchTerm))
-        {
-            return new List<NebimCustomerDto>();
-        }
+        // 1. Parametre kontrolü - Boş ise boş string olarak gönder (SP tümünü/ilk N taneyi dönebilir)
+        if (searchTerm == null) searchTerm = "";
+        // string.IsNullOrWhiteSpace kontrolünü kaldırıyoruz ki boş aramada da sonuç dönsün
 
         // 2. Prosedür isteğini hazırla
         // SQL tarafında SP adını ne koyduysan aynısı olmalı (örn: sp_Renev_CustomerSearch)
@@ -1145,7 +1143,8 @@ public class NebimV3Service : INebimV3Service
             CurrAccDescription = GetStringValue(row, "CurrAccDescription"),
             OfficeCode = GetStringValue(row, "OfficeCode"),
             CreditLimit = GetDecimalValue(row, "CreditLimit"),
-            Email = GetStringValue(row, "Email") 
+            Email = GetStringValue(row, "Email"),
+            Phone = GetStringValue(row, "Phone") 
         }).ToList();
 
         _logger.LogInformation("Customer search found {Count} records via Nebim Integrator.", customers.Count);
@@ -1259,11 +1258,28 @@ public class NebimV3Service : INebimV3Service
                 }
             }
 
+            // -------------------------------------------------------------
+            // FIX: NEBIM V3 ÖZEL DESERIALIZATION (SÖZLEŞMELİ SİPARİŞ - MODEL 5)
+            // -------------------------------------------------------------
+            // Nebim V3, normal siparişlerde de Data objesi İÇİNDE DEĞİL
+            // direkt ROOT objesinde döndürüyor olabilir.
+            // Örnek: {"OrderNumber":"...", "HeaderID":"...", ...}
+            // -------------------------------------------------------------
+
             string? orderNumber = null;
+            // FIX: Önce OrderNumber'ı kontrol et (Dolu gelme ihtimali daha yüksek)
             if (jsonResponse.TryGetProperty("OrderNumber", out var orderNumElement) && orderNumElement.ValueKind == JsonValueKind.String)
+            {
                 orderNumber = orderNumElement.GetString();
-            else if (jsonResponse.TryGetProperty("DocumentNumber", out var docNumElement) && docNumElement.ValueKind == JsonValueKind.String)
+            }
+
+            // Eğer OrderNumber boşsa DocumentNumber'a bak
+            if (string.IsNullOrWhiteSpace(orderNumber) && 
+                jsonResponse.TryGetProperty("DocumentNumber", out var docNumElement) && 
+                docNumElement.ValueKind == JsonValueKind.String)
+            {
                 orderNumber = docNumElement.GetString();
+            }
 
             string? nebimOrderId = null;
             if (jsonResponse.TryGetProperty("HeaderID", out var headerIdElement) && headerIdElement.ValueKind == JsonValueKind.String)
@@ -1476,15 +1492,38 @@ public class NebimV3Service : INebimV3Service
                 };
             }
 
-            // JSON Parse
+            // -------------------------------------------------------------
+            // FIX: NEBIM V3 ÖZEL DESERIALIZATION (MODEL 11)
+            // -------------------------------------------------------------
+            // Nebim V3, Model 11 (Store Order) için Data objesi İÇİNDE DEĞİL
+            // direkt ROOT objesinde döndürüyor.
+            // Örnek: {"OrderNumber":"1-CS-2-1138", "HeaderID":"...", ...}
+            // -------------------------------------------------------------
+            
             var jsonResponse = JsonSerializer.Deserialize<JsonElement>(responseContent);
+            _logger.LogInformation("Store Order Response Raw: {Response}", responseContent);
 
             // Başarılıysa HeaderID ve DocumentNumber döner
             string? headerId = null;
-            if (jsonResponse.TryGetProperty("HeaderID", out var headerIdEl)) headerId = headerIdEl.GetString();
+            if (jsonResponse.TryGetProperty("HeaderID", out var headerIdEl)) 
+                headerId = headerIdEl.GetString();
 
             string? docNum = null;
-            if (jsonResponse.TryGetProperty("DocumentNumber", out var docNumEl)) docNum = docNumEl.GetString();
+            // FIX: Önce OrderNumber'ı kontrol et (Dolu gelme ihtimali daha yüksek)
+            // Nebim bazen hem DocumentNumber="" hem OrderNumber="123" dönüyor.
+            // Eski kod else-if ile DocumentNumber'a takılıp OrderNumber'ı kaçırıyordu.
+            if (jsonResponse.TryGetProperty("OrderNumber", out var orderNumEl) && orderNumEl.ValueKind == JsonValueKind.String)
+            {
+                docNum = orderNumEl.GetString();
+            }
+
+            // Eğer OrderNumber boşsa DocumentNumber'a bak
+            if (string.IsNullOrWhiteSpace(docNum) &&
+                jsonResponse.TryGetProperty("DocumentNumber", out var docNumEl) && 
+                docNumEl.ValueKind == JsonValueKind.String)
+            {
+                docNum = docNumEl.GetString();
+            }
 
             return new NebimApiResponse<NebimStoreOrderResponse>
             {

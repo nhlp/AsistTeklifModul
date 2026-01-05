@@ -69,12 +69,12 @@ const QuoteCreatePage: React.FC = () => {
   const [newLineProductGroupDesc, setNewLineProductGroupDesc] = useState('');
   const [newLineModelCode, setNewLineModelCode] = useState('');
   const [newLineModelDesc, setNewLineModelDesc] = useState('');
-  
+
   // Değişiklik: Sayı yerine string | number yapıldı ki boş kalabilsin
-  const [newLineQty, setNewLineQty] = useState<string | number>(''); 
+  const [newLineQty, setNewLineQty] = useState<string | number>('');
   const [newLineUnitPrice, setNewLineUnitPrice] = useState<string | number>('');
   const [newLineNetPrice, setNewLineNetPrice] = useState<string | number>('');
-  
+
   const [newLineCurrencyCode, setNewLineCurrencyCode] = useState('TRY');
   const [newLineExchangeRate, setNewLineExchangeRate] = useState<number>(1);
 
@@ -488,7 +488,7 @@ const QuoteCreatePage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
-    if (!selectedCustomer || !selectedCustomer.currAccCode) {
+    if (!selectedCustomer || (!selectedCustomer.currAccCode && !selectedCustomer.prospectCode && !selectedCustomer.id)) {
       setError('Lütfen müşteri seçin');
       return;
     }
@@ -497,7 +497,7 @@ const QuoteCreatePage: React.FC = () => {
       return;
     }
 
-    const paymentPlanItemsDto: CreatePaymentPlanItemDto[] | undefined = generatedPaymentPlan.length > 0 ? 
+    const paymentPlanItemsDto: CreatePaymentPlanItemDto[] | undefined = generatedPaymentPlan.length > 0 ?
       generatedPaymentPlan.map(item => ({
         installmentNumber: item.installmentNumber,
         dueDate: formatDateForAPI(item.dueDate),
@@ -517,7 +517,7 @@ const QuoteCreatePage: React.FC = () => {
       const firstLine = quoteLines[0];
 
       const quoteData: CreateQuoteDto = {
-        customerCode: selectedCustomer.currAccCode,
+        customerCode: selectedCustomer.currAccCode || selectedCustomer.prospectCode || selectedCustomer.id || "POTENTIAL",
         customerName: selectedCustomer.currAccDescription,
         productGroupCode: firstLine.productGroupCode,
         productGroupDescription: firstLine.productGroupDescription,
@@ -661,7 +661,7 @@ const QuoteCreatePage: React.FC = () => {
       borderColor: '#e5e7eb',
       borderRadius: '8px',
       backgroundColor: theme.palette.background.paper,
-      color: '#212529',
+      color: theme.palette.text.primary,
       outline: 'none',
       boxSizing: 'border-box',
       transition: 'all 0.2s ease',
@@ -798,11 +798,11 @@ const QuoteCreatePage: React.FC = () => {
     } as React.CSSProperties,
 
     totalsContainer: {
-      backgroundColor: '#f8f9fa',
+      backgroundColor: theme.palette.mode === 'dark' ? '#1e1e1e' : '#f8f9fa',
       padding: '24px',
       borderRadius: '12px',
       marginTop: '20px',
-      border: '2px solid #e9ecef'
+      border: `2px solid ${theme.palette.mode === 'dark' ? '#333' : '#e9ecef'}`
     } as React.CSSProperties,
 
     totalsRow: {
@@ -944,13 +944,13 @@ const QuoteCreatePage: React.FC = () => {
         <h3 style={styles.sectionTitle}>1. Teklif Detayları</h3>
 
         <div style={styles.grid2}>
-{/* SOL TARA: Müşteri Seçimi */}
+          {/* SOL TARA: Müşteri Seçimi */}
           <div>
-         
-            <CustomerSelect 
-              onCustomerSelect={(c) => setSelectedCustomer(c)} 
+
+            <CustomerSelect
+              onCustomerSelect={(c) => setSelectedCustomer(c)}
               initialCustomer={selectedCustomer}
-              key={selectedCustomer?.id || 'new'} 
+              key={selectedCustomer?.id || 'new'}
             />
           </div>
 
@@ -968,7 +968,7 @@ const QuoteCreatePage: React.FC = () => {
               ✓ KDV Dahil (%{VAT_RATE})
             </div>
           </div>
-          
+
         </div>
 
         <div style={{ ...styles.grid2, marginTop: '20px' }}>
@@ -1248,33 +1248,33 @@ const QuoteCreatePage: React.FC = () => {
           {/* TOTALS */}
           <div style={styles.totalsContainer}>
             <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Brüt Tutar (TL Karşılığı):</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Brüt Tutar (TL Karşılığı):</span>
+              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
                 {formatPrice(grossAmount)} TRY
               </span>
             </div>
             <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Toplam İskonto (TL Karşılığı):</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Toplam İskonto (TL Karşılığı):</span>
+              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
                 {formatPrice(discountAmount)} TRY
               </span>
             </div>
             <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>Ara Toplam (TL Karşılığı):</span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Ara Toplam (TL Karşılığı):</span>
+              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
                 {formatPrice(netAmount)} TRY
               </span>
             </div>
             <div style={styles.totalsRow}>
-              <span style={{ color: '#6c757d', fontWeight: '500' }}>
+              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>
                 KDV Tutarı ({VAT_RATE}%) (TL Karşılığı):
               </span>
-              <span style={{ color: '#212529', fontWeight: '700', fontSize: '17px' }}>
+              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
                 {formatPrice(vatAmount)} TRY
               </span>
             </div>
             <div style={styles.grandTotalRow}>
-              <span style={{ fontWeight: '700', color: '#212529' }}>
+              <span style={{ fontWeight: '700', color: theme.palette.text.primary }}>
                 Genel Toplam (TL Karşılığı):
               </span>
               <span style={{ fontWeight: '800', color: '#0d6efd', fontSize: '24px' }}>
@@ -1500,7 +1500,7 @@ const QuoteCreatePage: React.FC = () => {
           <span>5. Notlar & Açıklama</span>
           <span>{showNotes ? '▲' : '▼'}</span>
         </h3>
-        
+
         {showNotes && (
           <div style={styles.grid2}>
             <div>

@@ -109,3 +109,16 @@ public record NebimPostalAddressDto(
     string? CityCode,
     string? DistrictCode
 );
+
+public record CustomerSearchFilterDto(
+    string? SearchTerm,
+    CustomerTypeCode? CustomerType,
+    bool? IsProspect,
+    int Skip = 0,
+    int Take = 50
+);
+
+public record CustomerSearchResultDto(
+    List<CustomerDto> Customers,
+    int TotalCount
+);

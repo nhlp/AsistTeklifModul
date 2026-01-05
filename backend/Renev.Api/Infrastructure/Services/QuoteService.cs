@@ -191,6 +191,7 @@ public class QuoteService : IQuoteService
       quote.CustomerId,
       quote.CustomerCode,
       quote.CustomerName,
+      quote.Customer?.Email, // ✅ YENİ: Müşteri Email'i
       quote.ProductGroupCode,
       quote.ProductGroupDescription,
       quote.ModelCode,
@@ -246,9 +247,18 @@ public class QuoteService : IQuoteService
     {
         // ... (query ve filtreleme mantığı aynı kalabilir) ...
         var query = _context.Quotes
-      .Include(q => q.QuoteLines)
       .Where(q => !q.IsDeleted)
       .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.ToLower();
+            query = query.Where(q => 
+                (q.QuoteNumber != null && q.QuoteNumber.Contains(term)) ||
+                (q.CustomerCode != null && q.CustomerCode.ToLower().Contains(term)) ||
+                (q.CustomerName != null && q.CustomerName.ToLower().Contains(term))
+            );
+        }
 
         // Filtreler
         if (!string.IsNullOrWhiteSpace(filter.QuoteNumber))
@@ -297,10 +307,24 @@ public class QuoteService : IQuoteService
           .OrderByDescending(q => q.CreatedAt)
           .Skip(filter.Skip)
           .Take(filter.Take)
+          .Select(q => new QuoteListItemDto(
+              q.Id,
+              q.QuoteNumber,
+              q.CustomerCode,
+              q.CustomerName,
+              q.ProductGroupDescription,
+              q.ModelDescription,
+              q.QuoteDate,
+              q.ValidUntil,
+              q.TotalAmount,
+              q.Status,
+              q.IsConvertedToContract,
+              q.QuoteLines.Count,
+              q.CreatedAt
+          ))
           .ToListAsync();
 
-        // ✅ GÜNCELLENDİ: Yeni MapToQuoteListItemDto kullanılıyor
-        var quoteDtos = quotes.Select(MapToQuoteListItemDto).ToList();
+        var quoteDtos = quotes;
 
         return new QuoteSearchResultDto(
           quoteDtos,

@@ -6,7 +6,7 @@ import {
     Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
     DialogContent, DialogActions, Divider, Tooltip, Stack, List, ListItem,
     ListItemText, ListItemIcon, FormControl, InputLabel, Select, Card,
-    CardContent, Grid, Collapse, Badge, Checkbox, Snackbar, useTheme, useMediaQuery,
+    CardContent, Grid, Collapse, Badge, Snackbar, useTheme, useMediaQuery,
     CardActions
 } from '@mui/material';
 import {
@@ -14,8 +14,11 @@ import {
     FileDownload as ExportIcon, Print as PrintIcon, MoreVert as MoreIcon,
     FilterList as FilterIcon, Visibility as ViewIcon, AccountCircle, Business,
     Phone, Email, Clear as ClearIcon, ExpandMore, ExpandLess, Refresh as RefreshIcon,
-    Sort as SortIcon, TableChart as TableIcon, Warning
+
+    Sort as SortIcon, Warning
 } from '@mui/icons-material';
+import { useDebounce } from '../../hooks/useDebounce';
+import { exportToCSV, printTable } from '../../utils/exportHelper';
 import ConvertProspectModal from '../../components/ConvertProspectModal';
 import api from '../../api/apiClient';
 
@@ -60,35 +63,15 @@ const searchInAllFields = (customer: Customer, searchTerm: string) => {
     return [...basicFields, ...typeStatusFields, ...communicationFields].some(field => field.toLowerCase().includes(term));
 };
 
-// Export ve Print Fonksiyonları (Geri Getirildi)
-const exportToCSV = (customers: Customer[], filename: string = 'customers.csv') => {
-    const headers = ['Nebim Kodu', 'Müşteri Adı', 'Müşteri Tipi', 'E-Mail', 'Telefon', 'Durum', 'Oluşturma Tarihi'];
-    const csvContent = [
-        headers.join(','),
-        ...customers.map(customer => [
-            customer.currAccCode || 'Bekliyor', `"${getFullName(customer)}"`,
-            getCustomerTypeName(customer.customerType), getEmail(customer.communications),
-            getPhone(customer.communications), getStatusName(customer),
-            customer.createdAt ? new Date(customer.createdAt).toLocaleDateString('tr-TR') : '-'
-        ].join(','))
-    ].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-};
-
-const printTable = (customers: Customer[]) => {
-    const printContent = `
-        <html><head><title>Müşteri Listesi</title>
-        <style>body{font-family:Arial;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:6px;text-align:left}th{background-color:#f5f5f5}</style>
-        </head><body><h1 style="text-align:center">Müşteri Listesi</h1>
-        <table><thead><tr><th>Kod</th><th>Ad</th><th>Tip</th><th>Email</th><th>Tel</th><th>Durum</th></tr></thead>
-        <tbody>${customers.map(c => `<tr><td>${c.currAccCode || '-'}</td><td>${getFullName(c)}</td><td>${getCustomerTypeName(c.customerType)}</td><td>${getEmail(c.communications)}</td><td>${getPhone(c.communications)}</td><td>${getStatusName(c)}</td></tr>`).join('')}</tbody></table></body></html>`;
-    const printWindow = window.open('', '_blank');
-    if (printWindow) { printWindow.document.write(printContent); printWindow.document.close(); printWindow.print(); }
-};
+// Column definitions
+const getCustomerColumns = () => [
+    { header: 'Kod', accessor: (c: Customer) => c.currAccCode || '-' },
+    { header: 'Ad', accessor: (c: Customer) => getFullName(c) },
+    { header: 'Tip', accessor: (c: Customer) => getCustomerTypeName(c.customerType) },
+    { header: 'Email', accessor: (c: Customer) => getEmail(c.communications) },
+    { header: 'Tel', accessor: (c: Customer) => getPhone(c.communications) },
+    { header: 'Durum', accessor: (c: Customer) => getStatusName(c) }
+];
 
 export default function CustomersPage() {
     const navigate = useNavigate();
@@ -102,6 +85,7 @@ export default function CustomersPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const [customerTypeFilter, setCustomerTypeFilter] = useState<number | 'all'>('all');
     const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'candidate'>('all');
     const [sortField, setSortField] = useState<'name' | 'type' | 'status' | 'date'>('date');
@@ -116,7 +100,6 @@ export default function CustomersPage() {
     const [viewModalOpen, setViewModalOpen] = useState(false);
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
     const [filtersExpanded, setFiltersExpanded] = useState(false);
-    const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const pollingTimeoutRef = useRef<number | null>(null);
 
     // --- İstatistikler (Senin Kodun) ---
@@ -134,56 +117,60 @@ export default function CustomersPage() {
     }, [customers]);
 
     // --- Veri Çekme ---
+    // --- Veri Çekme ---
+    // --- SERVER SIDE STATE ---
+    const [totalCount, setTotalCount] = useState(0);
+
+    // Etkili Filters
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearchTerm, customerTypeFilter, statusFilter, sortField, sortOrder]);
+
+    // Veri Yükleme
+    useEffect(() => {
+        fetchCustomers();
+    }, [page, rowsPerPage, debouncedSearchTerm, customerTypeFilter, statusFilter, sortField, sortOrder]);
+
     const fetchCustomers = async () => {
         try {
             setLoading(true); setError(null);
-            const response = await api.get('/api/customers');
+
+            const params: any = {
+                skip: (page - 1) * rowsPerPage,
+                take: rowsPerPage,
+                customerType: customerTypeFilter === 'all' ? undefined : customerTypeFilter,
+                isProspect: statusFilter === 'all' ? undefined : (statusFilter === 'candidate' ? true : false)
+            };
+
+            // Always use Hybrid Search to get both Local and Nebim customers
+            if (debouncedSearchTerm.length >= 2) {
+                params.search = debouncedSearchTerm;
+            }
+
+            // Note: The hybrid endpoint should handle empty search by returning paginated local customers + potentially remote if applicable/feasible
+            // or just local if no search term is provided, depending on backend implementation.
+            // But user requested "show all", so we hit the hybrid endpoint.
+            const response = await api.get('/api/CustomerSearch/hybrid', { params });
+
             setCustomers(response.data.customers || []);
+            setTotalCount(response.data.totalCount || 0);
         } catch (err: any) {
             setError(err.message || 'Yükleme hatası');
         } finally { setLoading(false); }
     };
 
-    useEffect(() => { fetchCustomers(); return () => { if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current); }; }, []);
+    // Client-side filtering REMOVED
+    // Server-side data used directly
+    const paginatedCustomers = customers;
 
-    // --- Filtreleme ve Sıralama ---
-    const filteredAndSortedCustomers = useMemo(() => {
-        let filtered = customers.filter(customer => {
-            const matchesSearch = searchTerm === '' || searchInAllFields(customer, searchTerm);
-            const matchesType = customerTypeFilter === 'all' || customer.customerType === customerTypeFilter;
-            const matchesStatus = statusFilter === 'all' || (statusFilter === 'registered' && customer.currAccCode) || (statusFilter === 'candidate' && !customer.currAccCode);
-            return matchesSearch && matchesType && matchesStatus;
-        });
-        filtered.sort((a, b) => {
-            let comparison = 0;
-            if (sortField === 'name') comparison = getFullName(a).localeCompare(getFullName(b), 'tr');
-            else if (sortField === 'type') comparison = a.customerType - b.customerType;
-            else if (sortField === 'status') comparison = (a.currAccCode ? 1 : 0) - (b.currAccCode ? 1 : 0);
-            else comparison = new Date(a.createdAt || '').getTime() - new Date(b.createdAt || '').getTime();
-            return sortOrder === 'asc' ? comparison : -comparison;
-        });
-        return filtered;
-    }, [customers, searchTerm, customerTypeFilter, statusFilter, sortField, sortOrder]);
-
-    const paginatedCustomers = useMemo(() => {
-        const startIndex = (page - 1) * rowsPerPage;
-        return filteredAndSortedCustomers.slice(startIndex, startIndex + rowsPerPage);
-    }, [filteredAndSortedCustomers, page, rowsPerPage]);
-
-    const totalPages = Math.ceil(filteredAndSortedCustomers.length / rowsPerPage);
+    const totalPages = Math.ceil(totalCount / rowsPerPage);
 
     // --- Handlerlar ---
     const handleSort = (field: any) => {
         if (sortField === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
         else { setSortField(field); setSortOrder('asc'); }
     };
-    const handleSelectRow = (id: string) => {
-        setSelectedRows(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-    };
-    const handleSelectAll = () => {
-        if (selectedRows.length === paginatedCustomers.length) setSelectedRows([]);
-        else setSelectedRows(paginatedCustomers.map(c => c.id));
-    };
+
     const handleDelete = async () => {
         if (!customerToDelete) return;
         try {
@@ -202,26 +189,50 @@ export default function CustomersPage() {
     if (loading) return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '400px' }}><CircularProgress /></Box>;
 
     return (
-        <Box sx={{ p: { xs: 2, md: 3 } }}>
+        <Box sx={{ p: { xs: 2, md: 3 }, overflowX: 'hidden' }}>
             {/* --- HEADER --- */}
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, mb: 3, gap: 2 }}>
                 <Box>
                     <Typography variant="h4" component="h1" fontWeight="bold">Müşteri Yönetimi</Typography>
-                    <Typography variant="body2" color="text.secondary">Toplam {stats.total} müşteri • {stats.registered} kayıtlı • {stats.candidates} aday</Typography>
+                    <Typography variant="body2" color="text.secondary">Toplam {totalCount} müşteri • {stats.registered} kayıtlı • {stats.candidates} aday (Bu Sayfa)</Typography>
                 </Box>
                 <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' } }}>
-                    <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchCustomers} fullWidth={isMobile}>Yenile</Button>
-                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/customers/create')} fullWidth={isMobile}>Yeni Müşteri</Button>
-                    <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ border: 1, borderColor: 'divider' }}><MoreIcon /></IconButton>
+                    <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchCustomers} sx={{ display: { xs: 'none', sm: 'flex' } }}>Yenile</Button>
+                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/customers/create')} sx={{ display: { xs: 'none', sm: 'flex' } }}>Yeni Müşteri</Button>
+                    <Button variant="outlined" startIcon={<PrintIcon />} onClick={() => printTable('Müşteri Listesi', customers, getCustomerColumns())} sx={{ display: { xs: 'flex', sm: 'none' }, width: '100%' }}>Yazdır</Button>
+                    <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ border: 1, borderColor: 'divider', display: { xs: 'none', sm: 'flex' } }}><MoreIcon /></IconButton>
                     <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-                        <MenuItem onClick={() => { exportToCSV(filteredAndSortedCustomers); setMenuAnchor(null); }}><ExportIcon sx={{ mr: 1 }} /> Excel'e Aktar</MenuItem>
-                        <MenuItem onClick={() => { printTable(filteredAndSortedCustomers); setMenuAnchor(null); }}><PrintIcon sx={{ mr: 1 }} /> Yazdır</MenuItem>
+                        <MenuItem onClick={() => {
+                            exportToCSV(
+                                customers,
+                                ['Nebim Kodu', 'Müşteri Adı', 'Müşteri Tipi', 'E-Mail', 'Telefon', 'Durum', 'Oluşturma Tarihi'],
+                                (c) => [
+                                    c.currAccCode || 'Bekliyor',
+                                    `"${getFullName(c)}"`,
+                                    getCustomerTypeName(c.customerType),
+                                    getEmail(c.communications),
+                                    getPhone(c.communications),
+                                    getStatusName(c),
+                                    c.createdAt ? new Date(c.createdAt).toLocaleDateString('tr-TR') : '-'
+                                ],
+                                'customers.csv'
+                            );
+                            setMenuAnchor(null);
+                        }}>
+                            <ExportIcon sx={{ mr: 1 }} /> Excel'e Aktar (Bu Sayfa)
+                        </MenuItem>
+                        <MenuItem onClick={() => {
+                            printTable('Müşteri Listesi', customers, getCustomerColumns());
+                            setMenuAnchor(null);
+                        }}>
+                            <PrintIcon sx={{ mr: 1 }} /> Yazdır (Bu Sayfa)
+                        </MenuItem>
                     </Menu>
                 </Stack>
             </Box>
 
             {/* --- İSTATİSTİK KARTLARI (GERİ GELDİ) --- */}
-            <Grid container spacing={2} sx={{ mb: 3 }}>
+            <Grid container spacing={2} sx={{ mb: 3, display: { xs: 'none', md: 'flex' } }}>
                 {[
                     { label: 'Toptan', count: stats.wholesale, color: 'primary.main' },
                     { label: 'Bayi', count: stats.dealer, color: 'secondary.main' },
@@ -297,7 +308,7 @@ export default function CustomersPage() {
                 {/* Sonuç Özeti ve Satır Sayısı Seçimi (Geri Geldi) */}
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
                     <Typography variant="body2" color="text.secondary">
-                        {filteredAndSortedCustomers.length} kayıt • {selectedRows.length} seçili
+                        {totalCount} kayıt
                     </Typography>
                     <FormControl size="small" sx={{ minWidth: 100 }}>
                         <Select value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
@@ -345,9 +356,7 @@ export default function CustomersPage() {
                             <Table>
                                 <TableHead>
                                     <TableRow sx={{ bgcolor: 'action.hover' }}>
-                                        <TableCell padding="checkbox">
-                                            <Checkbox checked={selectedRows.length === paginatedCustomers.length} indeterminate={selectedRows.length > 0 && selectedRows.length < paginatedCustomers.length} onChange={handleSelectAll} />
-                                        </TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold', width: 50 }}>#</TableCell>
                                         <TableCell sx={{ fontWeight: 'bold', cursor: 'pointer' }} onClick={() => handleSort('name')}>Ad <SortIcon sx={{ fontSize: 14, verticalAlign: 'middle' }} /></TableCell>
                                         <TableCell sx={{ fontWeight: 'bold' }}>Kod</TableCell>
                                         <TableCell sx={{ fontWeight: 'bold' }}>Tip</TableCell>
@@ -358,8 +367,12 @@ export default function CustomersPage() {
                                 </TableHead>
                                 <TableBody>
                                     {paginatedCustomers.map((customer) => (
-                                        <TableRow key={customer.id} hover selected={selectedRows.includes(customer.id)}>
-                                            <TableCell padding="checkbox"><Checkbox checked={selectedRows.includes(customer.id)} onChange={() => handleSelectRow(customer.id)} /></TableCell>
+                                        <TableRow key={customer.id} hover>
+                                            <TableCell>
+                                                <Typography variant="body2" color="text.secondary">
+                                                    {(page - 1) * rowsPerPage + paginatedCustomers.indexOf(customer) + 1}
+                                                </Typography>
+                                            </TableCell>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight="medium">{getFullName(customer)}</Typography>
                                                 <Typography variant="caption" color="text.secondary">{new Date(customer.createdAt!).toLocaleDateString('tr-TR')}</Typography>

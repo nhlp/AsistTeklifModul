@@ -105,13 +105,17 @@ export interface ContractSearchParams {
   isConvertedToOrder?: boolean;
   productGroupCode?: string;
   modelCode?: string;
+  searchTerm?: string;
   skip?: number;
   take?: number;
 }
 
 export interface ContractSearchResult {
   contracts: ContractListItemDto[];
-  total: number;
+  totalCount: number;
+  skip: number;
+  take: number;
+  hasMore: boolean;
 }
 
 export interface EnterPaymentDocumentDto {
@@ -137,14 +141,14 @@ export interface PaymentDocumentDto {
   paymentDocumentNumber: string;
   paidAmount: number;
   paymentDate: string;
-    paymentMethod: PaymentMethodType; 
+  paymentMethod: PaymentMethodType;
   notes?: string;
   createdAt: string;
   createdBy: string;
   createdByName: string;
   files: PaymentDocumentFileDto[];
 
-    officeCode?: string;
+  officeCode?: string;
   currAccCode?: string;
   docCurrencyCode?: string;
   cashAccountCode?: string;
@@ -366,7 +370,7 @@ export const contractApi = {
       }
 
 
-      const url = window.URL.createObjectURL(response.data); 
+      const url = window.URL.createObjectURL(response.data);
 
       const link = document.createElement('a');
       link.href = url;
@@ -375,7 +379,7 @@ export const contractApi = {
       link.click(); // İndirmeyi tetikle
 
       // Temizlik
-      document.body.removeChild(link); 
+      document.body.removeChild(link);
       window.URL.revokeObjectURL(url); // Belleği serbest bırak
 
     } catch (error: any) {
@@ -401,38 +405,38 @@ export const contractApi = {
   /**
    * Ödeme kaydı oluştur + dosya yükle (tek seferde)
    */
-// contractApi.ts içinde createPaymentWithFiles metodunu güncelle
-createPaymentWithFiles: async (
-  contractId: string,
-  paymentData: any, // FormData olarak gideceği için any
-  files: File[]
-): Promise<PaymentDocumentDto> => {
-  const formData = new FormData();
-  
-  // Tüm alanları FormData'ya ekle
-  Object.keys(paymentData).forEach(key => {
-    const value = paymentData[key];
-    if (value !== undefined && value !== null) {
-      formData.append(key, value.toString());
-    }
-  });
-  
-  // Dosyaları ekle
-  files.forEach((file) => {
-    formData.append('files', file);
-  });
+  // contractApi.ts içinde createPaymentWithFiles metodunu güncelle
+  createPaymentWithFiles: async (
+    contractId: string,
+    paymentData: any, // FormData olarak gideceği için any
+    files: File[]
+  ): Promise<PaymentDocumentDto> => {
+    const formData = new FormData();
 
-  const response = await api.post(
-    `/api/Contracts/${contractId}/payments/with-files`,
-    formData,
-    {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    }
-  );
-  return response.data;
-},
+    // Tüm alanları FormData'ya ekle
+    Object.keys(paymentData).forEach(key => {
+      const value = paymentData[key];
+      if (value !== undefined && value !== null) {
+        formData.append(key, value.toString());
+      }
+    });
+
+    // Dosyaları ekle
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+
+    const response = await api.post(
+      `/api/Contracts/${contractId}/payments/with-files`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  },
 };
 
 // ==================== HELPER FUNCTIONS ====================

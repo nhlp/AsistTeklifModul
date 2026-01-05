@@ -27,8 +27,11 @@ public class NebimStoreOrderLine
 public class CreateStoreOrderDto
 {
     public string CustomerCode { get; set; }
+    public string? CustomerName { get; set; }
     public string CustomerWarehouseCode { get; set; }
     public string OrderDate { get; set; } = string.Empty;
+    public string TaxTypeCode { get; set; } = "4"; // Varsayılan
+    public string CurrencyCode { get; set; } = "EUR"; // Varsayılan
     public List<CreateStoreOrderLineDto> Lines { get; set; }
 }
 
@@ -36,7 +39,9 @@ public class CreateStoreOrderLineDto
 {
     public string Barcode { get; set; } // Ürün Barkodu
     public string ItemCode { get; set; } = string.Empty;
+    public string? ItemDescription { get; set; }
     public double Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
 }
 // Nebim'den Dönecek Cevap Modeli
 public class NebimStoreOrderResponse

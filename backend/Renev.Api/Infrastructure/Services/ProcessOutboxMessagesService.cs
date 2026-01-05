@@ -29,18 +29,27 @@ public class ProcessOutboxMessagesService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Outbox Message Processor Service is starting.");
-        while (!stoppingToken.IsCancellationRequested)
+        try 
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                await ProcessMessages(stoppingToken);
+                try
+                {
+                    await ProcessMessages(stoppingToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "An unhandled exception occurred in the outbox processing loop.");
+                }
+                
+                await Task.Delay(TimeSpan.FromSeconds(_settings.IntervalSeconds), stoppingToken);
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An unhandled exception occurred in the outbox processing loop.");
-            }
-            await Task.Delay(TimeSpan.FromSeconds(_settings.IntervalSeconds), stoppingToken);
         }
+        catch (OperationCanceledException)
+        {
+            // Graceful shutdown
+        }
+        
         _logger.LogInformation("Outbox Message Processor Service is stopping.");
     }
 

@@ -8,6 +8,8 @@ export interface Customer {
   currAccDescription: string;
   customerType: number;
   creditLimit: number;
+  isProspect?: boolean;
+  prospectCode?: string;
 }
 
 interface CustomerSelectProps {
@@ -50,16 +52,18 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({ onCustomerSelect, initi
     setLoading(true);
     timeoutRef.current = window.setTimeout(async () => {
       try {
-        const res = await api.get('/api/StoreOrders/search-customers', { 
-          params: { search } 
+        const res = await api.get('/api/CustomerSearch/hybrid', {
+          params: { search }
         });
-        
-        const customers = res.data.map((c: any) => ({
-          id: c.currAccCode, 
-          currAccCode: c.currAccCode, 
-          currAccDescription: c.currAccDescription, 
+
+        const customers = (res.data.customers || []).map((c: any) => ({
+          id: c.currAccCode || c.id,
+          currAccCode: c.currAccCode,
+          currAccDescription: c.currAccDescription,
           creditLimit: c.creditLimit || 0,
-          customerType: 0
+          customerType: c.customerType || 0,
+          isProspect: c.isProspect,
+          prospectCode: c.prospectCode
         }));
 
         setSuggestions(customers);
@@ -106,16 +110,16 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({ onCustomerSelect, initi
     <div className="form-group" ref={dropdownRef}>
       <label className="form-label">Müşteri Arama</label>
       <div className="input-loading-wrapper">
-         <input 
-           type="text" 
-           className="form-input" 
-           placeholder="🔍 Müşteri Kodu veya Adı..." 
-           value={search} 
-           onChange={(e) => setSearch(e.target.value)} 
-         />
-         {loading && <div className="spinner input-loading-icon"></div>}
+        <input
+          type="text"
+          className="form-input"
+          placeholder="🔍 Müşteri Kodu veya Adı..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {loading && <div className="spinner input-loading-icon"></div>}
       </div>
-      
+
       {showDropdown && suggestions.length > 0 && (
         <div className="search-dropdown">
           {suggestions.map(c => (
@@ -124,7 +128,7 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({ onCustomerSelect, initi
               <div className="search-item-subtitle">{c.currAccDescription}</div>
               {c.creditLimit > 0 && (
                 <div className="search-item-meta">
-                   💳 Limit: {new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2 }).format(c.creditLimit)}
+                  💳 Limit: {new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2 }).format(c.creditLimit)}
                 </div>
               )}
             </div>

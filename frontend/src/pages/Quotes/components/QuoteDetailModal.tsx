@@ -14,7 +14,7 @@ import { QuoteDetailDto, QuoteStatus, quoteApi, PaymentPlanItemDto } from '../..
 import QuoteStatusChip from '../../../components/QuoteStatusChip';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
-import { PermissionGuard } from '../../../auth/PermissionGuard';
+import { PermissionGuard, usePermission } from '../../../auth/PermissionGuard';
 
 interface QuoteDetailModalProps {
     open: boolean;
@@ -63,8 +63,12 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
     onSendEmail
 }) => {
     const navigate = useNavigate();
-    
+
     const [loading, setLoading] = useState(false);
+
+    // Yetki kontrolleri
+    const canApproveManager = usePermission("Permissions.Quotes.ApproveManager");
+    const canApproveOwner = usePermission("Permissions.Quotes.ApproveOwner");
 
     if (!quote) return null;
 
@@ -158,12 +162,12 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
             }}
         >
             {/* 1. HEADER / DIALOG TITLE (Dark Mode Uyumlu) */}
-            <DialogTitle sx={{ 
-                pb: 1, 
+            <DialogTitle sx={{
+                pb: 1,
                 // ✨ Dark Mode uyumu: background.paper'ı kullan
-                bgcolor: 'background.paper', 
+                bgcolor: 'background.paper',
                 color: 'text.primary',
-                borderBottom: 1, 
+                borderBottom: 1,
                 borderColor: 'divider'
             }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -200,14 +204,14 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                     </Box>
                 ) : (
                     <Grid container spacing={0} sx={{ height: '100%' }}>
-                        
+
                         {/* 2. SOL PANEL (Dark Mode Uyumlu Arka Plan) */}
-                        <Grid item xs={12} md={4} sx={{ 
-                            borderRight: 1, 
-                            borderColor: 'divider', 
+                        <Grid item xs={12} md={4} sx={{
+                            borderRight: 1,
+                            borderColor: 'divider',
                             // ✨ Dark Mode uyumu: background.default kullan
-                            bgcolor: 'background.default', 
-                            overflowY: 'auto' 
+                            bgcolor: 'background.default',
+                            overflowY: 'auto'
                         }}>
                             <Box sx={{ p: 3 }}>
                                 {/* Müşteri */}
@@ -439,7 +443,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                         <Typography variant="h6" fontWeight="bold" gutterBottom color="text.primary" sx={{ mb: 2 }}>
                                             💰 FİNANSAL ÖZET
                                         </Typography>
-                                        
+
                                         <Stack spacing={1} divider={<Divider light />}>
                                             {/* Brüt Tutar */}
                                             <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -492,7 +496,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                         </Stack>
                                     </CardContent>
                                 </Card>
-                                
+
                                 {/* 5. Ödeme Planı Tablosu */}
                                 {quote.paymentPlan && quote.paymentPlan.length > 0 && (
                                     <Card sx={{ mb: 2, boxShadow: 3, bgcolor: 'background.paper' }}>
@@ -548,13 +552,13 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
             </DialogContent>
 
             {/* 6. DİALOG ACTIONS (Dark Mode Uyumlu) */}
-            <DialogActions sx={{ 
-                p: 2, 
+            <DialogActions sx={{
+                p: 2,
                 // ✨ Dark Mode uyumu: background.default kullan
-                bgcolor: 'background.default', 
-                borderTop: 1, 
+                bgcolor: 'background.default',
+                borderTop: 1,
                 borderColor: 'divider',
-                justifyContent: 'space-between' 
+                justifyContent: 'space-between'
             }}>
                 <Box>
                     <Button
@@ -605,33 +609,76 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                     )}
 
                     {/* Onay/Red butonları (Onay Bekleyenler) */}
-                    {(quote.status === QuoteStatus.PendingSalesManager || quote.status === QuoteStatus.PendingOwner) && (
-                        <>
-                            <Button
-                                color="error"
-                                variant="outlined"
-                                startIcon={<RejectIcon />}
-                                onClick={handleReject}
-                                disabled={loading}
-                                size="large"
-                            >
-                                Reddet
-                            </Button>
+                    {/* Satış Müdürü Onayı (Bekleyen) */}
+                    {quote.status === QuoteStatus.PendingSalesManager && (
+                        canApproveManager ? (
+                            <>
+                                <Button
+                                    color="error"
+                                    variant="outlined"
+                                    startIcon={<RejectIcon />}
+                                    onClick={handleReject}
+                                    disabled={loading}
+                                    size="large"
+                                >
+                                    Reddet
+                                </Button>
 
-                            <Button
-                                color="success"
-                                variant="contained"
-                                startIcon={<ApproveIcon />}
-                                onClick={handleApprove}
-                                disabled={loading}
-                                size="large"
-                            >
-                                {quote.status === QuoteStatus.PendingSalesManager
-                                    ? "Satış Müdürü Onayla"
-                                    : "İşletme Sahibi Onayla"
-                                }
-                            </Button>
-                        </>
+                                <Button
+                                    color="success"
+                                    variant="contained"
+                                    startIcon={<ApproveIcon />}
+                                    onClick={handleApprove}
+                                    disabled={loading}
+                                    size="large"
+                                >
+                                    Satış Müdürü Onayla
+                                </Button>
+                            </>
+                        ) : (
+                            <Chip
+                                label="Satış Müdürü Onayı Bekleniyor"
+                                color="warning"
+                                variant="outlined"
+                                sx={{ fontWeight: 'bold' }}
+                            />
+                        )
+                    )}
+
+                    {/* İşletme Sahibi Onayı (Bekleyen) */}
+                    {quote.status === QuoteStatus.PendingOwner && (
+                        canApproveOwner ? (
+                            <>
+                                <Button
+                                    color="error"
+                                    variant="outlined"
+                                    startIcon={<RejectIcon />}
+                                    onClick={handleReject}
+                                    disabled={loading}
+                                    size="large"
+                                >
+                                    Reddet
+                                </Button>
+
+                                <Button
+                                    color="success"
+                                    variant="contained"
+                                    startIcon={<ApproveIcon />}
+                                    onClick={handleApprove}
+                                    disabled={loading}
+                                    size="large"
+                                >
+                                    İşletme Sahibi Onayla
+                                </Button>
+                            </>
+                        ) : (
+                            <Chip
+                                label="İşletme Sahibi Onayı Bekleniyor"
+                                color="warning"
+                                variant="outlined"
+                                sx={{ fontWeight: 'bold' }}
+                            />
+                        )
                     )}
 
                     {/* Sözleşmeye Çevir butonu (Onaylandı) */}

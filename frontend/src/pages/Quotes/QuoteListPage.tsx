@@ -6,7 +6,7 @@ import {
     TableHead, TableBody, TableRow, TableCell, IconButton, Button, TextField,
     Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
     DialogContent, DialogActions, Divider, Tooltip, Stack, FormControl,
-    InputLabel, Select, Card, CardContent, Grid, Collapse, Badge, Checkbox,
+    InputLabel, Select, Card, CardContent, Grid, Collapse, Badge, CardActions,
     Snackbar, useTheme, useMediaQuery
 } from '@mui/material';
 import {
@@ -14,14 +14,16 @@ import {
     FileDownload as ExportIcon, Print as PrintIcon, MoreVert as MoreIcon,
     Visibility as ViewIcon, Clear as ClearIcon, ExpandMore, ExpandLess,
     Refresh as RefreshIcon, Description as ContractIcon, FilterList as FilterIcon,
-    Assignment, CalendarToday, AttachMoney
+    Assignment
 } from '@mui/icons-material';
-import { quoteApi, QuoteListItemDto, QuoteDetailDto, QuoteStatus, getQuoteStatusText, getQuoteStatusColor } from '../../api/quoteApi';
-import { contractApi } from '../../api/contractApi'; 
+import { quoteApi, QuoteListItemDto, QuoteDetailDto, QuoteStatus, getQuoteStatusText } from '../../api/quoteApi';
+import { contractApi } from '../../api/contractApi';
 import QuoteStatusChip from '../../components/QuoteStatusChip';
-import QuoteDetailModal from './components/QuoteDetailModal'; 
-import SendEmailModal from './components/SendEmailModal'; 
+import QuoteDetailModal from './components/QuoteDetailModal';
+import SendEmailModal from './components/SendEmailModal';
 import { PermissionGuard } from '../../auth/PermissionGuard';
+import { useDebounce } from '../../hooks/useDebounce';
+import { exportToCSV, printTable } from '../../utils/exportHelper';
 // Utility Functions
 const formatDate = (dateString: string): string => {
     return new Date(dateString).toLocaleDateString('tr-TR', {
@@ -44,84 +46,19 @@ const formatPrice = (price: number) => {
     }).format(price);
 };
 
-const exportToCSV = (quotes: QuoteListItemDto[], filename: string = 'teklifler.csv') => {
-    const headers = ['Teklif No', 'Müşteri Kodu', 'Müşteri Adı', 'Ürün Grubu', 'Model', 'Tarih', 'Tutar', 'Para Birimi', 'Durum'];
-    const csvContent = [
-        headers.join(','),
-        ...quotes.map(quote => [
-            quote.quoteNumber,
-            quote.customerCode,
-            `"${quote.customerName}"`,
-            `"${quote.productGroupDescription}"`,
-            `"${quote.modelDescription}"`,
-            formatDate(quote.quoteDate),
-            quote.totalAmount.toFixed(2),
-            getQuoteStatusText(quote.status)
-        ].join(','))
-    ].join('\n');
 
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-};
 
-const printTable = (quotes: QuoteListItemDto[]) => {
-    const printContent = `
-        <html>
-        <head>
-            <title>Teklif Listesi</title>
-            <style>
-                body { font-family: Arial, sans-serif; font-size: 12px; }
-                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
-                th { background-color: #f5f5f5; font-weight: bold; }
-                .header { text-align: center; margin-bottom: 20px; }
-            </style>
-        </head>
-        <body>
-            <div class="header">
-                <h1>Teklif Listesi</h1>
-                <p>Tarih: ${new Date().toLocaleDateString('tr-TR')}</p>
-                <p>Toplam: ${quotes.length} teklif</p>
-            </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Teklif No</th>
-                        <th>Müşteri</th>
-                        <th>Ürün Grubu</th>
-                        <th>Model</th>
-                        <th>Tarih</th>
-                        <th>Tutar</th>
-                        <th>Durum</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${quotes.map(quote => `
-                        <tr>
-                            <td>${quote.quoteNumber}</td>
-                            <td>${quote.customerCode} - ${quote.customerName}</td>
-                            <td>${quote.productGroupDescription}</td>
-                            <td>${quote.modelDescription}</td>
-                            <td>${formatDate(quote.quoteDate)}</td>
-                            <td>${getQuoteStatusText(quote.status)}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-        </body>
-        </html>
-    `;
-
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-        printWindow.document.write(printContent);
-        printWindow.document.close();
-        printWindow.print();
-    }
-};
+// Column definitions for export/print
+const getQuoteColumns = () => [
+    { header: 'Teklif No', accessor: (q: QuoteListItemDto) => q.quoteNumber },
+    { header: 'Müşteri Kodu', accessor: (q: QuoteListItemDto) => q.customerCode },
+    { header: 'Müşteri Adı', accessor: (q: QuoteListItemDto) => q.customerName },
+    { header: 'Ürün Grubu', accessor: (q: QuoteListItemDto) => q.productGroupDescription },
+    { header: 'Model', accessor: (q: QuoteListItemDto) => q.modelDescription },
+    { header: 'Tarih', accessor: (q: QuoteListItemDto) => formatDate(q.quoteDate) },
+    { header: 'Tutar', accessor: (q: QuoteListItemDto) => formatPrice(q.totalAmount), align: 'right' as const },
+    { header: 'Durum', accessor: (q: QuoteListItemDto) => getQuoteStatusText(q.status) }
+];
 
 export default function QuoteListPage() {
     const navigate = useNavigate();
@@ -144,7 +81,7 @@ export default function QuoteListPage() {
 
     const [viewModalOpen, setViewModalOpen] = useState(false);
     const [selectedQuote, setSelectedQuote] = useState<QuoteDetailDto | null>(null);
-    const [modalLoading, setModalLoading] = useState(false);
+
 
     // Convert modal state'leri
     const [convertModalOpen, setConvertModalOpen] = useState(false);
@@ -158,6 +95,7 @@ export default function QuoteListPage() {
     const [quoteForEmail, setQuoteForEmail] = useState<QuoteDetailDto | null>(null);
 
     const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearchTerm = useDebounce(searchTerm, 500); // 500ms debounce
     const [statusFilter, setStatusFilter] = useState<QuoteStatus | 'all'>('all');
     const [convertedFilter, setConvertedFilter] = useState<'all' | 'converted' | 'not_converted'>('all');
     const [sortField, setSortField] = useState<'date' | 'amount'>('date');
@@ -169,7 +107,6 @@ export default function QuoteListPage() {
     const [quoteToDelete, setQuoteToDelete] = useState<QuoteListItemDto | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
     const [filtersExpanded, setFiltersExpanded] = useState(false);
-    const [selectedRows, setSelectedRows] = useState<string[]>([]);
 
     const stats = useMemo(() => {
         const total = quotes.length;
@@ -183,9 +120,19 @@ export default function QuoteListPage() {
         return { total, draft, pendingSalesManager, pendingOwner, approved, rejected, converted };
     }, [quotes]);
 
+    // --- SERVER SIDE STATE ---
+    const [totalCount, setTotalCount] = useState(0);
+
+    // Etkili Filters (Arama ve filtreleme değiştiğinde sayfa 1'e dönmeli)
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearchTerm, statusFilter, convertedFilter, sortField, sortOrder]);
+
+    // Veri Yükleme (Filtreler veya sayfa değiştiğinde çalışır)
     useEffect(() => {
         loadQuotes();
-    }, []);
+    }, [page, rowsPerPage, debouncedSearchTerm, statusFilter, convertedFilter, sortField, sortOrder]);
+
 
     const loadQuotes = async () => {
         try {
@@ -193,11 +140,16 @@ export default function QuoteListPage() {
             setError(null);
 
             const response = await quoteApi.search({
-                skip: 0,
-                take: 1000
+                searchTerm: debouncedSearchTerm,
+                status: statusFilter === 'all' ? undefined : statusFilter,
+                isConvertedToContract: convertedFilter === 'all' ? undefined : (convertedFilter === 'converted' ? true : false),
+                // Sıralama backend'de şu an sabit (CreatedAt desc). İleride eklenebilir.
+                skip: (page - 1) * rowsPerPage,
+                take: rowsPerPage
             });
 
             setQuotes(response.quotes || []);
+            setTotalCount(response.totalCount);
         } catch (err: any) {
             console.error('API hatası:', err);
             setError(`Teklifler yüklenemedi: ${err.response?.data?.message || err.message}`);
@@ -207,19 +159,19 @@ export default function QuoteListPage() {
     };
 
     const loadQuoteDetail = async (quoteId: string) => {
-        setModalLoading(true);
         try {
             const response = await quoteApi.getById(quoteId);
             setSelectedQuote(response);
             setViewModalOpen(true);
+            return response; // Veriyi döndür
         } catch (err: any) {
             setSnackbar({
                 open: true,
                 message: 'Teklif detayı yüklenemedi',
                 severity: 'error'
             });
+            return null;
         } finally {
-            setModalLoading(false);
         }
     };
 
@@ -235,7 +187,13 @@ export default function QuoteListPage() {
                 severity: 'success'
             });
 
-            setQuotes(prev => prev.filter(q => q.id !== quoteToDelete.id));
+            // Silinen satır tek ise ve son sayfadaysak bir önceki sayfaya git
+            if (quotes.length === 1 && page > 1) {
+                setPage(prev => prev - 1);
+            } else {
+                loadQuotes();
+            }
+
             setDeleteDialogOpen(false);
             setQuoteToDelete(null);
         } catch (err: any) {
@@ -283,46 +241,11 @@ export default function QuoteListPage() {
         }
     };
 
-    const filteredAndSortedQuotes = useMemo(() => {
-        let filtered = quotes.filter(quote => {
-            const matchesSearch = searchTerm === '' ||
-                quote.quoteNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                quote.customerCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                quote.customerName.toLowerCase().includes(searchTerm.toLowerCase());
+    // Server-side data is directly used
+    const paginatedQuotes = quotes;
 
-            const matchesStatus = statusFilter === 'all' || quote.status === statusFilter;
-
-            const matchesConverted = convertedFilter === 'all' ||
-                (convertedFilter === 'converted' && quote.isConvertedToContract) ||
-                (convertedFilter === 'not_converted' && !quote.isConvertedToContract);
-
-            return matchesSearch && matchesStatus && matchesConverted;
-        });
-
-        filtered.sort((a, b) => {
-            let comparison = 0;
-
-            switch (sortField) {
-                case 'date':
-                    comparison = new Date(a.quoteDate).getTime() - new Date(b.quoteDate).getTime();
-                    break;
-                case 'amount':
-                    comparison = a.totalAmount - b.totalAmount;
-                    break;
-            }
-
-            return sortOrder === 'asc' ? comparison : -comparison;
-        });
-
-        return filtered;
-    }, [quotes, searchTerm, statusFilter, convertedFilter, sortField, sortOrder]);
-
-    const paginatedQuotes = useMemo(() => {
-        const startIndex = (page - 1) * rowsPerPage;
-        return filteredAndSortedQuotes.slice(startIndex, startIndex + rowsPerPage);
-    }, [filteredAndSortedQuotes, page, rowsPerPage]);
-
-    const totalPages = Math.ceil(filteredAndSortedQuotes.length / rowsPerPage);
+    // Total pages calculation
+    const totalPages = Math.ceil(totalCount / rowsPerPage);
 
     const handleMenuClose = () => setMenuAnchor(null);
 
@@ -335,22 +258,6 @@ export default function QuoteListPage() {
         setPage(1);
     };
 
-    const handleSelectRow = (quoteId: string) => {
-        setSelectedRows(prev =>
-            prev.includes(quoteId)
-                ? prev.filter(id => id !== quoteId)
-                : [...prev, quoteId]
-        );
-    };
-
-    const handleSelectAll = () => {
-        if (selectedRows.length === paginatedQuotes.length) {
-            setSelectedRows([]);
-        } else {
-            setSelectedRows(paginatedQuotes.map(q => q.id));
-        }
-    };
-
     if (loading) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
@@ -361,9 +268,9 @@ export default function QuoteListPage() {
     }
 
     return (
-<Box sx={{ p: { xs: 1, md: 3 } }}>
+        <Box sx={{ p: { xs: 1, md: 3 }, overflowX: 'hidden' }}>
             {/* Header */}
-           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, mb: 3, gap: 2 }}>
+            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, mb: 3, gap: 2 }}>
                 <Box>
                     <Typography variant="h4" component="h1" fontWeight="bold">
                         Teklif Yönetimi
@@ -372,25 +279,33 @@ export default function QuoteListPage() {
                         Toplam {stats.total} teklif • {stats.approved} onaylandı • {stats.converted} sözleşmeye çevrildi
                     </Typography>
                 </Box>
-          <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' }, justifyContent: 'flex-end' }}>
+                <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' }, justifyContent: 'flex-end' }}>
                     <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadQuotes} sx={{ display: { xs: 'none', sm: 'flex' } }}>
                         Yenile
                     </Button>
                     <PermissionGuard permission="Permissions.Quotes.Create">
-                    <Button
-                        variant="contained"
-                        startIcon={<AddIcon />}
-                        onClick={() => navigate('/quotes/new')}
-                        fullWidth={isMobile}
-                       
-                    >
-                        Yeni Teklif
-                    </Button>
+                        <Button
+                            variant="contained"
+                            startIcon={<AddIcon />}
+                            onClick={() => navigate('/quotes/new')}
+                            sx={{ display: { xs: 'none', sm: 'flex' } }}
+                        >
+                            Yeni Teklif
+                        </Button>
                     </PermissionGuard>
+
+                    <Button
+                        variant="outlined"
+                        startIcon={<PrintIcon />}
+                        onClick={() => printTable('Teklif Listesi', quotes, getQuoteColumns())}
+                        sx={{ display: { xs: 'flex', sm: 'none' }, width: '100%' }}
+                    >
+                        Yazdır
+                    </Button>
 
                     <IconButton
                         onClick={(e) => setMenuAnchor(e.currentTarget)}
-                        sx={{ border: 1, borderColor: 'divider' }}
+                        sx={{ border: 1, borderColor: 'divider', display: { xs: 'none', sm: 'flex' } }}
                     >
                         <MoreIcon />
                     </IconButton>
@@ -401,141 +316,155 @@ export default function QuoteListPage() {
                         onClose={handleMenuClose}
                     >
                         <MenuItem onClick={() => {
-                            exportToCSV(filteredAndSortedQuotes);
+                            exportToCSV(
+                                quotes,
+                                ['Teklif No', 'Müşteri Kodu', 'Müşteri Adı', 'Ürün Grubu', 'Model', 'Tarih', 'Tutar', 'Durum'],
+                                (q: QuoteListItemDto) => [
+                                    q.quoteNumber,
+                                    q.customerCode,
+                                    `"${q.customerName}"`,
+                                    `"${q.productGroupDescription}"`,
+                                    `"${q.modelDescription}"`,
+                                    formatDate(q.quoteDate),
+                                    q.totalAmount.toFixed(2),
+                                    getQuoteStatusText(q.status)
+                                ],
+                                'teklifler.csv'
+                            );
                             handleMenuClose();
                         }}>
                             <ExportIcon sx={{ mr: 1 }} />
-                            Excel'e Aktar ({filteredAndSortedQuotes.length})
+                            Excel'e Aktar (Bu Sayfa)
                         </MenuItem>
                         <MenuItem onClick={() => {
-                            printTable(filteredAndSortedQuotes);
+                            printTable('Teklif Listesi', quotes, getQuoteColumns());
                             handleMenuClose();
                         }}>
                             <PrintIcon sx={{ mr: 1 }} />
-                            Yazdır ({filteredAndSortedQuotes.length})
+                            Yazdır (Bu Sayfa)
                         </MenuItem>
                     </Menu>
                 </Stack>
             </Box>
 
             {/* İstatistikler */}
-            <Box sx={{ overflowX: 'auto', pb: 1, mb: 2 }}>
-            <Grid container spacing={2} sx={{ mb: 3 }}>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="default" fontWeight="bold">
-                                {stats.draft}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Taslak
-                            </Typography>
-                        </CardContent>
-                    </Card>
+            <Box sx={{ overflowX: 'auto', pb: 1, mb: 2, display: { xs: 'none', md: 'block' } }}>
+                <Grid container spacing={2} sx={{ mb: 3 }}>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="default" fontWeight="bold">
+                                    {stats.draft}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Taslak
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="warning.main" fontWeight="bold">
+                                    {stats.pendingSalesManager}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Satış Müd. Onayı
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="info.main" fontWeight="bold">
+                                    {stats.pendingOwner}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Sahip Onayı
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="success.main" fontWeight="bold">
+                                    {stats.approved}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Onaylandı
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="error.main" fontWeight="bold">
+                                    {stats.rejected}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Reddedildi
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
+                                <Typography variant="h5" color="primary.main" fontWeight="bold">
+                                    {stats.converted}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Sözleşme Oldu
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="warning.main" fontWeight="bold">
-                                {stats.pendingSalesManager}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Satış Müd. Onayı
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="info.main" fontWeight="bold">
-                                {stats.pendingOwner}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Sahip Onayı
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="success.main" fontWeight="bold">
-                                {stats.approved}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Onaylandı
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="error.main" fontWeight="bold">
-                                {stats.rejected}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Reddedildi
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                    <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 1.5 }}>
-                            <Typography variant="h5" color="primary.main" fontWeight="bold">
-                                {stats.converted}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Sözleşme Oldu
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                </Grid>
-            </Grid>
-</Box>
+            </Box>
             {/* Filtreler */}
             <Paper sx={{ p: 2, mb: 3 }}>
-               <Grid container spacing={2} alignItems="center">
+                <Grid container spacing={2} alignItems="center">
                     <Grid item xs={12} md={6}>
-                    <TextField
-                        placeholder="Teklif no, müşteri kodu veya adı..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        fullWidth
-                        size="small"
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon />
-                                </InputAdornment>
-                            ),
-                            endAdornment: searchTerm && (
-                                <InputAdornment position="end">
-                                    <IconButton size="small" onClick={() => setSearchTerm('')}>
-                                        <ClearIcon />
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ flexGrow: 1, mr: 2 }}
-                    />
-</Grid>
+                        <TextField
+                            placeholder="Teklif no, müşteri kodu veya adı..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            fullWidth
+                            size="small"
+                            InputProps={{
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <SearchIcon />
+                                    </InputAdornment>
+                                ),
+                                endAdornment: searchTerm && (
+                                    <InputAdornment position="end">
+                                        <IconButton size="small" onClick={() => setSearchTerm('')}>
+                                            <ClearIcon />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            }}
+                            sx={{ flexGrow: 1, mr: 2 }}
+                        />
+                    </Grid>
                     <Grid item xs={6} md={3}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<FilterIcon />}
-                        endIcon={filtersExpanded ? <ExpandLess /> : <ExpandMore />}
-                        onClick={() => setFiltersExpanded(!filtersExpanded)}
-                        sx={{ mr: 1 }}
-                    >
-                        Filtreler
-                        {(statusFilter !== 'all' || convertedFilter !== 'all') && (
-                            <Badge color="primary" variant="dot" sx={{ ml: 1 }} />
-                        )}
-                    </Button>
-</Grid>
+                        <Button
+                            variant="outlined"
+                            startIcon={<FilterIcon />}
+                            endIcon={filtersExpanded ? <ExpandLess /> : <ExpandMore />}
+                            onClick={() => setFiltersExpanded(!filtersExpanded)}
+                            sx={{ mr: 1 }}
+                        >
+                            Filtreler
+                            {(statusFilter !== 'all' || convertedFilter !== 'all') && (
+                                <Badge color="primary" variant="dot" sx={{ ml: 1 }} />
+                            )}
+                        </Button>
+                    </Grid>
                     {(searchTerm || statusFilter !== 'all' || convertedFilter !== 'all') && (
                         <Button
                             variant="outlined"
@@ -547,12 +476,12 @@ export default function QuoteListPage() {
                             Temizle
                         </Button>
                     )}
-                    
-                
-</Grid>
+
+
+                </Grid>
                 <Collapse in={filtersExpanded}>
                     <Divider sx={{ mb: 2 }} />
-               <Grid container spacing={2} sx={{ mt: 1 }}>
+                    <Grid container spacing={2} sx={{ mt: 1 }}>
                         <Grid item xs={12} sm={4}>
                             <FormControl fullWidth size="small">
                                 <InputLabel>Durum</InputLabel>
@@ -611,8 +540,7 @@ export default function QuoteListPage() {
 
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
                     <Typography variant="body2" color="text.secondary">
-                        {filteredAndSortedQuotes.length} teklif bulundu
-                        {selectedRows.length > 0 && ` • ${selectedRows.length} seçili`}
+                        {totalCount} teklif bulundu
                     </Typography>
 
                     <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -663,179 +591,220 @@ export default function QuoteListPage() {
                 </Paper>
             ) : (
                 <>
-                    <TableContainer component={Paper}>
-                        <Table>
-                            <TableHead>
-                               <TableRow sx={{
+                    {isMobile ? (
+                        <Box>
+                            {paginatedQuotes.map((quote) => (
+                                <Card key={quote.id} sx={{ mb: 2 }}>
+                                    <CardContent>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                                            <Typography variant="h6" fontSize="1rem" fontWeight="bold">
+                                                {quote.quoteNumber}
+                                            </Typography>
+                                            <QuoteStatusChip status={quote.status} />
+                                        </Box>
+                                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                                            {quote.customerName}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                                            {formatDate(quote.quoteDate)}
+                                        </Typography>
+                                        <Typography variant="body2" fontWeight="bold" sx={{ mt: 1 }}>
+                                            {formatPrice(quote.totalAmount)}
+                                        </Typography>
+                                    </CardContent>
+                                    <Divider />
+                                    <CardActions sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                                        <IconButton size="small" color="info" onClick={() => loadQuoteDetail(quote.id)}>
+                                            <ViewIcon />
+                                        </IconButton>
+                                        {(quote.status === QuoteStatus.Draft) && (
+                                            <IconButton size="small" color="primary" onClick={() => navigate(`/quotes/edit/${quote.id}`)}>
+                                                <EditIcon />
+                                            </IconButton>
+                                        )}
+                                        {!quote.isConvertedToContract && (
+                                            <IconButton size="small" color="error" onClick={() => {
+                                                setQuoteToDelete(quote);
+                                                setDeleteDialogOpen(true);
+                                            }}>
+                                                <DeleteIcon />
+                                            </IconButton>
+                                        )}
+                                    </CardActions>
+                                </Card>
+                            ))}
+                        </Box>
+                    ) : (
+                        <TableContainer component={Paper}>
+                            <Table>
+                                <TableHead>
+                                    <TableRow sx={{
 
-        backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
-    }}>
-                                    <TableCell padding="checkbox">
-                                        <Checkbox
-                                            checked={selectedRows.length === paginatedQuotes.length && paginatedQuotes.length > 0}
-                                            indeterminate={selectedRows.length > 0 && selectedRows.length < paginatedQuotes.length}
-                                            onChange={handleSelectAll}
-                                        />
-                                    </TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Teklif No</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Müşteri</TableCell>
+                                        backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.grey[100]
+                                    }}>
+                                        <TableCell sx={{ fontWeight: 'bold', width: 50 }}>#</TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold' }}>Teklif No</TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold' }}>Müşteri</TableCell>
 
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Tarih</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Tutar</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Durum</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 'bold' }}>İşlemler</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {paginatedQuotes.map((quote) => (
-                                    <TableRow
-                                        key={quote.id}
-                                        hover
-                                        selected={selectedRows.includes(quote.id)}
-                                    >
-                                        <TableCell padding="checkbox">
-                                            <Checkbox
-                                                checked={selectedRows.includes(quote.id)}
-                                                onChange={() => handleSelectRow(quote.id)}
-                                            />
-                                        </TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold' }}>Tarih</TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold' }}>Tutar</TableCell>
+                                        <TableCell sx={{ fontWeight: 'bold' }}>Durum</TableCell>
+                                        <TableCell align="right" sx={{ fontWeight: 'bold' }}>İşlemler</TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {paginatedQuotes.map((quote) => (
+                                        <TableRow
+                                            key={quote.id}
+                                            hover
+                                        >
+                                            <TableCell>
+                                                <Typography variant="body2" color="text.secondary">
+                                                    {(page - 1) * rowsPerPage + paginatedQuotes.indexOf(quote) + 1}
+                                                </Typography>
+                                            </TableCell>
 
-                                        <TableCell>
-                                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                                <Assignment sx={{ mr: 1, color: 'primary.main' }} />
+                                            <TableCell>
+                                                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                                                    <Assignment sx={{ mr: 1, color: 'primary.main' }} />
+                                                    <Box>
+                                                        <Typography variant="body2" fontWeight="bold" color="primary">
+                                                            {quote.quoteNumber}
+                                                        </Typography>
+                                                        <Typography variant="caption" color="text.secondary">
+                                                            {quote.lineCount} ürün
+                                                        </Typography>
+                                                    </Box>
+                                                </Box>
+                                            </TableCell>
+
+                                            <TableCell>
                                                 <Box>
-                                                    <Typography variant="body2" fontWeight="bold" color="primary">
-                                                        {quote.quoteNumber}
+                                                    <Typography variant="body2" fontWeight="medium">
+                                                        {quote.customerCode}
                                                     </Typography>
                                                     <Typography variant="caption" color="text.secondary">
-                                                        {quote.lineCount} ürün
+                                                        {quote.customerName}
                                                     </Typography>
                                                 </Box>
-                                            </Box>
-                                        </TableCell>
+                                            </TableCell>
 
-                                        <TableCell>
-                                            <Box>
-                                                <Typography variant="body2" fontWeight="medium">
-                                                    {quote.customerCode}
+
+                                            <TableCell>
+                                                <Typography variant="body2">
+                                                    {formatDate(quote.quoteDate)}
                                                 </Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {quote.customerName}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Typography variant="body2">
+                                                    {formatPrice(quote.totalAmount)}
                                                 </Typography>
-                                            </Box>
-                                        </TableCell>
+                                            </TableCell>
 
 
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                {formatDate(quote.quoteDate)}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                  {formatPrice(quote.totalAmount)}
-                                            </Typography>
-                                        </TableCell>
-
-
-                                        <TableCell>
-                                            <QuoteStatusChip status={quote.status} />
-                                            {quote.isConvertedToContract && (
-                                                <Chip
-                                                    label="Sözleşme"
-                                                    color="success"
-                                                    size="small"
-                                                    icon={<ContractIcon />}
-                                                    sx={{ ml: 1 }}
-                                                />
-                                            )}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            <Stack direction="row" spacing={1} justifyContent="flex-end">
-                                                <Tooltip title="Detay Görüntüle">
-                                                    <IconButton
+                                            <TableCell>
+                                                <QuoteStatusChip status={quote.status} />
+                                                {quote.isConvertedToContract && (
+                                                    <Chip
+                                                        label="Sözleşme"
+                                                        color="success"
                                                         size="small"
-                                                        color="info"
-                                                        onClick={() => loadQuoteDetail(quote.id)}
-                                                    >
-                                                        <ViewIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
+                                                        icon={<ContractIcon />}
+                                                        sx={{ ml: 1 }}
+                                                    />
+                                                )}
+                                            </TableCell>
 
-                                                {(quote.status === QuoteStatus.Draft) && (
-                                                    <Tooltip title="Düzenle">
+                                            <TableCell align="right">
+                                                <Stack direction="row" spacing={1} justifyContent="flex-end">
+                                                    <Tooltip title="Detay Görüntüle">
                                                         <IconButton
                                                             size="small"
-                                                            color="primary"
-                                                            onClick={() => navigate(`/quotes/edit/${quote.id}`)}
+                                                            color="info"
+                                                            onClick={() => loadQuoteDetail(quote.id)}
                                                         >
-                                                            <EditIcon fontSize="small" />
+                                                            <ViewIcon fontSize="small" />
                                                         </IconButton>
                                                     </Tooltip>
-                                                )}
 
-                                                {!quote.isConvertedToContract && (
-                                                    <Tooltip title="Sil">
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            onClick={() => {
-                                                                setQuoteToDelete(quote);
-                                                                setDeleteDialogOpen(true);
-                                                            }}
-                                                        >
-                                                            <DeleteIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                )}
-                                            </Stack>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
+                                                    {(quote.status === QuoteStatus.Draft) && (
+                                                        <Tooltip title="Düzenle">
+                                                            <IconButton
+                                                                size="small"
+                                                                color="primary"
+                                                                onClick={() => navigate(`/quotes/edit/${quote.id}`)}
+                                                            >
+                                                                <EditIcon fontSize="small" />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                    )}
+
+                                                    {!quote.isConvertedToContract && (
+                                                        <Tooltip title="Sil">
+                                                            <IconButton
+                                                                size="small"
+                                                                color="error"
+                                                                onClick={() => {
+                                                                    setQuoteToDelete(quote);
+                                                                    setDeleteDialogOpen(true);
+                                                                }}
+                                                            >
+                                                                <DeleteIcon fontSize="small" />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                    )}
+                                                </Stack>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
+                    )}
 
                     {/* Pagination */}
                     {totalPages > 1 && (
-               <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
 
 
-                  <Pagination 
-                    count={totalPages} 
-                    page={page} 
-                    onChange={(_, p) => setPage(p)} 
-                    color="primary" 
-                    size={isMobile ? "small" : "large"} 
-                />
+                            <Pagination
+                                count={totalPages}
+                                page={page}
+                                onChange={(_, p) => setPage(p)}
+                                color="primary"
+                                size={isMobile ? "small" : "large"}
+                            />
                         </Box>
                     )}
                 </>
             )}
 
             {/* Quote Detail Modal */}
-            {selectedQuote && (
-                <QuoteDetailModal
-                    open={viewModalOpen}
-                    onClose={() => setViewModalOpen(false)}
-                    quote={selectedQuote}
-                    onRefresh={loadQuotes}
-                    onConvertToContract={(quoteId: string) => {
-                        setQuoteToConvert(quoteId);
-                        setConvertModalOpen(true);
-                    }}
-                    onSendEmail={(quoteId: string) => {
-                        const quote = quotes.find(q => q.id === quoteId);
-                        if (quote) {
-                            loadQuoteDetail(quoteId).then(() => {
-                                setQuoteForEmail(selectedQuote);
-                                setEmailModalOpen(true);
+            {
+                selectedQuote && (
+                    <QuoteDetailModal
+                        open={viewModalOpen}
+                        onClose={() => setViewModalOpen(false)}
+                        quote={selectedQuote}
+                        onRefresh={loadQuotes}
+                        onConvertToContract={(quoteId: string) => {
+                            setQuoteToConvert(quoteId);
+                            setConvertModalOpen(true);
+                        }}
+                        onSendEmail={(quoteId: string) => {
+                            // Mevcut selectedQuote zaten açık olan modalın verisi,
+                            // ancak emin olmak için (veya list view'dan çağrılırsa diye) tekrar yüklüyoruz.
+                            // State race condition'ı önlemek için dönen response'u kullanıyoruz.
+                            loadQuoteDetail(quoteId).then((data) => {
+                                if (data) {
+                                    setQuoteForEmail(data);
+                                    setEmailModalOpen(true);
+                                }
                             });
-                        }
-                    }}
-                />
-            )}
+                        }}
+                    />
+                )
+            }
 
             {/*  Sözleşmeye Çevirme Modal */}
             <Dialog open={convertModalOpen} onClose={() => setConvertModalOpen(false)} maxWidth="sm" fullWidth>
@@ -893,18 +862,20 @@ export default function QuoteListPage() {
             </Dialog>
 
             {/*  Email Gönderme Modal */}
-            {quoteForEmail && (
-                <SendEmailModal
-                    open={emailModalOpen}
-                    onClose={() => {
-                        setEmailModalOpen(false);
-                        setQuoteForEmail(null);
-                    }}
-                    quoteId={quoteForEmail.id}
-                    quoteNumber={quoteForEmail.quoteNumber}
-                    customerEmail=""
-                />
-            )}
+            {
+                quoteForEmail && (
+                    <SendEmailModal
+                        open={emailModalOpen}
+                        onClose={() => {
+                            setEmailModalOpen(false);
+                            setQuoteForEmail(null);
+                        }}
+                        quoteId={quoteForEmail.id}
+                        quoteNumber={quoteForEmail.quoteNumber}
+                        customerEmail={quoteForEmail.customerEmail || ''}
+                    />
+                )
+            }
 
             {/* Silme Onay Dialogu */}
             <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -930,7 +901,7 @@ export default function QuoteListPage() {
                                     • Müşteri: {quoteToDelete.customerName}
                                 </Typography>
                                 <Typography variant="body2">
-                                    • Tutar: {formatPrice(quoteToDelete.totalAmount)} 
+                                    • Tutar: {formatPrice(quoteToDelete.totalAmount)}
                                 </Typography>
                                 <Typography variant="body2">
                                     • Tarih: {formatDate(quoteToDelete.quoteDate)}
@@ -971,6 +942,6 @@ export default function QuoteListPage() {
                     {snackbar.message}
                 </Alert>
             </Snackbar>
-        </Box>
+        </Box >
     );
 }

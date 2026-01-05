@@ -200,26 +200,7 @@ export default function App() {
             }
           />
 
-          <Route
-            path="/orders"
-            element={
-              <ProtectedRoute>
-                <MainLayout>
-                  <div>Sipariş Listesi Sayfası</div>
-                </MainLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/orders/new"
-            element={
-              <ProtectedRoute>
-                <MainLayout>
-                  <div>Yeni Sipariş Sayfası</div>
-                </MainLayout>
-              </ProtectedRoute>
-            }
-          />
+
           <Route
             path="/orders/shipping"
             element={

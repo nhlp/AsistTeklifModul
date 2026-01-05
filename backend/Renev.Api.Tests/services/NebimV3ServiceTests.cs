@@ -11,6 +11,7 @@ using Renev.Api.Domain.Entities;
 using Renev.Api.Domain.Enums;
 using FluentAssertions;
 using Renev.Api.Integration.NebimV3.Models;
+using Microsoft.Extensions.Configuration;
 
 namespace Renev.Api.Tests.Services;
 
@@ -20,6 +21,7 @@ public class NebimV3ServiceTests
     private readonly Mock<ILogger<NebimV3Service>> _mockLogger;
     private readonly IOptions<NebimV3Settings> _nebimSettings;
     private readonly Mock<HttpMessageHandler> _mockHttpMessageHandler;
+    private readonly Mock<IConfiguration> _mockConfiguration;
     private readonly NebimV3Service _service;
 
     public NebimV3ServiceTests()
@@ -27,6 +29,7 @@ public class NebimV3ServiceTests
         _mockHttpClientFactory = new Mock<IHttpClientFactory>();
         _mockLogger = new Mock<ILogger<NebimV3Service>>();
         _mockHttpMessageHandler = new Mock<HttpMessageHandler>();
+        _mockConfiguration = new Mock<IConfiguration>();
 
         // Sahte Nebim Ayarları Oluşturma
         _nebimSettings = Options.Create(new NebimV3Settings
@@ -46,15 +49,29 @@ public class NebimV3ServiceTests
         };
         _mockHttpClientFactory.Setup(_ => _.CreateClient("NebimV3Client")).Returns(client);
 
-        _service = new NebimV3Service(_mockHttpClientFactory.Object, _nebimSettings, _mockLogger.Object);
+        _service = new NebimV3Service(_mockHttpClientFactory.Object, _nebimSettings, _mockLogger.Object, _mockConfiguration.Object);
+
+        // Reset static _sessionId to ensure test isolation
+        typeof(NebimV3Service)
+            .GetField("_sessionId", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+            ?.SetValue(null, null);
     }
 
     // Bu metot, Nebim'den sahte bir "başarılı oturum açma" yanıtı hazırlar.
     private void SetupSuccessfulConnection()
     {
-        var connectResponse = new HttpResponseMessage(HttpStatusCode.OK);
-        // Nebim'in session ID'yi URL'de döndürme davranışını taklit ediyoruz.
-        connectResponse.Headers.Location = new Uri("http://fake-nebim-api.com/(S(fakesessionid))/");
+        var connectResponseModel = new NebimConnectResponse
+        {
+            Status = "OK",
+            StatusCode = 200,
+            SessionID = "fakesessionid"
+        };
+        var json = JsonSerializer.Serialize(connectResponseModel);
+
+        var connectResponse = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json)
+        };
 
         _mockHttpMessageHandler.Protected()
             .Setup<Task<HttpResponseMessage>>(
@@ -78,12 +95,12 @@ public class NebimV3ServiceTests
             CurrAccDescription = "Test Toptan A.Ş."
         };
 
-        var nebimSuccessResponse = new NebimApiResponse<CustomerActionResponse>
+        var rawNebimResponse = new
         {
-            Success = true,
-            Data = new CustomerActionResponse { CurrAccCode = "TOPTAN-123" }
+            CurrAccCode = "TOPTAN-123",
+            PostalAddresses = new List<object>() 
         };
-        var responseJson = JsonSerializer.Serialize(nebimSuccessResponse);
+        var responseJson = JsonSerializer.Serialize(rawNebimResponse);
 
         var postResponseMessage = new HttpResponseMessage(HttpStatusCode.OK)
         {

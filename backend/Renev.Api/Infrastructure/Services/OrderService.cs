@@ -36,11 +36,24 @@ public class OrderService : IOrderService
             customer = await _context.Customers
                 .FirstOrDefaultAsync(c => c.CurrAccCode == dto.CustomerCode && !c.IsDeleted);
 
-            // Uyarı: Müşteri sistemde yoksa da devam ediyoruz (Nebim'de olabilir)
-            if (customer == null)
+        if (customer == null)
+        {
+            _logger.LogWarning("Customer not found in local DB: {CustomerCode}. Creating local copy...", dto.CustomerCode);
+            
+            customer = new Customer
             {
-                _logger.LogWarning("Customer not found in local DB: {CustomerCode}", dto.CustomerCode);
-            }
+                Id = Guid.NewGuid(),
+                CurrAccCode = dto.CustomerCode,
+                CurrAccDescription = !string.IsNullOrEmpty(dto.CustomerName) ? dto.CustomerName : dto.CustomerCode,
+                CustomerType = CustomerTypeCode.ToptanMusteri, // Varsayılan
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true,
+                IsSyncedWithNebim = true // Zaten Nebim'den geldiği varsayılıyor
+            };
+            
+            _context.Customers.Add(customer);
+            await _context.SaveChangesAsync();
+        }
         }
 
 
@@ -50,6 +63,8 @@ public class OrderService : IOrderService
         // 3. Order entity oluştur
         var order = new Order
         {
+            // FIX: Benzersiz bir geçici numara veriyoruz (Unique Index hatasını önlemek için)
+            OrderNumber = $"TMP-{Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper()}",
             CustomerId = customer?.Id,
             CustomerCode = dto.CustomerCode,
             CustomerName = dto.CustomerName,
@@ -256,11 +271,21 @@ public class OrderService : IOrderService
     public async Task<OrderSearchResultDto> SearchOrdersAsync(OrderSearchFilterDto filter)
     {
         var query = _context.Orders
-            .Include(o => o.OrderLines)
+
             .Where(o => !o.IsDeleted)
             .AsQueryable();
 
         // Filtreler
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.ToLower();
+            query = query.Where(o => 
+                (o.OrderNumber != null && o.OrderNumber.Contains(term)) ||
+                (o.CustomerCode != null && o.CustomerCode.ToLower().Contains(term)) ||
+                (o.CustomerName != null && o.CustomerName.ToLower().Contains(term))
+            );
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.OrderNumber))
         {
             query = query.Where(o => o.OrderNumber != null && o.OrderNumber.Contains(filter.OrderNumber));
@@ -304,9 +329,23 @@ public class OrderService : IOrderService
             .OrderByDescending(o => o.CreatedAt)
             .Skip(filter.Skip)
             .Take(filter.Take)
+            .Select(o => new OrderListItemDto(
+                o.Id,
+                o.OrderNumber,
+                o.CustomerCode,
+                o.CustomerName,
+                o.OrderDate,
+                o.DeliveryDate,
+                o.CurrencyCode,
+                o.TotalAmount,
+                o.Status,
+                o.IsSyncedWithNebim,
+                o.OrderLines.Count,
+                o.CreatedAt
+            ))
             .ToListAsync();
 
-        var orderDtos = orders.Select(MapToOrderListItemDto).ToList();
+        var orderDtos = orders;
 
         return new OrderSearchResultDto(
             orderDtos,
@@ -632,13 +671,22 @@ public class OrderService : IOrderService
             {
                 order.IsSyncedWithNebim = true;
                 order.LastNebimSyncAt = DateTime.UtcNow;
-                order.OrderNumber = result.OrderNumber;
+                // FIX: Eğer Nebim'den sipariş numarası boş gelirse, yereldeki TMP numarasını koru
+                if (!string.IsNullOrWhiteSpace(result.OrderNumber))
+                {
+                    order.OrderNumber = result.OrderNumber;
+                }
+                else
+                {
+                    _logger.LogWarning("Nebim sync successful but OrderNumber is empty! Keeping local number: {LocalNum}", order.OrderNumber);
+                }
+
                 order.NebimOrderId = result.NebimOrderId;
                 order.Status = OrderStatus.Processing;
                 order.LastNebimSyncError = null;
 
                 _logger.LogInformation("Order {OrderId} synced successfully. OrderNumber: {OrderNumber}",
-                    orderId, result.OrderNumber);
+                    orderId, order.OrderNumber);
             }
             else
             {
@@ -801,13 +849,22 @@ public class OrderService : IOrderService
                 order.LastNebimSyncError = null;
 
                 // Dönen Fiş Numarasını ve ID'yi kaydet
-                order.OrderNumber = result.Data?.DocumentNumber;
+                // FIX: Eğer Nebim'den Numara gelmezse yerel numarayı (TMP) koru
+                if (!string.IsNullOrWhiteSpace(result.Data?.DocumentNumber))
+                {
+                    order.OrderNumber = result.Data.DocumentNumber;
+                }
+                else
+                {
+                    _logger.LogWarning("Store Order synced but DocumentNumber is empty! Keeping local: {LocalNum}", order.OrderNumber);
+                }
+                
                 order.NebimOrderId = result.Data?.HeaderID;
 
                 order.Status = OrderStatus.Processing; // Veya Completed, iş akışına göre
 
                 _logger.LogInformation("Store Order {OrderId} synced successfully. DocNum: {DocNum}",
-                    order.Id, result.Data?.DocumentNumber);
+                    order.Id, order.OrderNumber);
             }
             else
             {

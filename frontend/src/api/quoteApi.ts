@@ -26,6 +26,7 @@ export interface QuoteDetailDto {
   customerId?: string;
   customerCode: string;
   customerName: string;
+  customerEmail?: string; // ✅ YENİ: Müşteri Email'i
   productGroupCode: string;
   productGroupDescription: string;
   modelCode: string;
@@ -60,9 +61,9 @@ export interface QuoteDetailDto {
   updatedAt?: string;
   updatedBy?: string;
   quoteLines: QuoteLineDto[];
-  paymentPlan?: PaymentPlanItemDto[];  
-  currencyCode:string;
-  vatRate:string;
+  paymentPlan?: PaymentPlanItemDto[];
+  currencyCode: string;
+  vatRate: string;
 }
 
 export interface QuoteLineDto {
@@ -102,7 +103,7 @@ export interface CreateQuoteDto {
   description?: string;
   notes?: string;
   quoteLines: CreateQuoteLineDto[];
-paymentPlanItems?: CreatePaymentPlanItemDto[];
+  paymentPlanItems?: CreatePaymentPlanItemDto[];
 }
 
 export interface CreateQuoteLineDto {
@@ -113,10 +114,10 @@ export interface CreateQuoteLineDto {
   modelDescription: string;
   qty: number;
   unitPrice: number;
-  netPrice: number;           
+  netPrice: number;
   vatRate: number;
-  currencyCode: string;       
-  exchangeRate?: number;      
+  currencyCode: string;
+  exchangeRate?: number;
 }
 
 export interface UpdateQuoteDto extends CreateQuoteDto {
@@ -130,20 +131,20 @@ export interface PaymentPlanItemDto {
   amount: number;
   paymentMethod: string;
   notes?: string;
-  currencyCode:string;
-    exchangeRate: number; 
-  amountInTRY: number;  
+  currencyCode: string;
+  exchangeRate: number;
+  amountInTRY: number;
 }
 
 export interface CreatePaymentPlanItemDto {
-    installmentNumber: number;
-    dueDate: string;
-    amount: number;
-    paymentMethod: string;
-    notes?: string;
-    currencyCode: string;
-    exchangeRate?: number;
-    amountInTRY: number; // Frontend'in hesaplayıp gönderdiği TL karşılığı
+  installmentNumber: number;
+  dueDate: string;
+  amount: number;
+  paymentMethod: string;
+  notes?: string;
+  currencyCode: string;
+  exchangeRate?: number;
+  amountInTRY: number; // Frontend'in hesaplayıp gönderdiği TL karşılığı
 }
 
 export interface QuoteSearchParams {
@@ -155,6 +156,7 @@ export interface QuoteSearchParams {
   isConvertedToContract?: boolean;
   productGroupCode?: string;
   modelCode?: string;
+  searchTerm?: string;
   skip?: number;
   take?: number;
 }

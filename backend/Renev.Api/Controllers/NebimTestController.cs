@@ -65,7 +65,9 @@ public class NebimTestController : ControllerBase
             return StatusCode(500, new
             {
                 message = "Test endpoint'inde hata oluştu.",
-                detail = ex.Message
+                detail = ex.Message,
+                stackTrace = ex.StackTrace,
+                innerException = ex.InnerException?.Message
             });
         }
     }
