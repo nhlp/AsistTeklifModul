@@ -199,6 +199,7 @@ try
 
     builder.Services.AddScoped<IQuoteService, QuoteService>();
     builder.Services.AddScoped<IContractService, ContractService>();
+    builder.Services.AddScoped<IFinanceService, FinanceService>();
     builder.Services.AddScoped<IItemAttributeService, ItemAttributeService>();
 
     builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();

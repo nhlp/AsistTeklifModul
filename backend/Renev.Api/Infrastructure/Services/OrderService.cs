@@ -57,6 +57,83 @@ public class OrderService : IOrderService
         }
 
 
+        // 1.1 SÖZLEŞME Validasyonu ve Miktar Kontrolü
+        if (dto.ContractId.HasValue)
+        {
+            var contract = await _context.CustomerContracts
+                .Include(c => c.ContractLines)
+                .Include(c => c.PaymentDocuments)
+                .FirstOrDefaultAsync(c => c.Id == dto.ContractId.Value && !c.IsDeleted);
+
+            if (contract == null)
+                throw new InvalidOperationException($"Seçilen sözleşme bulunamadı: {dto.ContractId}");
+
+            if (contract.Status != ContractStatus.Active && contract.Status != ContractStatus.Completed) 
+            {
+                 if (contract.Status == ContractStatus.Pending)
+                    throw new InvalidOperationException($"Sözleşme henüz aktif değil (Ödeme veya onay bekleniyor). Sözleşme No: {contract.ContractNumber}");
+            }
+
+            bool hasPayment = contract.PaymentDocuments.Any(p => !p.IsDeleted);
+            if (!hasPayment) 
+            {
+                throw new InvalidOperationException($"Sözleşmeye ait ödeme evrakı bulunamadığı için sipariş oluşturulamaz. Sözleşme No: {contract.ContractNumber}");
+            }
+            
+            // Satır Validasyonları
+            foreach (var orderLine in dto.OrderLines)
+            {
+                // A. SÖZLEŞME KONTROLÜ
+                var contractLine = contract.ContractLines
+                    .FirstOrDefault(cl => cl.ModelCode == orderLine.ItemCode || cl.ProductGroupCode == orderLine.ItemCode); 
+                
+                if (contractLine != null)
+                {
+                    if (contractLine.RemainingQty < orderLine.Qty)
+                    {
+                        throw new InvalidOperationException(
+                            $"Sipariş miktarı sözleşme limitini aşıyor! Ürün: {orderLine.ItemCode}, " +
+                            $"Talep: {orderLine.Qty}, Kalan: {contractLine.RemainingQty}");
+                    }
+                    contractLine.UsedQty += orderLine.Qty;
+                    contractLine.RemainingQty -= orderLine.Qty;
+                    contractLine.UpdatedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                   _logger.LogWarning("Sipariş edilen ürün sözleşmede bulunamadı: {ItemCode}. Münferit işlem görülecek.", orderLine.ItemCode);
+                }
+
+                // B. NEBİM STOK KONTROLÜ (Anlık)
+                // "Veri Kaynağı: Sipariş girişi sırasında güncel stok ... doğrudan Nebim V3 ERP üzerinden çekilir."
+                try 
+                {
+                    var stockResult = await _nebimService.GetProductStockAsync(orderLine.ItemCode, orderLine.ColorCode, orderLine.ItemDim1Code, dto.WarehouseCode);
+                    // Hata kontrolü
+                    if (stockResult.Success && stockResult.AvailableStock < (double)orderLine.Qty)
+                    {
+                         // "Hata Yönetimi: Eğer bir aşım veya hata tespit edilirse sistem uyarı verir."
+                         throw new InvalidOperationException(
+                            $"Yetersiz Stok (Nebim)! Ürün: {orderLine.ItemCode}, Talep: {orderLine.Qty}, " +
+                            $"Mevcut: {stockResult.AvailableStock}, Rezerve: {stockResult.ReservedStock}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // Stok servisi hatası siparişi engellemeli mi?
+                    // "Görünürlük: Sipariş ekranında sadece ödeme evrakı girilmiş ... (Stok kontrolü)"
+                    // Evet, anlık kontrol denmiş. Logger'a yazıp devam edebilir veya engelleyebiliriz.
+                    // Şimdilik kritik hata olarak ele alıyoruz.
+                    _logger.LogError(ex, "Nebim Stock Check Failed for {ItemCode}", orderLine.ItemCode);
+                    if (ex is InvalidOperationException) throw; // Kendi fırlattığımız stok hatası
+                }
+            }
+        }
+        else
+        {
+              throw new InvalidOperationException("Sipariş oluşturmak için bir sözleşme seçilmelidir.");
+        }
+
         // 2. Hesaplama yap
         var calculation = await CalculateOrderAsync(dto);
 
@@ -552,7 +629,7 @@ public class OrderService : IOrderService
     public async Task<NebimOrderResponseDto> SyncOrderToNebimAsync(Guid orderId)
     {
         var order = await _context.Orders
-            .Include(o => o.Customer)
+            .Include(o => o.Customer!)
                 .ThenInclude(c => c.Addresses)
             .Include(o => o.OrderLines)
             .FirstOrDefaultAsync(o => o.Id == orderId && !o.IsDeleted);
@@ -687,6 +764,37 @@ public class OrderService : IOrderService
 
                 _logger.LogInformation("Order {OrderId} synced successfully. OrderNumber: {OrderNumber}",
                     orderId, order.OrderNumber);
+
+                // --- FETCH BACK LINE IDs ---
+                if (!string.IsNullOrWhiteSpace(order.OrderNumber))
+                {
+                    try
+                    {
+                        var nebimDetails = await _nebimService.GetOrderDetailsFromNebimAsync(order.OrderNumber);
+                        if (nebimDetails != null && nebimDetails.Lines.Any())
+                        {
+                            foreach (var localLine in order.OrderLines)
+                            {
+                                // Basit Eşleştirme: ItemCode ve Miktar
+                                var match = nebimDetails.Lines.FirstOrDefault(nl => 
+                                    nl.ItemCode == localLine.ItemCode && 
+                                    nl.Qty == localLine.Qty);
+
+                                if (match != null)
+                                {
+                                    localLine.NebimLineId = match.LineId;
+                                    nebimDetails.Lines.Remove(match); // Eşleşeni listeden çıkar (duplicate ürünler için)
+                                }
+                            }
+                            _logger.LogInformation("Nebim Line IDs updated for order {OrderNumber}", order.OrderNumber);
+                        }
+                    }
+                    catch (Exception exFetch)
+                    {
+                        _logger.LogError(exFetch, "Failed to fetch/update Nebim Line IDs for order {OrderNumber}", order.OrderNumber);
+                        // Sync başarılı sayılır, sadece ID'leri alamadık.
+                    }
+                }
             }
             else
             {
@@ -725,6 +833,7 @@ public class OrderService : IOrderService
 
     public async Task<OrderCalculationDto> CalculateOrderAsync(CreateOrderDto dto)
     {
+        await Task.CompletedTask;
         decimal grossAmount = 0;
         decimal lineDiscountAmount = 0;
         var lineCalculations = new List<OrderLineCalculationDto>();
@@ -865,6 +974,36 @@ public class OrderService : IOrderService
 
                 _logger.LogInformation("Store Order {OrderId} synced successfully. DocNum: {DocNum}",
                     order.Id, order.OrderNumber);
+
+                // --- FETCH BACK LINE IDs (Model 11 Store Order) ---
+                if (!string.IsNullOrWhiteSpace(order.OrderNumber))
+                {
+                    try
+                    {
+                        var nebimDetails = await _nebimService.GetOrderDetailsFromNebimAsync(order.OrderNumber);
+                        if (nebimDetails != null && nebimDetails.Lines.Any())
+                        {
+                            foreach (var localLine in order.OrderLines)
+                            {
+                                // Basit Eşleştirme: ItemCode ve Miktar
+                                var match = nebimDetails.Lines.FirstOrDefault(nl => 
+                                    nl.ItemCode == localLine.ItemCode && 
+                                    nl.Qty == localLine.Qty);
+
+                                if (match != null)
+                                {
+                                    localLine.NebimLineId = match.LineId;
+                                    nebimDetails.Lines.Remove(match); 
+                                }
+                            }
+                            _logger.LogInformation("Nebim Line IDs updated for store order {OrderNumber}", order.OrderNumber);
+                        }
+                    }
+                    catch (Exception exFetch)
+                    {
+                        _logger.LogError(exFetch, "Failed to fetch/update Nebim Line IDs for store order {OrderNumber}", order.OrderNumber);
+                    }
+                }
             }
             else
             {
@@ -983,7 +1122,8 @@ public class OrderService : IOrderService
             line.AvailableStock,
             line.ReservedStock,
             line.MinPrice,
-            line.LineDescription
+            line.LineDescription,
+            line.NebimLineId
         );
     }
 
@@ -1003,5 +1143,183 @@ public class OrderService : IOrderService
             order.OrderLines.Count,
             order.CreatedAt
         );
+    }
+
+    // ============= DEPO VE SERİ NO YÖNETİMİ =============
+
+    public async Task AddSerialAsync(Guid orderId, Guid orderLineId, string serialNumber, string userId)
+    {
+        var order = await _context.Orders
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (order == null) throw new KeyNotFoundException("Sipariş bulunamadı.");
+        
+        // Sipariş durumu kontrolü: Sadece 'Approved' veya 'Processing' durumunda seri eklenebilir.
+        if (order.Status != OrderStatus.Approved && order.Status != OrderStatus.Processing)
+             throw new InvalidOperationException($"Seri numarası girişi için sipariş durumu uygun değil. (Mevcut: {order.Status})");
+
+        // Durumu Processing'e çekelim (Otomatik)
+        if (order.Status == OrderStatus.Approved)
+        {
+            order.Status = OrderStatus.Processing;
+            await _context.SaveChangesAsync();
+        }
+
+        var line = await _context.OrderLines
+            .Include(l => l.Serials)
+            .FirstOrDefaultAsync(l => l.Id == orderLineId && l.OrderId == orderId);
+
+        if (line == null) throw new KeyNotFoundException("Sipariş satırı bulunamadı.");
+
+        // Validasyon: Seri no daha önce eklenmiş mi?
+        if (line.Serials.Any(s => s.SerialNumber == serialNumber))
+            throw new InvalidOperationException("Bu seri numarası zaten okutulmuş.");
+
+        // Validasyon: Miktar aşımı
+        // "Miktar Kontrolü:  ... seri numarası eşleşmesi..."
+        if (line.Serials.Count >= line.Qty)
+            throw new InvalidOperationException("Bu satır için yeterli sayıda seri numarası girildi.");
+        
+        // TODO: Nebim Seri No Kontrolü (İsteğe bağlı - Anlık validasyon)
+        // Şimdilik sadece kaydediyoruz.
+
+        var serial = new OrderLineSerial
+        {
+            Id = Guid.NewGuid(),
+            OrderLineId = orderLineId,
+            SerialNumber = serialNumber,
+            ScannedBy = userId,
+            ScannedAt = DateTime.UtcNow,
+            IsScanned = true
+        };
+
+        _context.OrderLineSerials.Add(serial);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task RemoveSerialAsync(Guid orderId, Guid orderLineId, string serialNumber)
+    {
+         var serial = await _context.OrderLineSerials
+            .FirstOrDefaultAsync(s => s.OrderLineId == orderLineId && s.SerialNumber == serialNumber);
+
+        if (serial != null)
+        {
+            _context.OrderLineSerials.Remove(serial);
+            await _context.SaveChangesAsync();
+        }
+    }
+
+
+    public async Task CompletePreparationAsync(Guid orderId, string userId)
+    {
+        var order = await _context.Orders
+            .Include(o => o.OrderLines)
+            .ThenInclude(ol => ol.Serials)
+            .Include(o => o.Customer)
+            .ThenInclude(c => c.Addresses)
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (order == null) throw new KeyNotFoundException("Sipariş bulunamadı.");
+
+        // Tüm satırların miktarı kadar seri no girilmiş mi?
+        foreach (var line in order.OrderLines)
+        {
+            if (line.Serials.Count != (int)line.Qty) // Qty decimal ama tam sayı olmalı
+            {
+                 throw new InvalidOperationException(
+                     $"Hazırlık tamamlanamadı! {line.ItemCode} ürünü için {line.Qty} adet bekleniyor, {line.Serials.Count} adet okutuldu.");
+            }
+        }
+        
+        // 1. İrsaliye Gönder (Nebim) - Seri Numaralı
+        string? trackingNumber = null;
+        try 
+        {
+            trackingNumber = await SyncWaybillToNebimAsync(order);
+        }
+        catch (Exception ex)
+        {
+            // Nebim gönderimi başarısız olsa bile yerelde işlemi tamamlayıp loglayabiliriz 
+            // VEYA işlemi tamamen iptal edebiliriz.
+            // Kritik süreç olduğu için işlemi durduruyoruz.
+             throw new InvalidOperationException($"Nebim İrsaliye gönderimi başarısız: {ex.Message}", ex);
+        }
+
+        // 2. Hazırlık Tamamlandı -> Kargo Modülüne Aktar
+        var shipment = new Shipment
+        {
+            OrderId = order.Id,
+            Status = "Pending", // Kurye bekliyor
+            TrackingNumber = trackingNumber, // Nebim'den dönen İrsaliye No
+            CreatedBy = userId,
+            CreatedAt = DateTime.UtcNow
+        };
+        _context.Shipments.Add(shipment);
+
+        // 3. Durumu Güncelle
+        order.Status = OrderStatus.Shipped; 
+        
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task<string> SyncWaybillToNebimAsync(Order order)
+    {
+         // Adres ID bul
+        var defaultAddress = order.Customer.Addresses
+                .Where(a => a.NebimPostalAddressId.HasValue && a.NebimPostalAddressId != Guid.Empty)
+                .OrderBy(a => a.AddressTypeCode == "2" ? 0 : 1)
+                .FirstOrDefault();
+        
+        if (defaultAddress?.NebimPostalAddressId == null)
+            throw new InvalidOperationException("Müşterinin Nebim adresi bulunamadı.");
+
+        var shippingDate = DateTime.Now.ToString("yyyyMMdd");
+        
+        var request = new NebimWaybillRequest
+        {
+            CustomerCode = order.CustomerCode,
+            ShippingPostalAddressID = defaultAddress.NebimPostalAddressId.ToString(),
+            BillingPostalAddressID = defaultAddress.NebimPostalAddressId.ToString(), // Şimdilik aynı
+            WarehouseCode = order.WarehouseCode ?? "M",
+            OperationDate = shippingDate,
+            ShippingDate = shippingDate,
+            Description = $"Order No: {order.OrderNumber} - Hazırlık Tamamlandı",
+            Lines = new List<NebimWaybillLine>()
+        };
+
+        // Satırları Dönüştür (Split Logic)
+        foreach (var line in order.OrderLines)
+        {
+            // Eğer seri numaraları varsa her birini 1 adet olarak ekle
+            if (line.Serials != null && line.Serials.Any())
+            {
+                foreach (var serial in line.Serials)
+                {
+                    request.Lines.Add(new NebimWaybillLine
+                    {
+                        OrderLineID = line.NebimLineId ?? "", // Sipariş bağlantısı için önemli!
+                        Qty1 = 1, // Her seri no 1 adettir
+                        UsedBarcode = serial.SerialNumber
+                    });
+                }
+            }
+            else
+            {
+                // Seri numarasız ürün (Eğer varsa)
+                request.Lines.Add(new NebimWaybillLine
+                {
+                    OrderLineID = line.NebimLineId ?? "",
+                    Qty1 = (double)line.Qty,
+                    UsedBarcode = line.Barcode ?? "" // Genel barkod
+                });
+            }
+        }
+
+        var result = await _nebimService.CreateWaybillAsync(request);
+
+        if (!result.Success)
+            throw new Exception($"Nebim hatası: {result.Message}");
+
+        return result.Data?.ShippingNumber ?? "";
     }
 }

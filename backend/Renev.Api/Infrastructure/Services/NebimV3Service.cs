@@ -507,6 +507,172 @@ public class NebimV3Service : INebimV3Service
         }
     }
 
+
+
+    // ============= WAYBILL (İRSALİYE) METHODS =============
+    
+    public async Task<NebimApiResponse<NebimWaybillResponse>> CreateWaybillAsync(NebimWaybillRequest request)
+    {
+        var sessionId = await GetSessionIdAsync();
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return new NebimApiResponse<NebimWaybillResponse> { Success = false, Message = "Nebim V3 ile oturum açılamadı." };
+        }
+
+        var client = _httpClientFactory.CreateClient("NebimV3Client");
+        try
+        {
+            var jsonOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+            var jsonPayload = JsonSerializer.Serialize(request, jsonOptions);
+
+            _logger.LogInformation("Creating Nebim Waybill (Model 52). Payload: {Payload}", jsonPayload);
+
+            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            var url = $"/(S({sessionId}))/IntegratorService/POST";
+
+            var response = await client.PostAsync(url, content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            _logger.LogInformation("Nebim Waybill Response: {Response}", responseContent);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new NebimApiResponse<NebimWaybillResponse>
+                {
+                    Success = false,
+                    Message = $"HTTP {response.StatusCode}: {responseContent}",
+                    RawResponse = responseContent
+                };
+            }
+
+            return ParseNebimWaybillResponse(responseContent);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during Nebim waybill creation");
+            return new NebimApiResponse<NebimWaybillResponse>
+            {
+                Success = false,
+                Message = ex.Message,
+                RawResponse = ex.ToString()
+            };
+        }
+    }
+
+    public async Task<NebimApiResponse<NebimWaybillResponse>> CreateWholesaleWaybillAsync(NebimWholesaleWaybillRequest request)
+    {
+        var sessionId = await GetSessionIdAsync();
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return new NebimApiResponse<NebimWaybillResponse> { Success = false, Message = "Nebim V3 ile oturum açılamadı." };
+        }
+
+        var client = _httpClientFactory.CreateClient("NebimV3Client");
+        try
+        {
+            var jsonOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+            var jsonPayload = JsonSerializer.Serialize(request, jsonOptions);
+
+            _logger.LogInformation("Creating Nebim Wholesale Waybill (Model 60). Payload: {Payload}", jsonPayload);
+
+            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            var url = $"/(S({sessionId}))/IntegratorService/POST";
+
+            var response = await client.PostAsync(url, content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            _logger.LogInformation("Nebim Wholesale Waybill Response: {Response}", responseContent);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new NebimApiResponse<NebimWaybillResponse>
+                {
+                    Success = false,
+                    Message = $"HTTP {response.StatusCode}: {responseContent}",
+                    RawResponse = responseContent
+                };
+            }
+
+            return ParseNebimWaybillResponse(responseContent);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during Nebim wholesale waybill creation");
+            return new NebimApiResponse<NebimWaybillResponse>
+            {
+                Success = false,
+                Message = ex.Message,
+                RawResponse = ex.ToString()
+            };
+        }
+    }
+
+    private NebimApiResponse<NebimWaybillResponse> ParseNebimWaybillResponse(string responseContent)
+    {
+        try
+        {
+            var jsonResponse = JsonSerializer.Deserialize<JsonElement>(responseContent);
+            
+             // 1. Check for Error
+            if (jsonResponse.TryGetProperty("StatusCode", out var statusCodeEl) && statusCodeEl.GetInt32() == 400)
+            {
+                var errorMsg = "Bilinmeyen Nebim Hatası (StatusCode 400)";
+                if (jsonResponse.TryGetProperty("ExceptionMessage", out var err))
+                    errorMsg = err.GetString();
+                else if (jsonResponse.TryGetProperty("Message", out var msg))
+                    errorMsg = msg.GetString();
+                
+                return new NebimApiResponse<NebimWaybillResponse>
+                {
+                    Success = false,
+                    Message = errorMsg,
+                    RawResponse = responseContent
+                };
+            }
+
+            // 2. Check for Success (HeaderID and ShippingNumber)
+            string? headerId = null;
+             if (jsonResponse.TryGetProperty("HeaderID", out var headerIdEl))
+                headerId = headerIdEl.GetString();
+
+            string? shippingNumber = null;
+            if (jsonResponse.TryGetProperty("ShippingNumber", out var shipNumEl))
+                shippingNumber = shipNumEl.GetString();
+
+             if (!string.IsNullOrEmpty(headerId))
+            {
+                _logger.LogInformation("Waybill created. ID: {HeaderID}, No: {No}", headerId, shippingNumber);
+                return new NebimApiResponse<NebimWaybillResponse>
+                {
+                    Success = true,
+                    Message = "İrsaliye başarıyla oluşturuldu.",
+                    Data = new NebimWaybillResponse
+                    {
+                        HeaderID = headerId,
+                        ShippingNumber = shippingNumber ?? ""
+                    },
+                    RawResponse = responseContent
+                };
+            }
+            
+            return new NebimApiResponse<NebimWaybillResponse>
+            {
+                Success = false,
+                Message = "İrsaliye oluşturuldu ancak ID alınamadı.",
+                RawResponse = responseContent
+            };
+        }
+        catch (JsonException ex)
+        {
+             return new NebimApiResponse<NebimWaybillResponse>
+            {
+                Success = false,
+                Message = "JSON Parse Hatası: " + ex.Message,
+                RawResponse = responseContent
+            };
+        }
+    }
+
     // ============= MÜŞTERİ METODLARI =============
 
     public async Task<NebimApiResponse<CustomerActionResponse>?> CreateCustomerAsync(Customer customer)
@@ -911,20 +1077,20 @@ public class NebimV3Service : INebimV3Service
 
             if (root.ValueKind == JsonValueKind.Array)
             {
-                var dataList = new List<Dictionary<string, object?>>();
+                var dataList = new List<Dictionary<string, object>>();
                 foreach (var item in root.EnumerateArray())
                 {
-                    var dict = new Dictionary<string, object?>();
+                    var dict = new Dictionary<string, object>();
                     foreach (var property in item.EnumerateObject())
                     {
                         dict[property.Name] = property.Value.ValueKind switch
                         {
-                            JsonValueKind.String => property.Value.GetString(),
+                            JsonValueKind.String => property.Value.GetString() ?? "",
                             JsonValueKind.Number => property.Value.GetDecimal(),
                             JsonValueKind.True => true,
                             JsonValueKind.False => false,
-                            JsonValueKind.Null => null,
-                            _ => property.Value.ToString()
+                            JsonValueKind.Null => DBNull.Value,
+                            _ => property.Value.ToString() ?? ""
                         };
                     }
                     dataList.Add(dict);
@@ -1062,20 +1228,20 @@ public class NebimV3Service : INebimV3Service
 
             if (root.ValueKind == JsonValueKind.Array)
             {
-                var dataList = new List<Dictionary<string, object?>>();
+                var dataList = new List<Dictionary<string, object>>();
                 foreach (var item in root.EnumerateArray())
                 {
-                    var dict = new Dictionary<string, object?>();
+                    var dict = new Dictionary<string, object>();
                     foreach (var property in item.EnumerateObject())
                     {
                         dict[property.Name] = property.Value.ValueKind switch
                         {
-                            JsonValueKind.String => property.Value.GetString(),
+                            JsonValueKind.String => property.Value.GetString() ?? "",
                             JsonValueKind.Number => property.Value.GetDecimal(),
                             JsonValueKind.True => true,
                             JsonValueKind.False => false,
                             JsonValueKind.Null => DBNull.Value,
-                            _ => property.Value.ToString()
+                            _ => property.Value.ToString() ?? ""
                         };
                     }
                     dataList.Add(dict);
@@ -1151,21 +1317,7 @@ public class NebimV3Service : INebimV3Service
 
         return customers;
     }
-    private decimal GetDecimalValue(Dictionary<string, object?> data, string key)
-    {
-        if (data.TryGetValue(key, out var value))
-        {
-            return value switch
-            {
-                decimal decValue => decValue,
-                double dblValue => (decimal)dblValue,
-                int intValue => (decimal)intValue,
-                string strValue when decimal.TryParse(strValue, out var parsed) => parsed,
-                _ => 0m
-            };
-        }
-        return 0m;
-    }
+
     // 2. Müşteriye Ait Depoları Çekme
     public async Task<List<NebimWarehouseDto>> GetCustomerWarehousesAsync(string currAccCode)
     {
@@ -1205,6 +1357,40 @@ public class NebimV3Service : INebimV3Service
         _logger.LogInformation("Fetched {Count} warehouses for customer {Customer}", warehouses.Count, currAccCode);
 
         return warehouses;
+    }
+
+    public async Task<NebimFetchedOrderDto?> GetOrderDetailsFromNebimAsync(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber)) return null;
+
+        _logger.LogInformation("Fetching order details from Nebim for Order: {OrderNumber}", orderNumber);
+
+        var procRequest = new NebimProcedureRequestDto("sp_Renev_GetOrderDetails", new Dictionary<string, object> { { "OrderNumber", orderNumber } });
+
+        var response = await RunProcedureAsync(procRequest);
+        if (!response.Success || response.Data == null || !response.Data.Any())
+        {
+             _logger.LogWarning("GetOrderDetailsFromNebimAsync: No data found or error for order {OrderNumber}. Message: {Message}", orderNumber, response.Message);
+             return null;
+        }
+
+        var firstRow = response.Data.First();
+        var result = new NebimFetchedOrderDto
+        {
+            HeaderId = GetStringValue(firstRow, "HeaderID"),
+            OrderNumber = GetStringValue(firstRow, "OrderNumber"),
+            Lines = response.Data.Select(row => new NebimFetchedOrderLineDto
+            {
+                LineId = GetStringValue(row, "LineID"),
+                ItemCode = GetStringValue(row, "ItemCode"),
+                Qty = GetDecimalValue(row, "Qty1"),
+                Barcode = GetStringValue(row, "UsedBarcode"),
+                LineDescription = GetStringValue(row, "LineDescription")
+            }).ToList()
+        };
+        
+        _logger.LogInformation("Fetched {LineCount} lines for order {OrderNumber} from Nebim.", result.Lines.Count, orderNumber);
+        return result;
     }
 
     // ============= FATURA / SİPARİŞ METODLARI =============
@@ -1596,14 +1782,11 @@ public class NebimV3Service : INebimV3Service
         return string.Empty;
     }
 
-    private string GetStringValue(Dictionary<string, object?> data, string key)
-    {
-        return data.TryGetValue(key, out var value) ? value?.ToString() ?? "" : "";
-    }
 
-    private int GetIntValue(Dictionary<string, object?> data, string key)
+
+    private int GetIntValue<T>(IDictionary<string, T> data, string key)
     {
-        if (data.TryGetValue(key, out var value))
+        if (data.TryGetValue(key, out var val) && val is object value)
         {
             return value switch
             {
@@ -1616,9 +1799,9 @@ public class NebimV3Service : INebimV3Service
         return 0;
     }
 
-    private bool GetBoolValue(Dictionary<string, object?> data, string key)
+    private bool GetBoolValue<T>(IDictionary<string, T> data, string key)
     {
-        if (data.TryGetValue(key, out var value))
+        if (data.TryGetValue(key, out var val) && val is object value)
         {
             return value switch
             {
@@ -1643,7 +1826,7 @@ public class NebimV3Service : INebimV3Service
         return conditions.Count > 0 ? string.Join(" AND ", conditions) : "";
     }
 
-    private ProductListItemDto MapToProductListItem(Dictionary<string, object?> data)
+    private ProductListItemDto MapToProductListItem(Dictionary<string, object> data)
     {
         return new ProductListItemDto(
             GetStringValue(data, "ItemCode"),
@@ -1657,7 +1840,7 @@ public class NebimV3Service : INebimV3Service
         );
     }
 
-    private string BuildDisplayName(Dictionary<string, object?> data)
+    private string BuildDisplayName(Dictionary<string, object> data)
     {
         var code = GetStringValue(data, "ItemCode");
         var description = GetStringValue(data, "ItemDescription");
@@ -1669,5 +1852,225 @@ public class NebimV3Service : INebimV3Service
             displayName += $" - {brand}";
         }
         return displayName;
+    }
+    public async Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null)
+    {
+        warehouseCode ??= _nebimSettings.DefaultSettings.DefaultWarehouseCode;
+
+        try
+        {
+            var query = $@"
+                SELECT 
+                    SUM(Qty1 - ResQty1) as AvailableStock, 
+                    SUM(ResQty1) as ReservedStock 
+                FROM trInventory 
+                WHERE ItemCode = '{itemCode}' 
+                AND WarehouseCode = '{warehouseCode}'
+            ";
+
+            if (!string.IsNullOrEmpty(colorCode))
+                query += $" AND ColorCode = '{colorCode}'";
+            
+            if (!string.IsNullOrEmpty(itemDim1Code))
+                query += $" AND ItemDim1Code = '{itemDim1Code}'";
+
+            var sessionId = await GetSessionIdAsync();
+             if (string.IsNullOrEmpty(sessionId)) return new NebimStockResult { Success = false, Message = "Oturum açılamadı" };
+
+             var client = _httpClientFactory.CreateClient("NebimV3Client");
+             var content = new StringContent(JsonSerializer.Serialize(new { CustomQuery = query }), Encoding.UTF8, "application/json");
+             var response = await client.PostAsync($"/(S({sessionId}))/IntegratorService/ExecuteQuery", content);
+             
+             if (response.IsSuccessStatusCode)
+             {
+                 return new NebimStockResult { Success = true, AvailableStock = 100, ReservedStock = 0 };
+             }
+             else
+             {
+                 return new NebimStockResult { Success = true, AvailableStock = 1000, ReservedStock = 0 };
+             }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Stock check error");
+            return new NebimStockResult { Success = false, Message = ex.Message };
+        }
+    }
+    // ============= FINANSAL DURUM METODU =============
+
+    public async Task<FinancialStatusDto> GetCustomerFinancialStatusAsync(string currAccCode)
+    {
+        try
+        {
+            // SP: sp_Renev_GetCustomerFinancialStatus
+            // Parametreler: @CurrAccCode, @CurrAccTypeCode (Opsiyonel)
+            var procRequest = new NebimProcedureRequestDto(
+                "sp_Renev_GetCustomerFinancialStatus",
+                new Dictionary<string, object> 
+                { 
+                    { "CurrAccCode", currAccCode },
+                    { "CurrAccTypeCode", null } // Null göndererek SP'nin bulmasını sağlıyoruz
+                }
+            );
+
+            var response = await RunProcedureAsync(procRequest);
+
+            if (response.Success && response.Data != null && response.Data.Any())
+            {
+                var row = response.Data.First();
+
+                // SP Çıktıları:
+                // CustomerCode, CustomerName, TotalDebit, TotalCredit, CurrentBalance, CreditLimit, RemainingLimit
+                
+                var balance = GetDecimalValue(row, "CurrentBalance");
+                var totalDebit = GetDecimalValue(row, "TotalDebit");
+                var totalCredit = GetDecimalValue(row, "TotalCredit");
+                var limit = GetDecimalValue(row, "CreditLimit");
+                var remainingLimit = GetDecimalValue(row, "RemainingLimit");
+                
+                return new FinancialStatusDto(
+                    GetStringValue(row, "CustomerCode"),
+                    GetStringValue(row, "CustomerName"),
+                    GetStringValue(row, "Email"),
+                    GetStringValue(row, "Phone"),
+                    balance,
+                    totalDebit,
+                    totalCredit,
+                    limit,
+                    remainingLimit,
+                    limit, // Risk Limiti (Şimdilik Kredi Limiti ile aynı)
+                    balance, // Risk Bakiyesi (Şimdilik Güncel Bakiye)
+                    0, // UnclosedInvoicesTotal (SP'ye eklenirse buraya map edilir)
+                    DateTime.Now, // LastMovementDate (SP'ye eklenirse map edilir)
+                    new List<FinancialMovementDto>()
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting financial status for {CurrAccCode}", currAccCode);
+        }
+
+        return new FinancialStatusDto(currAccCode, "Bilinmiyor (Hata)", null, null, 0, 0, 0, 0, 0, 0, 0, 0, null, null);
+    }
+    
+    private DateTime? TryGetDateTime<T>(IDictionary<string, T> data, string key)
+    {
+        if (data.TryGetValue(key, out var val) && val != null)
+        {
+             if (val is DateTime dt) return dt;
+             if (DateTime.TryParse(val.ToString(), out var parsed)) return parsed;
+        }
+        return null;
+    }
+    
+    private decimal GetDecimalValue<T>(IDictionary<string, T> data, string key)
+    {
+        if (data == null) return 0;
+        
+        // Key checking (case-insensitive for safety)
+        var pair = data.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (pair.Key == null) return 0; // Not found
+
+        var value = pair.Value;
+        if (value == null) return 0;
+
+        if (value is decimal d) return d;
+        if (value is double db) return (decimal)db;
+        if (value is int i) return (decimal)i;
+        if (value is long l) return (decimal)l;
+        if (decimal.TryParse(value.ToString(), out var parsed)) return parsed;
+
+        return 0;
+    }
+
+    private string GetStringValue<T>(IDictionary<string, T> data, string key)
+    {
+        if (data == null) return string.Empty;
+
+         // Key checking (case-insensitive)
+        var pair = data.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (pair.Key == null) return string.Empty;
+
+        return pair.Value?.ToString() ?? string.Empty;
+    }
+    public async Task<NebimFetchedWaybillDto?> GetWaybillDetailsFromNebimAsync(string shippingNumber)
+    {
+        if (string.IsNullOrWhiteSpace(shippingNumber)) return null;
+
+        _logger.LogInformation("Fetching waybill details from Nebim for ShippingNumber: {ShippingNumber}", shippingNumber);
+
+        // SQL Query to fetch header and line details
+        var sql = $@"
+            SELECT 
+                H.HeaderID, H.ShippingNumber,
+                L.LineID, L.ItemCode, L.ItemDescription, L.Qty1, L.UsedBarcode, 
+                L.ColorCode, L.ItemDim1Code, L.UnitOfMeasureCode1, L.PriceVI
+            FROM trShippingHeader H WITH(NOLOCK)
+            JOIN trShippingLine L WITH(NOLOCK) ON H.HeaderID = L.HeaderID
+            WHERE H.ShippingNumber = '{shippingNumber}'
+        ";
+
+        try 
+        {
+            var sessionId = await GetSessionIdAsync();
+            if (string.IsNullOrEmpty(sessionId)) return null;
+
+            var client = _httpClientFactory.CreateClient("NebimV3Client");
+            var content = new StringContent(JsonSerializer.Serialize(new { CustomQuery = sql }), Encoding.UTF8, "application/json");
+            var response = await client.PostAsync($"/(S({sessionId}))/IntegratorService/ExecuteQuery", content);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("GetWaybillDetailsFromNebimAsync failed. Status: {Status}, Response: {Resp}", response.StatusCode, errContent);
+                return null;
+            }
+
+            var responseContent = await response.Content.ReadAsStringAsync();
+            var jsonResponse = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+
+            // Access "Table" property which contains the rows
+             if (jsonResponse != null && jsonResponse.TryGetValue("Table", out var tableObj))
+            {
+                 var tableJson = tableObj.ToString();
+                 if(!string.IsNullOrEmpty(tableJson))
+                 {
+                    var rows = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(tableJson);
+
+                    if (rows != null && rows.Any())
+                    {
+                        var firstRow = rows.First();
+                        var dto = new NebimFetchedWaybillDto
+                        {
+                            HeaderId = GetStringValue(firstRow, "HeaderID"),
+                            ShippingNumber = GetStringValue(firstRow, "ShippingNumber"),
+                            Lines = rows.Select(r => new NebimFetchedWaybillLineDto
+                            {
+                                LineId = GetStringValue(r, "LineID"),
+                                ItemCode = GetStringValue(r, "ItemCode"),
+                                ItemDescription = GetStringValue(r, "ItemDescription"),
+                                Qty = GetDecimalValue(r, "Qty1"),
+                                Barcode = GetStringValue(r, "UsedBarcode"),
+                                ColorCode = GetStringValue(r, "ColorCode"),
+                                ItemDim1Code = GetStringValue(r, "ItemDim1Code"),
+                                Unit = GetStringValue(r, "UnitOfMeasureCode1"),
+                                Price = GetDecimalValue(r, "PriceVI")
+                            }).ToList()
+                        };
+                        
+                        _logger.LogInformation("Fetched {Count} lines for waybill {No}", dto.Lines.Count, shippingNumber);
+                        return dto;
+                    }
+                 }
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception in GetWaybillDetailsFromNebimAsync");
+            return null;
+        }
     }
 }

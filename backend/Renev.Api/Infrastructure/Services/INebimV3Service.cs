@@ -12,6 +12,7 @@ public interface INebimV3Service
     Task<NebimApiResponse<CustomerActionResponse>?> UpdateCustomerAsync(Customer customer);
     Task<NebimApiResponse<CustomerActionResponse>?> DeactivateCustomerAsync(Customer customer);
     Task<List<NebimPostalAddressDto>> GetCustomerPostalAddressesAsync(string currAccCode);
+    Task<FinancialStatusDto> GetCustomerFinancialStatusAsync(string currAccCode);
 
     // === Ödeme Metodları (Tümü NebimPaymentResponse döndürecek şekilde birleştirildi) ===
     Task<NebimApiResponse<NebimPaymentResponse>> CreateChequeAsync(NebimChequeRequest request);
@@ -19,6 +20,11 @@ public interface INebimV3Service
     Task<NebimApiResponse<NebimPaymentResponse>> CreateCashPaymentAsync(NebimCashPaymentRequest request);
     Task<NebimApiResponse<NebimPaymentResponse>> CreateCreditCardPaymentAsync(NebimCreditCardPaymentRequest request);
     Task<NebimApiResponse<NebimPaymentResponse>> CreateBankTransferAsync(NebimBankTransferRequest request);
+
+    // === Waybill (İrsaliye) Metodu ===
+    Task<NebimApiResponse<NebimWaybillResponse>> CreateWaybillAsync(NebimWaybillRequest request);
+    Task<NebimApiResponse<NebimWaybillResponse>> CreateWholesaleWaybillAsync(NebimWholesaleWaybillRequest request);
+    Task<NebimFetchedWaybillDto?> GetWaybillDetailsFromNebimAsync(string shippingNumber);
 
     // === Sipariş / Fatura Metodları ===
     Task<NebimOrderResponseDto> CreateOrderInNebimAsync(NebimOrderRequestDto orderRequest);
@@ -36,6 +42,10 @@ public interface INebimV3Service
 
     Task<List<NebimCustomerDto>> SearchNebimCustomersAsync(string searchTerm);
     Task<List<NebimWarehouseDto>> GetCustomerWarehousesAsync(string currAccCode);
+    Task<NebimFetchedOrderDto?> GetOrderDetailsFromNebimAsync(string orderNumber);
+
+    // Stok Sorgulama
+    Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null);
 
     // === Test Metodu ===
     Task<string> SendRawJsonToNebimAsync(Dictionary<string, object> payload);

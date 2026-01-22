@@ -74,37 +74,83 @@ public class NebimTestController : ControllerBase
     /// <summary>
     /// Müşterinin local adreslerini ve Nebim PostalAddressID'lerini göster
     /// </summary>
-    [HttpGet("customer/{customerId}/addresses")]
-    public async Task<ActionResult> GetCustomerAddresses(Guid customerId)
+    /// <summary>
+    /// Müşterinin adreslerini getirir (Local + Nebim Hibrit)
+    /// </summary>
+    [HttpGet("customer/{id}/addresses")]
+    public async Task<ActionResult> GetCustomerAddresses(string id)
     {
         try
         {
-            var customer = await _context.Customers
-                .Include(c => c.Addresses)
-                .FirstOrDefaultAsync(c => c.Id == customerId);
+            string? targetCurrAccCode = null;
 
-            if (customer == null)
-                return NotFound($"Customer {customerId} not found");
+            // 1. Önce ID'nin bir GUID olup olmadığına bak (Local ID mi?)
+            if (Guid.TryParse(id, out var customerId))
+            {
+                var localCustomer = await _context.Customers
+                    .Include(c => c.Addresses)
+                    .FirstOrDefaultAsync(c => c.Id == customerId);
+
+                if (localCustomer != null)
+                {
+                    // Local müşteri bulundu.
+                    // Eğer Nebim bağlantısı (CurrAccCode) varsa, adresleri oradan çekmek daha günceldir.
+                    if (!string.IsNullOrEmpty(localCustomer.CurrAccCode))
+                    {
+                        targetCurrAccCode = localCustomer.CurrAccCode;
+                    }
+                    else
+                    {
+                        // Sadece local müşteri, Nebim bağlantısı yok. Local adresleri dön.
+                        return Ok(new
+                        {
+                            success = true,
+                            source = "Local",
+                            addresses = localCustomer.Addresses.Select(a => new
+                            {
+                                localId = a.Id,
+                                nebimPostalAddressId = a.NebimPostalAddressId,
+                                hasNebimId = a.NebimPostalAddressId.HasValue && a.NebimPostalAddressId != Guid.Empty,
+                                address = a.Address,
+                                addressTypeCode = a.AddressTypeCode,
+                                cityCode = a.CityCode
+                            }).ToList()
+                        });
+                    }
+                }
+            }
+
+            // 2. Eğer GUID değilse veya Local Müşteri'nin CurrAccCode'u varsa
+            if (targetCurrAccCode == null)
+            {
+                // ID bir Guid değil, demek ki direkt CurrAccCode olarak gelmiş olabilir.
+                targetCurrAccCode = id;
+            }
+
+            // 3. Nebim'den adresleri çek
+            var nebimAddresses = await _nebimService.GetCustomerPostalAddressesAsync(targetCurrAccCode);
 
             return Ok(new
             {
                 success = true,
-                customerId = customer.Id,
-                currAccCode = customer.CurrAccCode,
-                addresses = customer.Addresses.Select(a => new
+                source = "Nebim",
+                currAccCode = targetCurrAccCode,
+                addresses = nebimAddresses.Select(na => new
                 {
-                    localId = a.Id,
-                    nebimPostalAddressId = a.NebimPostalAddressId,
-                    hasNebimId = a.NebimPostalAddressId.HasValue && a.NebimPostalAddressId != Guid.Empty,
-                    address = a.Address,
-                    addressTypeCode = a.AddressTypeCode,
-                    cityCode = a.CityCode
+                    localId = (Guid?)null, // Local ID yok
+                    nebimPostalAddressId = na.PostalAddressID,
+                    hasNebimId = true,
+                    address = na.Address,
+                    addressTypeCode = na.AddressTypeCode,
+                    cityCode = na.CityCode,
+                    districtCode = na.DistrictCode
                 }).ToList()
             });
+
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error getting customer addresses");
+            _logger.LogError(ex, "Error getting customer addresses for ID: {Id}", id);
             return StatusCode(500, new { success = false, error = ex.Message });
         }
     }

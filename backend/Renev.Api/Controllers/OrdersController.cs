@@ -254,4 +254,57 @@ public class OrdersController : ControllerBase
             return StatusCode(500, new { message = "Müşteri siparişleri getirilirken hata oluştu." });
         }
     }
+
+    // ============= DEPO / HAZIRLIK ENDPOINTLERİ =============
+
+    [HttpPost("{id}/lines/{lineId}/serial")]
+    public async Task<ActionResult> AddSerial(Guid id, Guid lineId, [FromBody] string serialNumber)
+    {
+        try
+        {
+            var userId = GetUserId();
+            await _orderService.AddSerialAsync(id, lineId, serialNumber, userId);
+            return Ok(new { message = "Seri numarası eklendi." });
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding serial");
+            return StatusCode(500, new { message = "İşlem hatası" });
+        }
+    }
+
+    [HttpDelete("{id}/lines/{lineId}/serial/{serialNumber}")]
+    public async Task<ActionResult> RemoveSerial(Guid id, Guid lineId, string serialNumber)
+    {
+        try
+        {
+            await _orderService.RemoveSerialAsync(id, lineId, serialNumber);
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing serial");
+            return StatusCode(500, new { message = "İşlem hatası" });
+        }
+    }
+
+    [HttpPost("{id}/complete-preparation")]
+    public async Task<ActionResult> CompletePreparation(Guid id)
+    {
+        try
+        {
+            var userId = GetUserId();
+            await _orderService.CompletePreparationAsync(id, userId);
+            return Ok(new { message = "Sipariş hazırlığı tamamlandı ve sevk aşamasına geçildi." });
+        }
+         catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error completing preparation");
+            return StatusCode(500, new { message = "İşlem hatası" });
+        }
+    }
 }

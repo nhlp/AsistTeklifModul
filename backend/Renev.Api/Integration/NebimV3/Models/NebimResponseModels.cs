@@ -59,3 +59,19 @@ public class NebimConnectResponse
     [JsonPropertyName("SessionID")]
     public string? SessionID { get; set; }
 }
+
+public class NebimFetchedOrderDto
+{
+    public string HeaderId { get; set; } = string.Empty;
+    public string OrderNumber { get; set; } = string.Empty;
+    public List<NebimFetchedOrderLineDto> Lines { get; set; } = new();
+}
+
+public class NebimFetchedOrderLineDto
+{
+    public string LineId { get; set; } = string.Empty;
+    public string ItemCode { get; set; } = string.Empty;
+    public decimal Qty { get; set; }
+    public string? Barcode { get; set; }
+    public string? LineDescription { get; set; }
+}

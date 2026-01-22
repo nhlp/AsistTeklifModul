@@ -50,7 +50,8 @@ public record OrderLineDto(
     decimal AvailableStock,
     decimal ReservedStock,
     decimal? MinPrice,
-    string? LineDescription
+    string? LineDescription,
+    string? NebimLineId
 );
 
 // ============= ORDER HEADER DTOs =============

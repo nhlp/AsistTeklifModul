@@ -23,4 +23,9 @@ public interface IOrderService
 
     // Müşteri siparişleri
     Task<List<OrderListItemDto>> GetCustomerOrdersAsync(Guid customerId, int skip = 0, int take = 50);
+
+    // Depo & Seri Numarası Yönetimi
+    Task AddSerialAsync(Guid orderId, Guid orderLineId, string serialNumber, string userId);
+    Task RemoveSerialAsync(Guid orderId, Guid orderLineId, string serialNumber);
+    Task CompletePreparationAsync(Guid orderId, string userId);
 }

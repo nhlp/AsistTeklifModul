@@ -1,0 +1,967 @@
+2026-01-06 12:26:47.934 +03:00 [INF] Starting Renev API application...
+2026-01-06 12:26:47.990 +03:00 [INF] Environment: Development
+2026-01-06 12:26:47.993 +03:00 [INF] Base Directory: C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\bin\Debug\net8.0\
+2026-01-06 12:26:48.011 +03:00 [INF] Configuring EF Core with SQL Server
+2026-01-06 12:26:48.015 +03:00 [INF] JWT Configuration - Issuer: RenewAPI, Audience: RenewAPIUsers, Key Length: 90
+2026-01-06 12:26:48.082 +03:00 [FTL] Application terminated unexpectedly
+Microsoft.Extensions.Hosting.HostAbortedException: The host was aborted.
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.ThrowHostAborted()
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.OnNext(KeyValuePair`2 value)
+   at System.Diagnostics.DiagnosticListener.Write(String name, Object value)
+   at Microsoft.Extensions.Hosting.HostBuilder.ResolveHost(IServiceProvider serviceProvider, DiagnosticListener diagnosticListener)
+   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()
+   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()
+   at Program.<Main>$(String[] args) in C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\Program.cs:line 207
+2026-01-06 12:27:22.381 +03:00 [INF] Starting Renev API application...
+2026-01-06 12:27:22.440 +03:00 [INF] Environment: Development
+2026-01-06 12:27:22.443 +03:00 [INF] Base Directory: C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\bin\Debug\net8.0\
+2026-01-06 12:27:22.457 +03:00 [INF] Configuring EF Core with SQL Server
+2026-01-06 12:27:22.460 +03:00 [INF] JWT Configuration - Issuer: RenewAPI, Audience: RenewAPIUsers, Key Length: 90
+2026-01-06 12:27:22.502 +03:00 [FTL] Application terminated unexpectedly
+Microsoft.Extensions.Hosting.HostAbortedException: The host was aborted.
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.ThrowHostAborted()
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.OnNext(KeyValuePair`2 value)
+   at System.Diagnostics.DiagnosticListener.Write(String name, Object value)
+   at Microsoft.Extensions.Hosting.HostBuilder.ResolveHost(IServiceProvider serviceProvider, DiagnosticListener diagnosticListener)
+   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()
+   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()
+   at Program.<Main>$(String[] args) in C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\Program.cs:line 207
+2026-01-06 12:28:48.283 +03:00 [INF] Starting Renev API application...
+2026-01-06 12:28:48.336 +03:00 [INF] Environment: Development
+2026-01-06 12:28:48.340 +03:00 [INF] Base Directory: C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\bin\Debug\net8.0\
+2026-01-06 12:28:48.359 +03:00 [INF] Configuring EF Core with SQL Server
+2026-01-06 12:28:48.363 +03:00 [INF] JWT Configuration - Issuer: RenewAPI, Audience: RenewAPIUsers, Key Length: 90
+2026-01-06 12:28:48.419 +03:00 [FTL] Application terminated unexpectedly
+Microsoft.Extensions.Hosting.HostAbortedException: The host was aborted.
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.ThrowHostAborted()
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.OnNext(KeyValuePair`2 value)
+   at System.Diagnostics.DiagnosticListener.Write(String name, Object value)
+   at Microsoft.Extensions.Hosting.HostBuilder.ResolveHost(IServiceProvider serviceProvider, DiagnosticListener diagnosticListener)
+   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()
+   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()
+   at Program.<Main>$(String[] args) in C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\Program.cs:line 207
+2026-01-06 12:37:13.221 +03:00 [INF] Starting Renev API application...
+2026-01-06 12:37:13.288 +03:00 [INF] Environment: Development
+2026-01-06 12:37:13.293 +03:00 [INF] Base Directory: C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api\bin\Debug\net8.0\
+2026-01-06 12:37:13.317 +03:00 [INF] Configuring EF Core with SQL Server
+2026-01-06 12:37:13.324 +03:00 [INF] JWT Configuration - Issuer: RenewAPI, Audience: RenewAPIUsers, Key Length: 90
+2026-01-06 12:37:13.696 +03:00 [INF] Testing database connection...
+2026-01-06 12:37:14.574 +03:00 [WRN] Sensitive data logging is enabled. Log entries and exception messages may include sensitive application data; this mode should only be enabled during development.
+2026-01-06 12:37:14.694 +03:00 [WRN] No store type was specified for the decimal property 'Amount' on entity type 'PaymentPlanItem'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:14.699 +03:00 [WRN] No store type was specified for the decimal property 'AmountInTRY' on entity type 'PaymentPlanItem'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:14.701 +03:00 [WRN] No store type was specified for the decimal property 'ExchangeRate' on entity type 'PaymentPlanItem'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:14.706 +03:00 [WRN] No store type was specified for the decimal property 'ExchangeRate' on entity type 'QuoteLine'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:14.708 +03:00 [WRN] No store type was specified for the decimal property 'NetPrice' on entity type 'QuoteLine'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:14.711 +03:00 [WRN] No store type was specified for the decimal property 'TotalAmountInTRY' on entity type 'QuoteLine'. This will cause values to be silently truncated if they do not fit in the default precision and scale. Explicitly specify the SQL server column type that can accommodate all the values in 'OnModelCreating' using 'HasColumnType', specify precision and scale using 'HasPrecision', or configure a value converter using 'HasConversion'.
+2026-01-06 12:37:15.270 +03:00 [INF] Executed DbCommand (33ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2026-01-06 12:37:15.292 +03:00 [INF] Database connection successful
+2026-01-06 12:37:15.310 +03:00 [INF] Executed DbCommand (3ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT 1
+2026-01-06 12:37:15.346 +03:00 [INF] Executed DbCommand (27ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT OBJECT_ID(N'[__EFMigrationsHistory]');
+2026-01-06 12:37:15.369 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [MigrationId], [ProductVersion]
+FROM [__EFMigrationsHistory]
+ORDER BY [MigrationId];
+2026-01-06 12:37:15.880 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[Name], [r0].[RoleId], [r0].[Permission]
+FROM (
+    SELECT TOP(1) [r].[Id], [r].[Name]
+    FROM [Roles] AS [r]
+    WHERE [r].[Name] = N'Admin'
+) AS [t]
+LEFT JOIN [RolePermissions] AS [r0] ON [t].[Id] = [r0].[RoleId]
+ORDER BY [t].[Id], [r0].[RoleId]
+2026-01-06 12:37:15.982 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+FROM [Users] AS [u]
+WHERE [u].[Email] = N'admin@renev.local'
+2026-01-06 12:37:16.665 +03:00 [INF] Executed DbCommand (17ms) [Parameters=[@p1='d973e6e6-60ac-4d1e-9b21-27bfe17984b6', @p0='$2a$11$imG.pD966ukq2Bq6wFwXu.cp5N8/uyJKHzvpy6Vhp1xLAURa1laga' (Nullable = false) (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+UPDATE [Users] SET [PasswordHash] = @p0
+OUTPUT 1
+WHERE [Id] = @p1;
+2026-01-06 12:37:16.686 +03:00 [INF] Admin password RESET to 'Admin123!'.
+2026-01-06 12:37:16.692 +03:00 [INF] Renev API started successfully on ports: http://localhost:5183
+2026-01-06 12:37:16.707 +03:00 [INF] User profile is available. Using 'C:\Users\GulNihal\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-01-06 12:37:16.804 +03:00 [INF] Outbox Message Processor Service is starting.
+2026-01-06 12:37:16.880 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:37:16.972 +03:00 [INF] Now listening on: http://localhost:5183
+2026-01-06 12:37:16.974 +03:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-01-06 12:37:16.976 +03:00 [INF] Hosting environment: Development
+2026-01-06 12:37:16.979 +03:00 [INF] Content root path: C:\Users\GulNihal\Desktop\ANTgravity\renev-project\backend\Renev.Api
+2026-01-06 12:37:26.968 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:37:36.989 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:37:47.003 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:37:57.020 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:07.029 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:17.039 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:27.079 +03:00 [INF] Executed DbCommand (10ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:29.403 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:29.403 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:29.410 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:29.447 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:29.632 +03:00 [INF] Request OPTIONS /api/auth/me from ::1
+2026-01-06 12:38:29.643 +03:00 [INF] Request OPTIONS /api/auth/me from ::1
+2026-01-06 12:38:29.645 +03:00 [INF] Request OPTIONS /api/auth/me from ::1
+2026-01-06 12:38:29.648 +03:00 [INF] Request OPTIONS /api/auth/me from ::1
+2026-01-06 12:38:29.670 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:29.670 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:29.680 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:29.680 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:29.683 +03:00 [INF] Response 204 for OPTIONS /api/auth/me
+2026-01-06 12:38:29.686 +03:00 [INF] Response 204 for OPTIONS /api/auth/me
+2026-01-06 12:38:29.689 +03:00 [INF] Response 204 for OPTIONS /api/auth/me
+2026-01-06 12:38:29.692 +03:00 [INF] Response 204 for OPTIONS /api/auth/me
+2026-01-06 12:38:29.694 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - 204 null null 292.2186ms
+2026-01-06 12:38:29.694 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - 204 null null 292.1189ms
+2026-01-06 12:38:29.707 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - 204 null null 291.5228ms
+2026-01-06 12:38:29.707 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/auth/me - 204 null null 292.2552ms
+2026-01-06 12:38:29.720 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:29.728 +03:00 [INF] Request GET /api/auth/me from ::1
+2026-01-06 12:38:29.735 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:29.828 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:29.837 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:29.867 +03:00 [INF] Route matched with {action = "GetCurrentUser", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetCurrentUser() on controller Renev.Api.Controllers.AuthController (Renev.Api).
+2026-01-06 12:38:29.919 +03:00 [WRN] Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w => w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.
+2026-01-06 12:38:29.932 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__userId_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name], [t0].[RoleId0], [t0].[Permission]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name], [r0].[RoleId] AS [RoleId0], [r0].[Permission]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+    LEFT JOIN [RolePermissions] AS [r0] ON [r].[Id] = [r0].[RoleId]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[RoleId0]
+2026-01-06 12:38:30.066 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@p0='9e8b0a4c-d5f4-44fd-a3a5-3bb6229bdb42', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:29.9688848Z', @p4='GET /api/auth/me' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Auth' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0917721' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:30.081 +03:00 [INF] Executing OkObjectResult, writing value of type '<>f__AnonymousType1`5[[System.Guid, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-01-06 12:38:30.108 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:30.114 +03:00 [INF] Request GET /api/auth/me from ::1
+2026-01-06 12:38:30.120 +03:00 [INF] Executed action Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api) in 235.7015ms
+2026-01-06 12:38:30.123 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:30.125 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.128 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:30.130 +03:00 [INF] Response 200 for GET /api/auth/me
+2026-01-06 12:38:30.135 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.140 +03:00 [INF] Route matched with {action = "GetCurrentUser", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetCurrentUser() on controller Renev.Api.Controllers.AuthController (Renev.Api).
+2026-01-06 12:38:30.140 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/auth/me - 200 null application/json; charset=utf-8 419.3656ms
+2026-01-06 12:38:30.152 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__userId_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name], [t0].[RoleId0], [t0].[Permission]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name], [r0].[RoleId] AS [RoleId0], [r0].[Permission]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+    LEFT JOIN [RolePermissions] AS [r0] ON [r].[Id] = [r0].[RoleId]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[RoleId0]
+2026-01-06 12:38:30.168 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='e18ec35d-6726-4cd9-846e-14292ed77389', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:30.1638323Z', @p4='GET /api/auth/me' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Auth' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0139149' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:30.176 +03:00 [INF] Executing OkObjectResult, writing value of type '<>f__AnonymousType1`5[[System.Guid, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-01-06 12:38:30.181 +03:00 [INF] Executed action Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api) in 37.3544ms
+2026-01-06 12:38:30.187 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.189 +03:00 [INF] Response 200 for GET /api/auth/me
+2026-01-06 12:38:30.191 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:30.197 +03:00 [INF] Request GET /api/auth/me from ::1
+2026-01-06 12:38:30.197 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/auth/me - 200 null application/json; charset=utf-8 83.1345ms
+2026-01-06 12:38:30.207 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:30.212 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:30.216 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.221 +03:00 [INF] Route matched with {action = "GetCurrentUser", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetCurrentUser() on controller Renev.Api.Controllers.AuthController (Renev.Api).
+2026-01-06 12:38:30.228 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__userId_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name], [t0].[RoleId0], [t0].[Permission]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name], [r0].[RoleId] AS [RoleId0], [r0].[Permission]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+    LEFT JOIN [RolePermissions] AS [r0] ON [r].[Id] = [r0].[RoleId]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[RoleId0]
+2026-01-06 12:38:30.239 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='d1893bb1-f938-4a85-b6b3-55ac45ee3543', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:30.2371198Z', @p4='GET /api/auth/me' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Auth' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0108506' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:30.245 +03:00 [INF] Executing OkObjectResult, writing value of type '<>f__AnonymousType1`5[[System.Guid, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-01-06 12:38:30.249 +03:00 [INF] Executed action Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api) in 23.1381ms
+2026-01-06 12:38:30.252 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.254 +03:00 [INF] Response 200 for GET /api/auth/me
+2026-01-06 12:38:30.256 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/auth/me - null null
+2026-01-06 12:38:30.260 +03:00 [INF] Request GET /api/auth/me from ::1
+2026-01-06 12:38:30.262 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:30.264 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/auth/me - 200 null application/json; charset=utf-8 76.889ms
+2026-01-06 12:38:30.277 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:30.279 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.283 +03:00 [INF] Route matched with {action = "GetCurrentUser", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetCurrentUser() on controller Renev.Api.Controllers.AuthController (Renev.Api).
+2026-01-06 12:38:30.291 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__userId_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CreatedAt], [t].[Email], [t].[IsActive], [t].[PasswordHash], [t].[UserName], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[Name], [t0].[RoleId0], [t0].[Permission]
+FROM (
+    SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+    FROM [Users] AS [u]
+    WHERE [u].[Id] = @__userId_0
+) AS [t]
+LEFT JOIN (
+    SELECT [u0].[UserId], [u0].[RoleId], [r].[Id], [r].[Name], [r0].[RoleId] AS [RoleId0], [r0].[Permission]
+    FROM [UserRoles] AS [u0]
+    INNER JOIN [Roles] AS [r] ON [u0].[RoleId] = [r].[Id]
+    LEFT JOIN [RolePermissions] AS [r0] ON [r].[Id] = [r0].[RoleId]
+) AS [t0] ON [t].[Id] = [t0].[UserId]
+ORDER BY [t].[Id], [t0].[UserId], [t0].[RoleId], [t0].[Id], [t0].[RoleId0]
+2026-01-06 12:38:30.302 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='592da3a5-f23a-4938-8d7a-b13fd6f289d2', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:30.3000581Z', @p4='GET /api/auth/me' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Auth' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0114912' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:30.309 +03:00 [INF] Executing OkObjectResult, writing value of type '<>f__AnonymousType1`5[[System.Guid, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-01-06 12:38:30.313 +03:00 [INF] Executed action Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api) in 24.8788ms
+2026-01-06 12:38:30.318 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.AuthController.GetCurrentUser (Renev.Api)'
+2026-01-06 12:38:30.319 +03:00 [INF] Response 200 for GET /api/auth/me
+2026-01-06 12:38:30.321 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/auth/me - 200 null application/json; charset=utf-8 69.2221ms
+2026-01-06 12:38:37.098 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:43.407 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=3-3 - null null
+2026-01-06 12:38:43.414 +03:00 [INF] Request OPTIONS /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:43.418 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:43.420 +03:00 [INF] Response 204 for OPTIONS /api/CustomerSearch/hybrid
+2026-01-06 12:38:43.423 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=3-3 - 204 null null 15.9459ms
+2026-01-06 12:38:43.430 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=3-3 - null null
+2026-01-06 12:38:43.438 +03:00 [INF] Request GET /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:43.440 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:43.442 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:43.443 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:43.461 +03:00 [INF] Route matched with {action = "SearchHybrid", controller = "CustomerSearch"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[Renev.Api.Dtos.CustomerSearchResultDto]] SearchHybrid(System.String, System.Nullable`1[System.Boolean], System.Nullable`1[Renev.Api.Domain.Enums.CustomerTypeCode], Int32, Int32) on controller Renev.Api.Controllers.CustomerSearchController (Renev.Api).
+2026-01-06 12:38:43.571 +03:00 [INF] Executed DbCommand (3ms) [Parameters=[@__term_0_contains='%3-3%' (Size = 30), @__term_0_contains_1='%3-3%' (Size = 100), @__term_0_contains_2='%3-3%' (Size = 60), @__term_0_contains_3='%3-3%' (Size = 20)], CommandType='"Text"', CommandTimeout='30']
+SELECT COUNT(*)
+FROM [Customers] AS [c]
+WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+    SELECT 1
+    FROM [CustomerCommunications] AS [c0]
+    WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+2026-01-06 12:38:43.612 +03:00 [INF] Executed DbCommand (4ms) [Parameters=[@__term_0_contains='%3-3%' (Size = 30), @__term_0_contains_1='%3-3%' (Size = 100), @__term_0_contains_2='%3-3%' (Size = 60), @__term_0_contains_3='%3-3%' (Size = 20), @__p_1='0', @__p_2='50'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CurrAccCode], [t].[ProspectCode], [t].[c], [t].[CustomerType], [t].[FirstName], [t].[LastName], [t].[Email], [t].[IsProspect], [t].[CreatedAt], COALESCE([c1].[CommAddress], N''), [c1].[CommunicationType], [c1].[Id]
+FROM (
+    SELECT [c].[Id], [c].[CurrAccCode], [c].[ProspectCode], COALESCE([c].[CurrAccDescription], N'') AS [c], [c].[CustomerType], [c].[FirstName], [c].[LastName], [c].[Email], [c].[IsProspect], [c].[CreatedAt], [c].[CurrAccDescription]
+    FROM [Customers] AS [c]
+    WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+        SELECT 1
+        FROM [CustomerCommunications] AS [c0]
+        WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+    ORDER BY [c].[CurrAccDescription]
+    OFFSET @__p_1 ROWS FETCH NEXT @__p_2 ROWS ONLY
+) AS [t]
+LEFT JOIN [CustomerCommunications] AS [c1] ON [t].[Id] = [c1].[CustomerId]
+ORDER BY [t].[CurrAccDescription], [t].[Id]
+2026-01-06 12:38:43.633 +03:00 [INF] Creating a new Nebim V3 session using JSON body method...
+2026-01-06 12:38:43.667 +03:00 [INF] Connect JSON payload: {"ModelType":1,"DatabaseName":"TEST","UserGroupCode":"Nebim","UserName":"ENT01","Password":"1"}
+2026-01-06 12:38:43.678 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/IntegratorService/Connect
+2026-01-06 12:38:43.682 +03:00 [INF] Sending HTTP request POST http://localhost:1865/IntegratorService/Connect
+2026-01-06 12:38:44.534 +03:00 [INF] Received HTTP response headers after 843.2824ms - 200
+2026-01-06 12:38:44.538 +03:00 [INF] End processing HTTP request after 861.5125ms - 200
+2026-01-06 12:38:44.545 +03:00 [INF] Nebim Connect Response Status: "OK"
+2026-01-06 12:38:44.548 +03:00 [INF] Nebim Connect Response: {"ModelType":0,"Status":"Connection Created Successfully","StatusCode":200,"SessionID":"hzj52ngvjjhoypzpgwpvnseg"}
+2026-01-06 12:38:44.558 +03:00 [INF] Successfully obtained new Nebim V3 session: hzj52ngvjjhoypzpgwpvnseg
+2026-01-06 12:38:44.576 +03:00 [INF] Running Nebim SP: sp_Renev_CustomerSearch with 1 parameters
+2026-01-06 12:38:44.579 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:44.582 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:47.060 +03:00 [INF] Received HTTP response headers after 2476.0968ms - 200
+2026-01-06 12:38:47.068 +03:00 [INF] End processing HTTP request after 2488.9305ms - 200
+2026-01-06 12:38:47.070 +03:00 [INF] Nebim SP successful. Returned 21 records
+2026-01-06 12:38:47.073 +03:00 [INF] Customer search found 21 records via Nebim Integrator.
+2026-01-06 12:38:47.097 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-3' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.105 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-30' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.111 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:47.116 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-301' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.123 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-31' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.132 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-33' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.139 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-34' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.146 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-35' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.152 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-36' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.160 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-37' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.168 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-38' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.177 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-39' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:47.191 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@p0='7ed9e309-3f71-43aa-be74-0427a44db301', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:47.1880498Z', @p4='GET /api/CustomerSearch/hybrid' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='CustomerSearch' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:03.6939480' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:47.201 +03:00 [INF] Executing OkObjectResult, writing value of type 'Renev.Api.Dtos.CustomerSearchResultDto'.
+2026-01-06 12:38:47.243 +03:00 [INF] Executed action Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api) in 3775.865ms
+2026-01-06 12:38:47.247 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:47.249 +03:00 [INF] Response 200 for GET /api/CustomerSearch/hybrid
+2026-01-06 12:38:47.252 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=3-3 - 200 null application/json; charset=utf-8 3821.5783ms
+2026-01-06 12:38:47.696 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-30 - null null
+2026-01-06 12:38:47.701 +03:00 [INF] Request OPTIONS /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:47.704 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:47.705 +03:00 [INF] Response 204 for OPTIONS /api/CustomerSearch/hybrid
+2026-01-06 12:38:47.708 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-30 - 204 null null 11.5761ms
+2026-01-06 12:38:47.713 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-30 - null null
+2026-01-06 12:38:47.719 +03:00 [INF] Request GET /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:47.721 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:47.723 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:47.726 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:47.728 +03:00 [INF] Route matched with {action = "SearchHybrid", controller = "CustomerSearch"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[Renev.Api.Dtos.CustomerSearchResultDto]] SearchHybrid(System.String, System.Nullable`1[System.Boolean], System.Nullable`1[Renev.Api.Domain.Enums.CustomerTypeCode], Int32, Int32) on controller Renev.Api.Controllers.CustomerSearchController (Renev.Api).
+2026-01-06 12:38:47.742 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@__term_0_contains='%1-3-30%' (Size = 30), @__term_0_contains_1='%1-3-30%' (Size = 100), @__term_0_contains_2='%1-3-30%' (Size = 60), @__term_0_contains_3='%1-3-30%' (Size = 20)], CommandType='"Text"', CommandTimeout='30']
+SELECT COUNT(*)
+FROM [Customers] AS [c]
+WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+    SELECT 1
+    FROM [CustomerCommunications] AS [c0]
+    WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+2026-01-06 12:38:47.754 +03:00 [INF] Executed DbCommand (3ms) [Parameters=[@__term_0_contains='%1-3-30%' (Size = 30), @__term_0_contains_1='%1-3-30%' (Size = 100), @__term_0_contains_2='%1-3-30%' (Size = 60), @__term_0_contains_3='%1-3-30%' (Size = 20), @__p_1='0', @__p_2='50'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CurrAccCode], [t].[ProspectCode], [t].[c], [t].[CustomerType], [t].[FirstName], [t].[LastName], [t].[Email], [t].[IsProspect], [t].[CreatedAt], COALESCE([c1].[CommAddress], N''), [c1].[CommunicationType], [c1].[Id]
+FROM (
+    SELECT [c].[Id], [c].[CurrAccCode], [c].[ProspectCode], COALESCE([c].[CurrAccDescription], N'') AS [c], [c].[CustomerType], [c].[FirstName], [c].[LastName], [c].[Email], [c].[IsProspect], [c].[CreatedAt], [c].[CurrAccDescription]
+    FROM [Customers] AS [c]
+    WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+        SELECT 1
+        FROM [CustomerCommunications] AS [c0]
+        WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+    ORDER BY [c].[CurrAccDescription]
+    OFFSET @__p_1 ROWS FETCH NEXT @__p_2 ROWS ONLY
+) AS [t]
+LEFT JOIN [CustomerCommunications] AS [c1] ON [t].[Id] = [c1].[CustomerId]
+ORDER BY [t].[CurrAccDescription], [t].[Id]
+2026-01-06 12:38:47.765 +03:00 [INF] Running Nebim SP: sp_Renev_CustomerSearch with 1 parameters
+2026-01-06 12:38:47.767 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:47.769 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:48.622 +03:00 [INF] Received HTTP response headers after 851.0555ms - 200
+2026-01-06 12:38:48.624 +03:00 [INF] End processing HTTP request after 856.9836ms - 200
+2026-01-06 12:38:48.625 +03:00 [INF] Nebim SP successful. Returned 9 records
+2026-01-06 12:38:48.626 +03:00 [INF] Customer search found 9 records via Nebim Integrator.
+2026-01-06 12:38:48.630 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-30' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:48.635 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__nebimC_CurrAccCode_0='1-3-301' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM [Customers] AS [c]
+        WHERE [c].[CurrAccCode] = @__nebimC_CurrAccCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END
+2026-01-06 12:38:48.643 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='df5beb78-6cba-4e71-a2e0-556e68959ca3', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:48.6415066Z', @p4='GET /api/CustomerSearch/hybrid' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='CustomerSearch' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.9030546' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:48.655 +03:00 [INF] Executing OkObjectResult, writing value of type 'Renev.Api.Dtos.CustomerSearchResultDto'.
+2026-01-06 12:38:48.657 +03:00 [INF] Executed action Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api) in 919.9501ms
+2026-01-06 12:38:48.661 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:48.663 +03:00 [INF] Response 200 for GET /api/CustomerSearch/hybrid
+2026-01-06 12:38:48.666 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-30 - 200 null application/json; charset=utf-8 952.3713ms
+2026-01-06 12:38:49.119 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-309 - null null
+2026-01-06 12:38:49.124 +03:00 [INF] Request OPTIONS /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:49.127 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:49.128 +03:00 [INF] Response 204 for OPTIONS /api/CustomerSearch/hybrid
+2026-01-06 12:38:49.130 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-309 - 204 null null 10.897ms
+2026-01-06 12:38:49.138 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-309 - null null
+2026-01-06 12:38:49.143 +03:00 [INF] Request GET /api/CustomerSearch/hybrid from ::1
+2026-01-06 12:38:49.148 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:49.150 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:49.152 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:49.154 +03:00 [INF] Route matched with {action = "SearchHybrid", controller = "CustomerSearch"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[Renev.Api.Dtos.CustomerSearchResultDto]] SearchHybrid(System.String, System.Nullable`1[System.Boolean], System.Nullable`1[Renev.Api.Domain.Enums.CustomerTypeCode], Int32, Int32) on controller Renev.Api.Controllers.CustomerSearchController (Renev.Api).
+2026-01-06 12:38:49.163 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@__term_0_contains='%1-3-309%' (Size = 30), @__term_0_contains_1='%1-3-309%' (Size = 100), @__term_0_contains_2='%1-3-309%' (Size = 60), @__term_0_contains_3='%1-3-309%' (Size = 20)], CommandType='"Text"', CommandTimeout='30']
+SELECT COUNT(*)
+FROM [Customers] AS [c]
+WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+    SELECT 1
+    FROM [CustomerCommunications] AS [c0]
+    WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+2026-01-06 12:38:49.176 +03:00 [INF] Executed DbCommand (4ms) [Parameters=[@__term_0_contains='%1-3-309%' (Size = 30), @__term_0_contains_1='%1-3-309%' (Size = 100), @__term_0_contains_2='%1-3-309%' (Size = 60), @__term_0_contains_3='%1-3-309%' (Size = 20), @__p_1='0', @__p_2='50'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[CurrAccCode], [t].[ProspectCode], [t].[c], [t].[CustomerType], [t].[FirstName], [t].[LastName], [t].[Email], [t].[IsProspect], [t].[CreatedAt], COALESCE([c1].[CommAddress], N''), [c1].[CommunicationType], [c1].[Id]
+FROM (
+    SELECT [c].[Id], [c].[CurrAccCode], [c].[ProspectCode], COALESCE([c].[CurrAccDescription], N'') AS [c], [c].[CustomerType], [c].[FirstName], [c].[LastName], [c].[Email], [c].[IsProspect], [c].[CreatedAt], [c].[CurrAccDescription]
+    FROM [Customers] AS [c]
+    WHERE [c].[IsDeleted] = CAST(0 AS bit) AND (([c].[CurrAccCode] IS NOT NULL AND LOWER([c].[CurrAccCode]) LIKE @__term_0_contains ESCAPE N'\') OR ([c].[CurrAccDescription] IS NOT NULL AND LOWER([c].[CurrAccDescription]) LIKE @__term_0_contains_1 ESCAPE N'\') OR ([c].[FirstName] IS NOT NULL AND LOWER([c].[FirstName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR ([c].[LastName] IS NOT NULL AND LOWER([c].[LastName]) LIKE @__term_0_contains_2 ESCAPE N'\') OR LOWER([c].[Email]) LIKE @__term_0_contains_1 ESCAPE N'\' OR ([c].[IdentityNum] IS NOT NULL AND [c].[IdentityNum] LIKE @__term_0_contains_3 ESCAPE N'\') OR EXISTS (
+        SELECT 1
+        FROM [CustomerCommunications] AS [c0]
+        WHERE [c].[Id] = [c0].[CustomerId] AND LOWER([c0].[CommAddress]) LIKE @__term_0_contains_1 ESCAPE N'\'))
+    ORDER BY [c].[CurrAccDescription]
+    OFFSET @__p_1 ROWS FETCH NEXT @__p_2 ROWS ONLY
+) AS [t]
+LEFT JOIN [CustomerCommunications] AS [c1] ON [t].[Id] = [c1].[CustomerId]
+ORDER BY [t].[CurrAccDescription], [t].[Id]
+2026-01-06 12:38:49.187 +03:00 [INF] Running Nebim SP: sp_Renev_CustomerSearch with 1 parameters
+2026-01-06 12:38:49.189 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:49.191 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:50.021 +03:00 [INF] Received HTTP response headers after 825.8214ms - 200
+2026-01-06 12:38:50.023 +03:00 [INF] End processing HTTP request after 833.9318ms - 200
+2026-01-06 12:38:50.025 +03:00 [INF] Nebim SP successful. Returned 1 records
+2026-01-06 12:38:50.026 +03:00 [INF] Customer search found 1 records via Nebim Integrator.
+2026-01-06 12:38:50.030 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='165cb9f7-97c7-4cb9-b8cc-3b1e7444fca2', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:50.0285400Z', @p4='GET /api/CustomerSearch/hybrid' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='CustomerSearch' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.8691057' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:50.037 +03:00 [INF] Executing OkObjectResult, writing value of type 'Renev.Api.Dtos.CustomerSearchResultDto'.
+2026-01-06 12:38:50.041 +03:00 [INF] Executed action Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api) in 882.2656ms
+2026-01-06 12:38:50.044 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.CustomerSearchController.SearchHybrid (Renev.Api)'
+2026-01-06 12:38:50.046 +03:00 [INF] Response 200 for GET /api/CustomerSearch/hybrid
+2026-01-06 12:38:50.051 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/CustomerSearch/hybrid?search=1-3-309 - 200 null application/json; charset=utf-8 912.4737ms
+2026-01-06 12:38:51.068 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/StoreOrders/customer-warehouses/1-3-309 - null null
+2026-01-06 12:38:51.088 +03:00 [INF] Request OPTIONS /api/StoreOrders/customer-warehouses/1-3-309 from ::1
+2026-01-06 12:38:51.091 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:51.093 +03:00 [INF] Response 204 for OPTIONS /api/StoreOrders/customer-warehouses/1-3-309
+2026-01-06 12:38:51.095 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/StoreOrders/customer-warehouses/1-3-309 - 204 null null 27.5624ms
+2026-01-06 12:38:51.102 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/StoreOrders/customer-warehouses/1-3-309 - null null
+2026-01-06 12:38:51.110 +03:00 [INF] Request GET /api/StoreOrders/customer-warehouses/1-3-309 from ::1
+2026-01-06 12:38:51.113 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:51.114 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:51.117 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.StoreOrdersController.GetWarehouses (Renev.Api)'
+2026-01-06 12:38:51.130 +03:00 [INF] Route matched with {action = "GetWarehouses", controller = "StoreOrders"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetWarehouses(System.String) on controller Renev.Api.Controllers.StoreOrdersController (Renev.Api).
+2026-01-06 12:38:51.513 +03:00 [INF] Running Nebim SP: sp_Renev_GetCustomerWarehouses with 1 parameters
+2026-01-06 12:38:51.516 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:51.519 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:52.438 +03:00 [INF] Received HTTP response headers after 917.3858ms - 200
+2026-01-06 12:38:52.441 +03:00 [INF] End processing HTTP request after 924.5022ms - 200
+2026-01-06 12:38:52.443 +03:00 [INF] Nebim SP successful. Returned 1 records
+2026-01-06 12:38:52.445 +03:00 [INF] Fetched 1 warehouses for customer 1-3-309
+2026-01-06 12:38:52.451 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='1e7c7c23-9a79-4749-b742-7b985d36226a', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:38:52.4486239Z', @p4='GET /api/StoreOrders/customer-warehouses/1-3-309' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='StoreOrders' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.9370850' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:38:52.457 +03:00 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[Renev.Api.Dtos.NebimWarehouseDto, Renev.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-01-06 12:38:52.461 +03:00 [INF] Executed action Renev.Api.Controllers.StoreOrdersController.GetWarehouses (Renev.Api) in 1326.0244ms
+2026-01-06 12:38:52.463 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.StoreOrdersController.GetWarehouses (Renev.Api)'
+2026-01-06 12:38:52.465 +03:00 [INF] Response 200 for GET /api/StoreOrders/customer-warehouses/1-3-309
+2026-01-06 12:38:52.468 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/StoreOrders/customer-warehouses/1-3-309 - 200 null application/json; charset=utf-8 1365.9838ms
+2026-01-06 12:38:57.136 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:38:59.490 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=rar&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:38:59.494 +03:00 [INF] Request OPTIONS /api/Products/search-sp-v2 from ::1
+2026-01-06 12:38:59.499 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:59.502 +03:00 [INF] Response 204 for OPTIONS /api/Products/search-sp-v2
+2026-01-06 12:38:59.504 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=rar&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 204 null null 14.5773ms
+2026-01-06 12:38:59.509 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=rar&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:38:59.516 +03:00 [INF] Request GET /api/Products/search-sp-v2 from ::1
+2026-01-06 12:38:59.518 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:38:59.521 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:38:59.523 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:38:59.532 +03:00 [INF] Route matched with {action = "SearchProductsOptimized", controller = "Products"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[System.Collections.Generic.List`1[Renev.Api.Dtos.ProductSearchItemDto]]] SearchProductsOptimized(System.String, System.String, System.String, Int32) on controller Renev.Api.Controllers.ProductsController (Renev.Api).
+2026-01-06 12:38:59.545 +03:00 [INF] Running Nebim SP: Renev_ProductSearch with 4 parameters
+2026-01-06 12:38:59.548 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:38:59.550 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:39:00.405 +03:00 [INF] Received HTTP response headers after 852.575ms - 200
+2026-01-06 12:39:00.408 +03:00 [INF] End processing HTTP request after 859.9819ms - 200
+2026-01-06 12:39:00.410 +03:00 [INF] Nebim SP successful. Returned 20 records
+2026-01-06 12:39:00.414 +03:00 [INF] SP returned 20 products
+2026-01-06 12:39:00.419 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='96bcc6b6-271a-4b41-8f49-4d5cc3ff8380', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:00.4166254Z', @p4='GET /api/Products/search-sp-v2' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Products' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.8776625' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:00.425 +03:00 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[Renev.Api.Dtos.ProductSearchItemDto, Renev.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-01-06 12:39:00.437 +03:00 [INF] Executed action Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api) in 900.6511ms
+2026-01-06 12:39:00.441 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:39:00.443 +03:00 [INF] Response 200 for GET /api/Products/search-sp-v2
+2026-01-06 12:39:00.446 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=rar&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 200 null application/json; charset=utf-8 937.3859ms
+2026-01-06 12:39:07.143 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:39:10.837 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=den&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:39:10.843 +03:00 [INF] Request OPTIONS /api/Products/search-sp-v2 from ::1
+2026-01-06 12:39:10.846 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:10.848 +03:00 [INF] Response 204 for OPTIONS /api/Products/search-sp-v2
+2026-01-06 12:39:10.853 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=den&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 204 null null 16.2693ms
+2026-01-06 12:39:10.861 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=den&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:39:10.865 +03:00 [INF] Request GET /api/Products/search-sp-v2 from ::1
+2026-01-06 12:39:10.869 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:10.871 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:39:10.873 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:39:10.876 +03:00 [INF] Route matched with {action = "SearchProductsOptimized", controller = "Products"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[System.Collections.Generic.List`1[Renev.Api.Dtos.ProductSearchItemDto]]] SearchProductsOptimized(System.String, System.String, System.String, Int32) on controller Renev.Api.Controllers.ProductsController (Renev.Api).
+2026-01-06 12:39:10.884 +03:00 [INF] Running Nebim SP: Renev_ProductSearch with 4 parameters
+2026-01-06 12:39:10.887 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:39:10.891 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:39:11.840 +03:00 [INF] Received HTTP response headers after 946.1396ms - 200
+2026-01-06 12:39:11.842 +03:00 [INF] End processing HTTP request after 955.7116ms - 200
+2026-01-06 12:39:11.845 +03:00 [INF] Nebim SP successful. Returned 20 records
+2026-01-06 12:39:11.847 +03:00 [INF] SP returned 20 products
+2026-01-06 12:39:11.852 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='e48bd5c1-f7ff-482b-a281-a50a448d6121', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:11.8492055Z', @p4='GET /api/Products/search-sp-v2' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Products' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.9659941' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:11.861 +03:00 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[Renev.Api.Dtos.ProductSearchItemDto, Renev.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-01-06 12:39:11.863 +03:00 [INF] Executed action Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api) in 981.4182ms
+2026-01-06 12:39:11.867 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:39:11.870 +03:00 [INF] Response 200 for GET /api/Products/search-sp-v2
+2026-01-06 12:39:11.873 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=den&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 200 null application/json; charset=utf-8 1011.742ms
+2026-01-06 12:39:17.152 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:39:20.601 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=tel&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:39:20.607 +03:00 [INF] Request OPTIONS /api/Products/search-sp-v2 from ::1
+2026-01-06 12:39:20.610 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:20.612 +03:00 [INF] Response 204 for OPTIONS /api/Products/search-sp-v2
+2026-01-06 12:39:20.615 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/Products/search-sp-v2?searchTerm=tel&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 204 null null 13.8106ms
+2026-01-06 12:39:20.627 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=tel&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - null null
+2026-01-06 12:39:20.636 +03:00 [INF] Request GET /api/Products/search-sp-v2 from ::1
+2026-01-06 12:39:20.637 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:20.638 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:39:20.640 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:39:20.644 +03:00 [INF] Route matched with {action = "SearchProductsOptimized", controller = "Products"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[System.Collections.Generic.List`1[Renev.Api.Dtos.ProductSearchItemDto]]] SearchProductsOptimized(System.String, System.String, System.String, Int32) on controller Renev.Api.Controllers.ProductsController (Renev.Api).
+2026-01-06 12:39:20.650 +03:00 [INF] Running Nebim SP: Renev_ProductSearch with 4 parameters
+2026-01-06 12:39:20.656 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:39:20.660 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/RunProc
+2026-01-06 12:39:21.614 +03:00 [INF] Received HTTP response headers after 949.8825ms - 200
+2026-01-06 12:39:21.616 +03:00 [INF] End processing HTTP request after 959.8612ms - 200
+2026-01-06 12:39:21.621 +03:00 [INF] Nebim SP successful. Returned 1 records
+2026-01-06 12:39:21.625 +03:00 [INF] SP returned 1 products
+2026-01-06 12:39:21.631 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='15b65fa3-19f3-4d54-b8f3-9be081e45aba', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:21.6284498Z', @p4='GET /api/Products/search-sp-v2' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Products' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.9781205' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:21.638 +03:00 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[Renev.Api.Dtos.ProductSearchItemDto, Renev.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-01-06 12:39:21.640 +03:00 [INF] Executed action Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api) in 991.0028ms
+2026-01-06 12:39:21.643 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.ProductsController.SearchProductsOptimized (Renev.Api)'
+2026-01-06 12:39:21.651 +03:00 [INF] Response 200 for GET /api/Products/search-sp-v2
+2026-01-06 12:39:21.653 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/Products/search-sp-v2?searchTerm=tel&customerCode=1-3-309&currencyCode=TRY&maxResults=20 - 200 null application/json; charset=utf-8 1026.8973ms
+2026-01-06 12:39:27.173 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:39:37.188 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:39:42.328 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/StoreOrders/create-store-order - null null
+2026-01-06 12:39:42.334 +03:00 [INF] Request OPTIONS /api/StoreOrders/create-store-order from ::1
+2026-01-06 12:39:42.336 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:42.337 +03:00 [INF] Response 204 for OPTIONS /api/StoreOrders/create-store-order
+2026-01-06 12:39:42.338 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/StoreOrders/create-store-order - 204 null null 9.9615ms
+2026-01-06 12:39:42.345 +03:00 [INF] Request starting HTTP/1.1 POST http://localhost:5183/api/StoreOrders/create-store-order - application/json 308
+2026-01-06 12:39:42.351 +03:00 [INF] Request POST /api/StoreOrders/create-store-order from ::1
+2026-01-06 12:39:42.353 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:42.356 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:39:42.364 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.StoreOrdersController.CreateStoreOrder (Renev.Api)'
+2026-01-06 12:39:42.371 +03:00 [INF] Route matched with {action = "CreateStoreOrder", controller = "StoreOrders"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] CreateStoreOrder(Renev.Api.Integration.NebimV3.Models.CreateStoreOrderDto) on controller Renev.Api.Controllers.StoreOrdersController (Renev.Api).
+2026-01-06 12:39:42.423 +03:00 [INF] CreateStoreOrder Request: {"CustomerCode":"1-3-309","CustomerName":"TEST -POSTAL_KONS\u0130NYE","CustomerWarehouseCode":"1-0-145","OrderDate":"2026-01-06","TaxTypeCode":"1","CurrencyCode":"TRY","Lines":[{"Barcode":"1861000001102","ItemCode":"RCHSOST5500200000001","ItemDescription":"ROsstell Instrument Kit","Quantity":1,"UnitPrice":50}]}
+2026-01-06 12:39:42.430 +03:00 [INF] Creating order for customer 1-3-309
+2026-01-06 12:39:42.448 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__dto_CustomerCode_0='1-3-309' (Size = 30)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [c].[Id], [c].[CreatedAt], [c].[CreditLimit], [c].[CurrAccCode], [c].[CurrAccDescription], [c].[CustomerType], [c].[DeletedAt], [c].[DeletedBy], [c].[Email], [c].[FirstName], [c].[IdentityNum], [c].[IsActive], [c].[IsDeleted], [c].[IsProspect], [c].[IsSyncedWithNebim], [c].[LastName], [c].[LastNebimSyncAt], [c].[LastNebimSyncError], [c].[MersisNum], [c].[ProspectCode], [c].[TaxNumber], [c].[TaxOffice], [c].[UpdatedAt]
+FROM [Customers] AS [c]
+WHERE [c].[CurrAccCode] = @__dto_CustomerCode_0 AND [c].[IsDeleted] = CAST(0 AS bit)
+2026-01-06 12:39:42.803 +03:00 [INF] Executed DbCommand (8ms) [Parameters=[@p0='050fabc7-754c-49d3-a901-f4a9c7584877', @p1=NULL (DbType = DateTime2), @p2=NULL (Size = 100), @p3=NULL (DbType = Guid), @p4=NULL (Size = 50), @p5='2026-01-06T09:39:42.5198194Z', @p6='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Nullable = false) (Size = 4000), @p7='TRY' (Nullable = false) (Size = 10), @p8='1-3-309' (Nullable = false) (Size = 30), @p9='63169265-6d5f-48c9-8d09-081e7d51f8ca', @p10='TEST -POSTAL_KONSİNYE' (Nullable = false) (Size = 100), @p11='1-0-145' (Size = 30), @p12=NULL (DbType = DateTime2), @p13='' (Size = 10), @p14='2026-01-07T00:00:00.0000000' (Nullable = true), @p15='Mağaza Siparişi (Mobil/Web)' (Size = 500), @p16='0' (Precision = 18) (Scale = 2), @p17='0' (Precision = 5) (Scale = 2), @p18='' (Size = 10), @p19='50' (Precision = 18) (Scale = 2), @p20='False', @p21='True', @p22='False', @p23='False', @p24='False', @p25=NULL (DbType = DateTime2), @p26=NULL (Size = 4000), @p27='11', @p28=NULL (Size = 50), @p29='50' (Precision = 18) (Scale = 2), @p30='M' (Nullable = false) (Size = 5), @p31='2026-01-06T00:00:00.0000000', @p32='TMP-4CB6CB86' (Size = 100), @p33=NULL (DbType = DateTime2), @p34=NULL (Size = 100), @p35=NULL (Size = 500), @p36='' (Size = 10), @p37='1', @p38='1', @p39='1' (Nullable = false) (Size = 10), @p40='60.0' (Precision = 18) (Scale = 2), @p41=NULL (DbType = DateTime2), @p42=NULL (Size = 4000), @p43='10.0' (Precision = 18) (Scale = 2), @p44='M' (Nullable = false) (Size = 10), @p45='63fbe575-08da-4e89-9f37-7f0cccabd7b6', @p46='0' (Precision = 18) (Scale = 3), @p47='1861000001102' (Size = 30), @p48='' (Size = 10), @p49='' (Size = 50), @p50='2026-01-06T09:39:42.5217784Z', @p51='0' (Precision = 18) (Scale = 2), @p52='0' (Precision = 5) (Scale = 2), @p53='RCHSOST5500200000001' (Nullable = false) (Size = 30), @p54='ROsstell Instrument Kit' (Nullable = false) (Size = 100), @p55='' (Size = 10), @p56='' (Size = 10), @p57='50' (Precision = 18) (Scale = 2), @p58='' (Size = 200), @p59='1', @p60='' (Size = 30), @p61='0', @p62='0' (Nullable = true) (Precision = 18) (Scale = 2), @p63=NULL (Size = 50), @p64='50' (Precision = 18) (Scale = 2), @p65='050fabc7-754c-49d3-a901-f4a9c7584877', @p66='1' (Precision = 18) (Scale = 3), @p67='0' (Precision = 18) (Scale = 3), @p68='60.0' (Precision = 18) (Scale = 2), @p69='50' (Precision = 18) (Scale = 2), @p70=NULL (DbType = DateTime2), @p71='10.0' (Precision = 18) (Scale = 2), @p72='20' (Precision = 5) (Scale = 2)], CommandType='"Text"', CommandTimeout='30']
+SET NOCOUNT ON;
+INSERT INTO [Orders] ([Id], [ApprovedAt], [ApprovedBy], [ContractId], [ContractNumber], [CreatedAt], [CreatedBy], [CurrencyCode], [CustomerCode], [CustomerId], [CustomerName], [CustomerWarehouseCode], [DeletedAt], [DeliveryCompanyCode], [DeliveryDate], [Description], [DiscountAmount], [DiscountRate], [DiscountTypeCode], [GrossAmount], [IsCompleted], [IsCreditSale], [IsDeleted], [IsDiscountPercentage], [IsSyncedWithNebim], [LastNebimSyncAt], [LastNebimSyncError], [NebimModelType], [NebimOrderId], [NetAmount], [OfficeCode], [OrderDate], [OrderNumber], [RejectedAt], [RejectedBy], [RejectionReason], [RoundsmanCode], [ShipmentMethod], [Status], [TaxTypeCode], [TotalAmount], [UpdatedAt], [UpdatedBy], [VatAmount], [WarehouseCode])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20, @p21, @p22, @p23, @p24, @p25, @p26, @p27, @p28, @p29, @p30, @p31, @p32, @p33, @p34, @p35, @p36, @p37, @p38, @p39, @p40, @p41, @p42, @p43, @p44);
+INSERT INTO [OrderLines] ([Id], [AvailableStock], [Barcode], [ColorCode], [ColorDescription], [CreatedAt], [DiscountAmount], [DiscountRate], [ItemCode], [ItemDescription], [ItemDim1Code], [ItemDim2Code], [LineAmount], [LineDescription], [LineNumber], [LotCode], [LotQty], [MinPrice], [NebimLineId], [NetAmount], [OrderId], [Qty], [ReservedStock], [TotalAmount], [UnitPrice], [UpdatedAt], [VatAmount], [VatRate])
+VALUES (@p45, @p46, @p47, @p48, @p49, @p50, @p51, @p52, @p53, @p54, @p55, @p56, @p57, @p58, @p59, @p60, @p61, @p62, @p63, @p64, @p65, @p66, @p67, @p68, @p69, @p70, @p71, @p72);
+2026-01-06 12:39:42.828 +03:00 [INF] Order created successfully: "050fabc7-754c-49d3-a901-f4a9c7584877"
+2026-01-06 12:39:42.884 +03:00 [INF] Executed DbCommand (8ms) [Parameters=[@__orderId_0='050fabc7-754c-49d3-a901-f4a9c7584877'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[ApprovedAt], [t].[ApprovedBy], [t].[ContractId], [t].[ContractNumber], [t].[CreatedAt], [t].[CreatedBy], [t].[CurrencyCode], [t].[CustomerCode], [t].[CustomerId], [t].[CustomerName], [t].[CustomerWarehouseCode], [t].[DeletedAt], [t].[DeliveryCompanyCode], [t].[DeliveryDate], [t].[Description], [t].[DiscountAmount], [t].[DiscountRate], [t].[DiscountTypeCode], [t].[GrossAmount], [t].[IsCompleted], [t].[IsCreditSale], [t].[IsDeleted], [t].[IsDiscountPercentage], [t].[IsSyncedWithNebim], [t].[LastNebimSyncAt], [t].[LastNebimSyncError], [t].[NebimModelType], [t].[NebimOrderId], [t].[NetAmount], [t].[OfficeCode], [t].[OrderDate], [t].[OrderNumber], [t].[RejectedAt], [t].[RejectedBy], [t].[RejectionReason], [t].[RoundsmanCode], [t].[ShipmentMethod], [t].[Status], [t].[TaxTypeCode], [t].[TotalAmount], [t].[UpdatedAt], [t].[UpdatedBy], [t].[VatAmount], [t].[WarehouseCode], [t].[Id0], [t].[CreatedAt0], [t].[CreditLimit], [t].[CurrAccCode], [t].[CurrAccDescription], [t].[CustomerType], [t].[DeletedAt0], [t].[DeletedBy], [t].[Email], [t].[FirstName], [t].[IdentityNum], [t].[IsActive], [t].[IsDeleted0], [t].[IsProspect], [t].[IsSyncedWithNebim0], [t].[LastName], [t].[LastNebimSyncAt0], [t].[LastNebimSyncError0], [t].[MersisNum], [t].[ProspectCode], [t].[TaxNumber], [t].[TaxOffice], [t].[UpdatedAt0], [o0].[Id], [o0].[AvailableStock], [o0].[Barcode], [o0].[ColorCode], [o0].[ColorDescription], [o0].[CreatedAt], [o0].[DiscountAmount], [o0].[DiscountRate], [o0].[ItemCode], [o0].[ItemDescription], [o0].[ItemDim1Code], [o0].[ItemDim2Code], [o0].[LineAmount], [o0].[LineDescription], [o0].[LineNumber], [o0].[LotCode], [o0].[LotQty], [o0].[MinPrice], [o0].[NebimLineId], [o0].[NetAmount], [o0].[OrderId], [o0].[Qty], [o0].[ReservedStock], [o0].[TotalAmount], [o0].[UnitPrice], [o0].[UpdatedAt], [o0].[VatAmount], [o0].[VatRate]
+FROM (
+    SELECT TOP(1) [o].[Id], [o].[ApprovedAt], [o].[ApprovedBy], [o].[ContractId], [o].[ContractNumber], [o].[CreatedAt], [o].[CreatedBy], [o].[CurrencyCode], [o].[CustomerCode], [o].[CustomerId], [o].[CustomerName], [o].[CustomerWarehouseCode], [o].[DeletedAt], [o].[DeliveryCompanyCode], [o].[DeliveryDate], [o].[Description], [o].[DiscountAmount], [o].[DiscountRate], [o].[DiscountTypeCode], [o].[GrossAmount], [o].[IsCompleted], [o].[IsCreditSale], [o].[IsDeleted], [o].[IsDiscountPercentage], [o].[IsSyncedWithNebim], [o].[LastNebimSyncAt], [o].[LastNebimSyncError], [o].[NebimModelType], [o].[NebimOrderId], [o].[NetAmount], [o].[OfficeCode], [o].[OrderDate], [o].[OrderNumber], [o].[RejectedAt], [o].[RejectedBy], [o].[RejectionReason], [o].[RoundsmanCode], [o].[ShipmentMethod], [o].[Status], [o].[TaxTypeCode], [o].[TotalAmount], [o].[UpdatedAt], [o].[UpdatedBy], [o].[VatAmount], [o].[WarehouseCode], [c].[Id] AS [Id0], [c].[CreatedAt] AS [CreatedAt0], [c].[CreditLimit], [c].[CurrAccCode], [c].[CurrAccDescription], [c].[CustomerType], [c].[DeletedAt] AS [DeletedAt0], [c].[DeletedBy], [c].[Email], [c].[FirstName], [c].[IdentityNum], [c].[IsActive], [c].[IsDeleted] AS [IsDeleted0], [c].[IsProspect], [c].[IsSyncedWithNebim] AS [IsSyncedWithNebim0], [c].[LastName], [c].[LastNebimSyncAt] AS [LastNebimSyncAt0], [c].[LastNebimSyncError] AS [LastNebimSyncError0], [c].[MersisNum], [c].[ProspectCode], [c].[TaxNumber], [c].[TaxOffice], [c].[UpdatedAt] AS [UpdatedAt0]
+    FROM [Orders] AS [o]
+    INNER JOIN [Customers] AS [c] ON [o].[CustomerId] = [c].[Id]
+    WHERE [o].[Id] = @__orderId_0 AND [o].[IsDeleted] = CAST(0 AS bit)
+) AS [t]
+LEFT JOIN [OrderLines] AS [o0] ON [t].[Id] = [o0].[OrderId]
+ORDER BY [t].[Id], [t].[Id0]
+2026-01-06 12:39:42.901 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__order_CreatedBy_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+FROM [Users] AS [u]
+WHERE CONVERT(varchar(36), [u].[Id]) = @__order_CreatedBy_0
+2026-01-06 12:39:42.952 +03:00 [INF] Executed DbCommand (5ms) [Parameters=[@__dto_OrderId_0='050fabc7-754c-49d3-a901-f4a9c7584877'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[ApprovedAt], [t].[ApprovedBy], [t].[ContractId], [t].[ContractNumber], [t].[CreatedAt], [t].[CreatedBy], [t].[CurrencyCode], [t].[CustomerCode], [t].[CustomerId], [t].[CustomerName], [t].[CustomerWarehouseCode], [t].[DeletedAt], [t].[DeliveryCompanyCode], [t].[DeliveryDate], [t].[Description], [t].[DiscountAmount], [t].[DiscountRate], [t].[DiscountTypeCode], [t].[GrossAmount], [t].[IsCompleted], [t].[IsCreditSale], [t].[IsDeleted], [t].[IsDiscountPercentage], [t].[IsSyncedWithNebim], [t].[LastNebimSyncAt], [t].[LastNebimSyncError], [t].[NebimModelType], [t].[NebimOrderId], [t].[NetAmount], [t].[OfficeCode], [t].[OrderDate], [t].[OrderNumber], [t].[RejectedAt], [t].[RejectedBy], [t].[RejectionReason], [t].[RoundsmanCode], [t].[ShipmentMethod], [t].[Status], [t].[TaxTypeCode], [t].[TotalAmount], [t].[UpdatedAt], [t].[UpdatedBy], [t].[VatAmount], [t].[WarehouseCode], [o0].[Id], [o0].[AvailableStock], [o0].[Barcode], [o0].[ColorCode], [o0].[ColorDescription], [o0].[CreatedAt], [o0].[DiscountAmount], [o0].[DiscountRate], [o0].[ItemCode], [o0].[ItemDescription], [o0].[ItemDim1Code], [o0].[ItemDim2Code], [o0].[LineAmount], [o0].[LineDescription], [o0].[LineNumber], [o0].[LotCode], [o0].[LotQty], [o0].[MinPrice], [o0].[NebimLineId], [o0].[NetAmount], [o0].[OrderId], [o0].[Qty], [o0].[ReservedStock], [o0].[TotalAmount], [o0].[UnitPrice], [o0].[UpdatedAt], [o0].[VatAmount], [o0].[VatRate]
+FROM (
+    SELECT TOP(1) [o].[Id], [o].[ApprovedAt], [o].[ApprovedBy], [o].[ContractId], [o].[ContractNumber], [o].[CreatedAt], [o].[CreatedBy], [o].[CurrencyCode], [o].[CustomerCode], [o].[CustomerId], [o].[CustomerName], [o].[CustomerWarehouseCode], [o].[DeletedAt], [o].[DeliveryCompanyCode], [o].[DeliveryDate], [o].[Description], [o].[DiscountAmount], [o].[DiscountRate], [o].[DiscountTypeCode], [o].[GrossAmount], [o].[IsCompleted], [o].[IsCreditSale], [o].[IsDeleted], [o].[IsDiscountPercentage], [o].[IsSyncedWithNebim], [o].[LastNebimSyncAt], [o].[LastNebimSyncError], [o].[NebimModelType], [o].[NebimOrderId], [o].[NetAmount], [o].[OfficeCode], [o].[OrderDate], [o].[OrderNumber], [o].[RejectedAt], [o].[RejectedBy], [o].[RejectionReason], [o].[RoundsmanCode], [o].[ShipmentMethod], [o].[Status], [o].[TaxTypeCode], [o].[TotalAmount], [o].[UpdatedAt], [o].[UpdatedBy], [o].[VatAmount], [o].[WarehouseCode]
+    FROM [Orders] AS [o]
+    WHERE [o].[Id] = @__dto_OrderId_0 AND [o].[IsDeleted] = CAST(0 AS bit)
+) AS [t]
+LEFT JOIN [OrderLines] AS [o0] ON [t].[Id] = [o0].[OrderId]
+ORDER BY [t].[Id]
+2026-01-06 12:39:42.964 +03:00 [INF] Order "050fabc7-754c-49d3-a901-f4a9c7584877" approved by d973e6e6-60ac-4d1e-9b21-27bfe17984b6
+2026-01-06 12:39:42.973 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p5='050fabc7-754c-49d3-a901-f4a9c7584877', @p0='2026-01-06T09:39:42.9642645Z' (Nullable = true), @p1='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 100), @p2='2', @p3='2026-01-06T09:39:42.9641081Z' (Nullable = true), @p4='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+UPDATE [Orders] SET [ApprovedAt] = @p0, [ApprovedBy] = @p1, [Status] = @p2, [UpdatedAt] = @p3, [UpdatedBy] = @p4
+OUTPUT 1
+WHERE [Id] = @p5;
+2026-01-06 12:39:42.980 +03:00 [INF] Order status changed: "050fabc7-754c-49d3-a901-f4a9c7584877" from "Approved" to "Approved" by d973e6e6-60ac-4d1e-9b21-27bfe17984b6
+2026-01-06 12:39:42.985 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__orderId_0='050fabc7-754c-49d3-a901-f4a9c7584877'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[ApprovedAt], [t].[ApprovedBy], [t].[ContractId], [t].[ContractNumber], [t].[CreatedAt], [t].[CreatedBy], [t].[CurrencyCode], [t].[CustomerCode], [t].[CustomerId], [t].[CustomerName], [t].[CustomerWarehouseCode], [t].[DeletedAt], [t].[DeliveryCompanyCode], [t].[DeliveryDate], [t].[Description], [t].[DiscountAmount], [t].[DiscountRate], [t].[DiscountTypeCode], [t].[GrossAmount], [t].[IsCompleted], [t].[IsCreditSale], [t].[IsDeleted], [t].[IsDiscountPercentage], [t].[IsSyncedWithNebim], [t].[LastNebimSyncAt], [t].[LastNebimSyncError], [t].[NebimModelType], [t].[NebimOrderId], [t].[NetAmount], [t].[OfficeCode], [t].[OrderDate], [t].[OrderNumber], [t].[RejectedAt], [t].[RejectedBy], [t].[RejectionReason], [t].[RoundsmanCode], [t].[ShipmentMethod], [t].[Status], [t].[TaxTypeCode], [t].[TotalAmount], [t].[UpdatedAt], [t].[UpdatedBy], [t].[VatAmount], [t].[WarehouseCode], [t].[Id0], [t].[CreatedAt0], [t].[CreditLimit], [t].[CurrAccCode], [t].[CurrAccDescription], [t].[CustomerType], [t].[DeletedAt0], [t].[DeletedBy], [t].[Email], [t].[FirstName], [t].[IdentityNum], [t].[IsActive], [t].[IsDeleted0], [t].[IsProspect], [t].[IsSyncedWithNebim0], [t].[LastName], [t].[LastNebimSyncAt0], [t].[LastNebimSyncError0], [t].[MersisNum], [t].[ProspectCode], [t].[TaxNumber], [t].[TaxOffice], [t].[UpdatedAt0], [o0].[Id], [o0].[AvailableStock], [o0].[Barcode], [o0].[ColorCode], [o0].[ColorDescription], [o0].[CreatedAt], [o0].[DiscountAmount], [o0].[DiscountRate], [o0].[ItemCode], [o0].[ItemDescription], [o0].[ItemDim1Code], [o0].[ItemDim2Code], [o0].[LineAmount], [o0].[LineDescription], [o0].[LineNumber], [o0].[LotCode], [o0].[LotQty], [o0].[MinPrice], [o0].[NebimLineId], [o0].[NetAmount], [o0].[OrderId], [o0].[Qty], [o0].[ReservedStock], [o0].[TotalAmount], [o0].[UnitPrice], [o0].[UpdatedAt], [o0].[VatAmount], [o0].[VatRate]
+FROM (
+    SELECT TOP(1) [o].[Id], [o].[ApprovedAt], [o].[ApprovedBy], [o].[ContractId], [o].[ContractNumber], [o].[CreatedAt], [o].[CreatedBy], [o].[CurrencyCode], [o].[CustomerCode], [o].[CustomerId], [o].[CustomerName], [o].[CustomerWarehouseCode], [o].[DeletedAt], [o].[DeliveryCompanyCode], [o].[DeliveryDate], [o].[Description], [o].[DiscountAmount], [o].[DiscountRate], [o].[DiscountTypeCode], [o].[GrossAmount], [o].[IsCompleted], [o].[IsCreditSale], [o].[IsDeleted], [o].[IsDiscountPercentage], [o].[IsSyncedWithNebim], [o].[LastNebimSyncAt], [o].[LastNebimSyncError], [o].[NebimModelType], [o].[NebimOrderId], [o].[NetAmount], [o].[OfficeCode], [o].[OrderDate], [o].[OrderNumber], [o].[RejectedAt], [o].[RejectedBy], [o].[RejectionReason], [o].[RoundsmanCode], [o].[ShipmentMethod], [o].[Status], [o].[TaxTypeCode], [o].[TotalAmount], [o].[UpdatedAt], [o].[UpdatedBy], [o].[VatAmount], [o].[WarehouseCode], [c].[Id] AS [Id0], [c].[CreatedAt] AS [CreatedAt0], [c].[CreditLimit], [c].[CurrAccCode], [c].[CurrAccDescription], [c].[CustomerType], [c].[DeletedAt] AS [DeletedAt0], [c].[DeletedBy], [c].[Email], [c].[FirstName], [c].[IdentityNum], [c].[IsActive], [c].[IsDeleted] AS [IsDeleted0], [c].[IsProspect], [c].[IsSyncedWithNebim] AS [IsSyncedWithNebim0], [c].[LastName], [c].[LastNebimSyncAt] AS [LastNebimSyncAt0], [c].[LastNebimSyncError] AS [LastNebimSyncError0], [c].[MersisNum], [c].[ProspectCode], [c].[TaxNumber], [c].[TaxOffice], [c].[UpdatedAt] AS [UpdatedAt0]
+    FROM [Orders] AS [o]
+    INNER JOIN [Customers] AS [c] ON [o].[CustomerId] = [c].[Id]
+    WHERE [o].[Id] = @__orderId_0 AND [o].[IsDeleted] = CAST(0 AS bit)
+) AS [t]
+LEFT JOIN [OrderLines] AS [o0] ON [t].[Id] = [o0].[OrderId]
+ORDER BY [t].[Id], [t].[Id0]
+2026-01-06 12:39:42.998 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__order_CreatedBy_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+FROM [Users] AS [u]
+WHERE CONVERT(varchar(36), [u].[Id]) = @__order_CreatedBy_0
+2026-01-06 12:39:43.011 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__order_UpdatedBy_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+FROM [Users] AS [u]
+WHERE CONVERT(varchar(36), [u].[Id]) = @__order_UpdatedBy_0
+2026-01-06 12:39:43.022 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__order_ApprovedBy_0='d973e6e6-60ac-4d1e-9b21-27bfe17984b6' (Size = 4000)], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(1) [u].[Id], [u].[CreatedAt], [u].[Email], [u].[IsActive], [u].[PasswordHash], [u].[UserName]
+FROM [Users] AS [u]
+WHERE CONVERT(varchar(36), [u].[Id]) = @__order_ApprovedBy_0
+2026-01-06 12:39:43.064 +03:00 [WRN] Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w => w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.
+2026-01-06 12:39:43.100 +03:00 [INF] Executed DbCommand (9ms) [Parameters=[@__orderId_0='050fabc7-754c-49d3-a901-f4a9c7584877'], CommandType='"Text"', CommandTimeout='30']
+SELECT [t].[Id], [t].[ApprovedAt], [t].[ApprovedBy], [t].[ContractId], [t].[ContractNumber], [t].[CreatedAt], [t].[CreatedBy], [t].[CurrencyCode], [t].[CustomerCode], [t].[CustomerId], [t].[CustomerName], [t].[CustomerWarehouseCode], [t].[DeletedAt], [t].[DeliveryCompanyCode], [t].[DeliveryDate], [t].[Description], [t].[DiscountAmount], [t].[DiscountRate], [t].[DiscountTypeCode], [t].[GrossAmount], [t].[IsCompleted], [t].[IsCreditSale], [t].[IsDeleted], [t].[IsDiscountPercentage], [t].[IsSyncedWithNebim], [t].[LastNebimSyncAt], [t].[LastNebimSyncError], [t].[NebimModelType], [t].[NebimOrderId], [t].[NetAmount], [t].[OfficeCode], [t].[OrderDate], [t].[OrderNumber], [t].[RejectedAt], [t].[RejectedBy], [t].[RejectionReason], [t].[RoundsmanCode], [t].[ShipmentMethod], [t].[Status], [t].[TaxTypeCode], [t].[TotalAmount], [t].[UpdatedAt], [t].[UpdatedBy], [t].[VatAmount], [t].[WarehouseCode], [t].[Id0], [t].[CreatedAt0], [t].[CreditLimit], [t].[CurrAccCode], [t].[CurrAccDescription], [t].[CustomerType], [t].[DeletedAt0], [t].[DeletedBy], [t].[Email], [t].[FirstName], [t].[IdentityNum], [t].[IsActive], [t].[IsDeleted0], [t].[IsProspect], [t].[IsSyncedWithNebim0], [t].[LastName], [t].[LastNebimSyncAt0], [t].[LastNebimSyncError0], [t].[MersisNum], [t].[ProspectCode], [t].[TaxNumber], [t].[TaxOffice], [t].[UpdatedAt0], [c0].[Id], [c0].[Address], [c0].[AddressTypeCode], [c0].[CityCode], [c0].[CountryCode], [c0].[CreatedAt], [c0].[CustomerId], [c0].[DistrictCode], [c0].[IsActive], [c0].[NebimPostalAddressId], [c0].[StateCode], [o0].[Id], [o0].[AvailableStock], [o0].[Barcode], [o0].[ColorCode], [o0].[ColorDescription], [o0].[CreatedAt], [o0].[DiscountAmount], [o0].[DiscountRate], [o0].[ItemCode], [o0].[ItemDescription], [o0].[ItemDim1Code], [o0].[ItemDim2Code], [o0].[LineAmount], [o0].[LineDescription], [o0].[LineNumber], [o0].[LotCode], [o0].[LotQty], [o0].[MinPrice], [o0].[NebimLineId], [o0].[NetAmount], [o0].[OrderId], [o0].[Qty], [o0].[ReservedStock], [o0].[TotalAmount], [o0].[UnitPrice], [o0].[UpdatedAt], [o0].[VatAmount], [o0].[VatRate]
+FROM (
+    SELECT TOP(1) [o].[Id], [o].[ApprovedAt], [o].[ApprovedBy], [o].[ContractId], [o].[ContractNumber], [o].[CreatedAt], [o].[CreatedBy], [o].[CurrencyCode], [o].[CustomerCode], [o].[CustomerId], [o].[CustomerName], [o].[CustomerWarehouseCode], [o].[DeletedAt], [o].[DeliveryCompanyCode], [o].[DeliveryDate], [o].[Description], [o].[DiscountAmount], [o].[DiscountRate], [o].[DiscountTypeCode], [o].[GrossAmount], [o].[IsCompleted], [o].[IsCreditSale], [o].[IsDeleted], [o].[IsDiscountPercentage], [o].[IsSyncedWithNebim], [o].[LastNebimSyncAt], [o].[LastNebimSyncError], [o].[NebimModelType], [o].[NebimOrderId], [o].[NetAmount], [o].[OfficeCode], [o].[OrderDate], [o].[OrderNumber], [o].[RejectedAt], [o].[RejectedBy], [o].[RejectionReason], [o].[RoundsmanCode], [o].[ShipmentMethod], [o].[Status], [o].[TaxTypeCode], [o].[TotalAmount], [o].[UpdatedAt], [o].[UpdatedBy], [o].[VatAmount], [o].[WarehouseCode], [c].[Id] AS [Id0], [c].[CreatedAt] AS [CreatedAt0], [c].[CreditLimit], [c].[CurrAccCode], [c].[CurrAccDescription], [c].[CustomerType], [c].[DeletedAt] AS [DeletedAt0], [c].[DeletedBy], [c].[Email], [c].[FirstName], [c].[IdentityNum], [c].[IsActive], [c].[IsDeleted] AS [IsDeleted0], [c].[IsProspect], [c].[IsSyncedWithNebim] AS [IsSyncedWithNebim0], [c].[LastName], [c].[LastNebimSyncAt] AS [LastNebimSyncAt0], [c].[LastNebimSyncError] AS [LastNebimSyncError0], [c].[MersisNum], [c].[ProspectCode], [c].[TaxNumber], [c].[TaxOffice], [c].[UpdatedAt] AS [UpdatedAt0]
+    FROM [Orders] AS [o]
+    INNER JOIN [Customers] AS [c] ON [o].[CustomerId] = [c].[Id]
+    WHERE [o].[Id] = @__orderId_0 AND [o].[IsDeleted] = CAST(0 AS bit)
+) AS [t]
+LEFT JOIN [CustomerAddresses] AS [c0] ON [t].[Id0] = [c0].[CustomerId]
+LEFT JOIN [OrderLines] AS [o0] ON [t].[Id] = [o0].[OrderId]
+ORDER BY [t].[Id], [t].[Id0], [c0].[Id]
+2026-01-06 12:39:43.144 +03:00 [INF] Sending Store Order (Model 11). Payload: {"ModelType":11,"CompanyCode":1,"CustomerCode":"1-3-309","CustomerWarehouseCode":"1-0-145","IsCompleted":true,"IsCreditSale":true,"OfficeCode":"M","OrderDate":"06.01.2026","WarehouseCode":"M","Lines":[{"UsedBarcode":"1861000001102","Qty1":1}]}
+2026-01-06 12:39:43.147 +03:00 [INF] Start processing HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/POST
+2026-01-06 12:39:43.150 +03:00 [INF] Sending HTTP request POST http://localhost:1865/(S(hzj52ngvjjhoypzpgwpvnseg))/IntegratorService/POST
+2026-01-06 12:39:46.164 +03:00 [INF] Received HTTP response headers after 3008.3399ms - 200
+2026-01-06 12:39:46.167 +03:00 [INF] End processing HTTP request after 3020.3112ms - 200
+2026-01-06 12:39:46.172 +03:00 [INF] Store Order Response Raw: {"ModelType":11,"AllowValidateEmptyPrice":true,"ApplicationCode":"Order","ApplicationID":"ca0c343e-8489-4b32-a173-b3ca009f3aca","AutoGenerateUniqueNumber":true,"AverageDueDate":"\/Date(1770325200000)\/","BillingPostalAddressID":"bf61a6b6-f43d-4f75-98df-b37000b3933d","BlockCheckOutProcess":false,"CompanyCode":1,"ContactID":"00000000-0000-0000-0000-000000000000","CreditableConfirmedDate":"\/Date(1767646800000)\/","CreditableConfirmedUser":"NebimENT01","CustomerCode":"1-3-309","CustomerWarehouseCode":"1-0-145","DeliveryCompanyCode":"","Description":"","DisableInsertDefaultAttributes":false,"DiscountReasonCode":0,"DocCurrencyCode":"TRY","DocumentNumber":"","DOVCode":"","ExchangeRate":1,"ExchangeTypeCode":6,"ExportFileNumber":"","GLTypeCode":"","HeaderID":"ca0c343e-8489-4b32-a173-b3ca009f3aca","ImportFileNumber":"","InternalDescription":"","IsCompleted":true,"IsCreditableConfirmed":true,"IsCreditSale":true,"IsInstantForOpenOrder":false,"IsLocked":false,"IsPrinted":false,"IsProposalBased":false,"IsSalesViaInternet":false,"IsSuspended":false,"IsTaxIncluded":false,"ItemBalanceProcessFlowCode":0,"Lines":[{"ActualPrice":0,"ActualPriceCurrencyCode":"TRY","ActualPriceExchangeRate":1,"AllowNotExistReturnBatchCode":true,"Amount":0,"AmountVI":0,"BaseCustomerCode":"","BaseCustomerTypeCode":0,"BaseOrderNumber":"","BaseProcessCode":"","BaseStoreCode":"","BaseSubCurrAccID":"00000000-0000-0000-0000-000000000000","BatchCode":"","ClosedDate":"\/Date(-2208996000000)\/","ColorCode":"","CostCenterCode":"","CurrencyCode":"","DeliveryDate":"\/Date(1767646800000)\/","DisableBeforeDoSave":false,"IsBarcodeRollNumber":false,"IsTaxIncludedPrice":false,"ITAtt01":"","ITAtt02":"","ITAtt03":"","ITAtt04":"","ITAtt05":"","ItemCode":"RCHSOST5500200000001","ItemDim1Code":"","ItemDim2Code":"","ItemDim3Code":"","ItemTypeCode":1,"LDiscount1":0,"LDiscount2":0,"LDiscount3":0,"LDiscount4":0,"LDiscount5":0,"LDiscountVI1":0,"LDiscountVI2":0,"LDiscountVI3":0,"LDiscountVI4":0,"LDiscountVI5":0,"LDisRate1":0,"LDisRate2":0,"LDisRate3":0,"LDisRate4":0,"LDisRate5":0,"LineAmount":0,"LineDescription":"","LineID":"4d7f00f3-3e36-4c05-a4db-b3ca009f3bbb","MinPrice":0,"MinPriceTaxIncluded":false,"NetAmount":0,"OrderCancelReasonCode":"","OrderLineBOMID":0,"OrderLineSumID":0,"OTAttChanged":false,"PaymentPlanCode":"","PCTAmount":0,"PCTCode":"%0","PCTRate":0,"PlannedDateOfLading":"\/Date(1767646800000)\/","Price":0,"PriceListLineID":"00000000-0000-0000-0000-000000000000","PriceVI":0,"Qty1":1,"Qty2":0,"RelationCurrencyCode":"","SalespersonCode":"","SortOrder":1,"SupportRequestHeaderID":"00000000-0000-0000-0000-000000000000","SupportRequestNumber":"","TaxBase":0,"TDiscount1":0,"TDiscount2":0,"TDiscount3":0,"TDiscount4":0,"TDiscount5":0,"TDiscountVI1":0,"TDiscountVI2":0,"TDiscountVI3":0,"TDiscountVI4":0,"TDiscountVI5":0,"UsedBarcode":"1861000001102","VatAmount":0,"VatCode":"%10","VatDeducation":0,"VatRate":10}],"LocalCurrencyCode":"EUR","OfficeCode":"M","OrderDate":"\/Date(1767646800000)\/","OrderHeaderExtension":{"ContractandPaymentLink":"","DiscountReasonDescription":"","DiscountSubReasonCode":0,"DistanceSalePaymentCompleted":false,"InsuranceAgencyCode":"","IsDistanceSale":false,"IsDistanceSaleContractConfirmed":false,"IsInstantReserve":false},"OrderNumber":"1-CS-2-1142","OrdersViaInternetInfo":{"PaymentAgent":"","PaymentDate":"\/Date(-2208996000000)\/","PaymentTypeCode":0,"PaymentTypeDescription":"","SalesURL":"","SendDate":"\/Date(-2208996000000)\/","SendTime":{"Ticks":0,"Days":0,"Hours":0,"Milliseconds":0,"Minutes":0,"Seconds":0,"TotalDays":0,"TotalHours":0,"TotalMilliseconds":0,"TotalMinutes":0,"TotalSeconds":0}},"OrderTime":{"Ticks":455844292102,"Days":0,"Hours":12,"Milliseconds":429,"Minutes":39,"Seconds":44,"TotalDays":0.52759756030324068,"TotalHours":12.662341447277777,"TotalMilliseconds":45584429.210200004,"TotalMinutes":759.74048683666672,"TotalSeconds":45584.429210199996},"PaymentPlanCode":"","PaymentTerm":31,"PostalAddress":{"Address":"","AddressID":0,"BuildingName":"","BuildingNum":"","CityCode":"","CompanyName":"","CountryCode":"","DistrictCode":"","DoorNum":0,"FirstName":"","FloorNum":0,"IdentityNum":"","LastName":"","QuarterCode":0,"QuarterName":"","SiteName":"","StateCode":"","StreetCode":0,"StreetName":"","TaxNumber":"","TaxOfficeCode":"","ZipCode":""},"POSTerminalID":0,"RoundsmanCode":"","SetDefaultLotForItem":true,"ShipmentMethodCode":"","ShippingPostalAddressID":"bf61a6b6-f43d-4f75-98df-b37000b3933d","ShouldCustomValidateIntegratedTransaction":false,"ShouldSaveITAttributes":true,"StoreCode":"","SubCurrAccID":"00000000-0000-0000-0000-000000000000","SuppressItemDiscount":false,"SurplusOrderQtyToleranceRate":0,"TaxExemptionCode":0,"TaxTypeCode":0,"TDisRate1":0,"TDisRate2":0,"TDisRate3":0,"TDisRate4":0,"TDisRate5":0,"UserLocked":false,"WarehouseCode":"","WithHoldingTaxTypeCode":""}
+2026-01-06 12:39:46.184 +03:00 [INF] Store Order "050fabc7-754c-49d3-a901-f4a9c7584877" synced successfully. DocNum: 1-CS-2-1142
+2026-01-06 12:39:46.209 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@p5='050fabc7-754c-49d3-a901-f4a9c7584877', @p0='True', @p1='2026-01-06T09:39:46.1841247Z' (Nullable = true), @p2='ca0c343e-8489-4b32-a173-b3ca009f3aca' (Size = 50), @p3='1-CS-2-1142' (Size = 100), @p4='3'], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+UPDATE [Orders] SET [IsSyncedWithNebim] = @p0, [LastNebimSyncAt] = @p1, [NebimOrderId] = @p2, [OrderNumber] = @p3, [Status] = @p4
+OUTPUT 1
+WHERE [Id] = @p5;
+2026-01-06 12:39:46.220 +03:00 [INF] Nebim Store Order Created & Synced. DocNum: 1-CS-2-1142
+2026-01-06 12:39:46.227 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='21c50020-d661-4062-a8e3-0d7f0a4a1759', @p1='CREATE' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:46.2238572Z', @p4='POST /api/StoreOrders/create-store-order' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='StoreOrders' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:03.8080996' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:46.234 +03:00 [INF] Executing OkObjectResult, writing value of type '<>f__AnonymousType23`2[[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.String, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-01-06 12:39:46.238 +03:00 [INF] Executed action Renev.Api.Controllers.StoreOrdersController.CreateStoreOrder (Renev.Api) in 3861.1214ms
+2026-01-06 12:39:46.246 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.StoreOrdersController.CreateStoreOrder (Renev.Api)'
+2026-01-06 12:39:46.249 +03:00 [INF] Response 200 for POST /api/StoreOrders/create-store-order
+2026-01-06 12:39:46.252 +03:00 [INF] Request finished HTTP/1.1 POST http://localhost:5183/api/StoreOrders/create-store-order - 200 null application/json; charset=utf-8 3906.8171ms
+2026-01-06 12:39:47.202 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:39:47.881 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - null null
+2026-01-06 12:39:47.923 +03:00 [INF] Request OPTIONS /api/Orders/search from ::1
+2026-01-06 12:39:47.976 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:47.978 +03:00 [INF] Response 204 for OPTIONS /api/Orders/search
+2026-01-06 12:39:47.981 +03:00 [INF] Request starting HTTP/1.1 OPTIONS http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - null null
+2026-01-06 12:39:48.025 +03:00 [INF] Request OPTIONS /api/Orders/search from ::1
+2026-01-06 12:39:48.028 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:48.030 +03:00 [INF] Response 204 for OPTIONS /api/Orders/search
+2026-01-06 12:39:48.032 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - 204 null null 147.294ms
+2026-01-06 12:39:48.038 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - null null
+2026-01-06 12:39:48.042 +03:00 [INF] Request finished HTTP/1.1 OPTIONS http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - 204 null null 50.5919ms
+2026-01-06 12:39:48.048 +03:00 [INF] Request GET /api/Orders/search from ::1
+2026-01-06 12:39:48.051 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:48.053 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:39:48.055 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api)'
+2026-01-06 12:39:48.072 +03:00 [INF] Route matched with {action = "SearchOrders", controller = "Orders"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[Renev.Api.Dtos.OrderSearchResultDto]] SearchOrders(Renev.Api.Dtos.OrderSearchFilterDto) on controller Renev.Api.Controllers.OrdersController (Renev.Api).
+2026-01-06 12:39:48.093 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT COUNT(*)
+FROM [Orders] AS [o]
+WHERE [o].[IsDeleted] = CAST(0 AS bit)
+2026-01-06 12:39:48.114 +03:00 [INF] Executed DbCommand (8ms) [Parameters=[@__p_0='0', @__p_1='10'], CommandType='"Text"', CommandTimeout='30']
+SELECT [o].[Id], [o].[OrderNumber], [o].[CustomerCode], [o].[CustomerName], [o].[OrderDate], [o].[DeliveryDate], [o].[CurrencyCode], [o].[TotalAmount], [o].[Status], [o].[IsSyncedWithNebim], (
+    SELECT COUNT(*)
+    FROM [OrderLines] AS [o0]
+    WHERE [o].[Id] = [o0].[OrderId]), [o].[CreatedAt]
+FROM [Orders] AS [o]
+WHERE [o].[IsDeleted] = CAST(0 AS bit)
+ORDER BY [o].[CreatedAt] DESC
+OFFSET @__p_0 ROWS FETCH NEXT @__p_1 ROWS ONLY
+2026-01-06 12:39:48.123 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='109a95c0-1ff9-4827-a61d-0f1cb1feaba6', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:48.1216964Z', @p4='GET /api/Orders/search' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Orders' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0383183' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:48.129 +03:00 [INF] Executing OkObjectResult, writing value of type 'Renev.Api.Dtos.OrderSearchResultDto'.
+2026-01-06 12:39:48.150 +03:00 [INF] Executed action Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api) in 73.8761ms
+2026-01-06 12:39:48.157 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api)'
+2026-01-06 12:39:48.158 +03:00 [INF] Response 200 for GET /api/Orders/search
+2026-01-06 12:39:48.162 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - null null
+2026-01-06 12:39:48.166 +03:00 [INF] Request GET /api/Orders/search from ::1
+2026-01-06 12:39:48.170 +03:00 [INF] CORS policy execution successful.
+2026-01-06 12:39:48.171 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - 200 null application/json; charset=utf-8 131.6212ms
+2026-01-06 12:39:48.175 +03:00 [INF] Token validated for user: admin
+2026-01-06 12:39:48.177 +03:00 [INF] Executing endpoint 'Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api)'
+2026-01-06 12:39:48.180 +03:00 [INF] Route matched with {action = "SearchOrders", controller = "Orders"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.ActionResult`1[Renev.Api.Dtos.OrderSearchResultDto]] SearchOrders(Renev.Api.Dtos.OrderSearchFilterDto) on controller Renev.Api.Controllers.OrdersController (Renev.Api).
+2026-01-06 12:39:48.190 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[], CommandType='"Text"', CommandTimeout='30']
+SELECT COUNT(*)
+FROM [Orders] AS [o]
+WHERE [o].[IsDeleted] = CAST(0 AS bit)
+2026-01-06 12:39:48.195 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_0='0', @__p_1='10'], CommandType='"Text"', CommandTimeout='30']
+SELECT [o].[Id], [o].[OrderNumber], [o].[CustomerCode], [o].[CustomerName], [o].[OrderDate], [o].[DeliveryDate], [o].[CurrencyCode], [o].[TotalAmount], [o].[Status], [o].[IsSyncedWithNebim], (
+    SELECT COUNT(*)
+    FROM [OrderLines] AS [o0]
+    WHERE [o].[Id] = [o0].[OrderId]), [o].[CreatedAt]
+FROM [Orders] AS [o]
+WHERE [o].[IsDeleted] = CAST(0 AS bit)
+ORDER BY [o].[CreatedAt] DESC
+OFFSET @__p_0 ROWS FETCH NEXT @__p_1 ROWS ONLY
+2026-01-06 12:39:48.202 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@p0='06501c57-d847-4529-859d-10b10dc6b3df', @p1='VIEW' (Nullable = false) (Size = 50), @p2=NULL (Size = 4000), @p3='2026-01-06T09:39:48.2006682Z', @p4='GET /api/Orders/search' (Size = 100), @p5=NULL (Size = 100), @p6=NULL (Size = 200), @p7='Orders' (Nullable = false) (Size = 50), @p8=NULL (Size = 500), @p9='00:00:00.0127874' (Nullable = true), @p10='::1' (Nullable = false) (Size = 45), @p11=NULL (Size = 4000), @p12=NULL (Size = 4000), @p13='200' (Nullable = true), @p14='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' (Size = 500), @p15='' (Nullable = false) (Size = 100), @p16='system' (Nullable = false) (Size = 100), @p17='admin' (Nullable = false) (Size = 100)], CommandType='"Text"', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [AuditLogs] ([Id], [Action], [ChangedFields], [CreatedAt], [Endpoint], [EntityId], [EntityName], [EntityType], [ErrorMessage], [ExecutionTime], [IpAddress], [NewValues], [OldValues], [ResponseStatusCode], [UserAgent], [UserEmail], [UserId], [UserName])
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+2026-01-06 12:39:48.209 +03:00 [INF] Executing OkObjectResult, writing value of type 'Renev.Api.Dtos.OrderSearchResultDto'.
+2026-01-06 12:39:48.216 +03:00 [INF] Executed action Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api) in 29.0122ms
+2026-01-06 12:39:48.221 +03:00 [INF] Executed endpoint 'Renev.Api.Controllers.OrdersController.SearchOrders (Renev.Api)'
+2026-01-06 12:39:48.223 +03:00 [INF] Response 200 for GET /api/Orders/search
+2026-01-06 12:39:48.225 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5183/api/Orders/search?searchTerm=&skip=0&take=10 - 200 null application/json; charset=utf-8 68.3587ms
+2026-01-06 12:39:57.219 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:07.239 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:17.252 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:27.265 +03:00 [INF] Executed DbCommand (4ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:37.279 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:47.286 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:40:57.293 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:07.301 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:17.312 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:27.323 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:37.374 +03:00 [INF] Executed DbCommand (2ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:47.383 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:41:57.392 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:07.399 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:17.405 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:27.413 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:37.421 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:47.431 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:42:57.451 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]
+2026-01-06 12:43:07.462 +03:00 [INF] Executed DbCommand (1ms) [Parameters=[@__p_1='20', @___settings_MaxRetryCount_0='3'], CommandType='"Text"', CommandTimeout='30']
+SELECT TOP(@__p_1) [o].[Id], [o].[Content], [o].[CorrelationId], [o].[EntityId], [o].[EntityType], [o].[Error], [o].[MaxRetryCount], [o].[NextRetryAt], [o].[OccurredOnUtc], [o].[ProcessedOnUtc], [o].[RetryCount], [o].[Type]
+FROM [OutboxMessages] AS [o]
+WHERE [o].[ProcessedOnUtc] IS NULL AND [o].[RetryCount] < @___settings_MaxRetryCount_0 AND ([o].[NextRetryAt] IS NULL OR [o].[NextRetryAt] <= GETUTCDATE())
+ORDER BY [o].[OccurredOnUtc]

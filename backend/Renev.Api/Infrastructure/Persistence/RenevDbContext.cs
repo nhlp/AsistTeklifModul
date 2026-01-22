@@ -36,6 +36,14 @@ public class RenevDbContext : DbContext
     public DbSet<PaymentDocument> PaymentDocuments { get; set; }
     public DbSet<PaymentDocumentFile> PaymentDocumentFiles { get; set; }
     public DbSet<PaymentPlanItem> PaymentPlanItems { get; set; }
+    
+    // Warehouse / Shipment Sets  
+    public DbSet<Waybill> Waybills => Set<Waybill>();
+    public DbSet<WaybillLine> WaybillLines => Set<WaybillLine>();
+    public DbSet<WholesaleWaybill> WholesaleWaybills => Set<WholesaleWaybill>();
+    public DbSet<WholesaleWaybillLine> WholesaleWaybillLines => Set<WholesaleWaybillLine>();
+    public DbSet<OrderLineSerial> OrderLineSerials => Set<OrderLineSerial>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -64,6 +64,12 @@ public static class Permissions
         public const string PospectsCreate = "Permissions.Customers.PospectsCreate";
     }
 
+    public static class Waybills // İrsaliye
+    {
+        public const string View = "Permissions.Waybills.View";
+        public const string Create = "Permissions.Waybills.Create";
+    }
+
     // Frontend'de tüm listeyi göstermek için yardımcı metod
     public static List<string> GetAllPermissions()
     {

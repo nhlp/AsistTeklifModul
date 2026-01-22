@@ -17,7 +17,7 @@ export const PERMISSION_TRANSLATIONS: Record<string, { label: string; desc: stri
     // --- SİPARİŞ ---
     // src/constants/permissionTranslations.ts içine:
 
-    "Permissions.Orders.Edit": { label: "Sipariş Düzenleme/Silme",  desc: "Siparişleri düzenleyebilir, silebilir veya durumunu değiştirebilir." },
+    "Permissions.Orders.Edit": { label: "Sipariş Düzenleme/Silme", desc: "Siparişleri düzenleyebilir, silebilir veya durumunu değiştirebilir." },
     "Permissions.Orders.View": { label: "Sipariş Görüntüleme", desc: "Siparişleri görebilir." },
     "Permissions.Orders.Create": { label: "Sipariş Oluşturma", desc: "Aktif sözleşmeden sipariş geçebilir." },
     "Permissions.Orders.Validate": { label: "Sipariş Onayı", desc: "Depo/Stok onayı verebilir." },
@@ -37,14 +37,19 @@ export const PERMISSION_TRANSLATIONS: Record<string, { label: string; desc: stri
     "Permissions.Customers.Create": { label: "Müşteri Oluşturma", desc: "Yeni cari kartı açabilir." },
     "Permissions.Customers.PospectsCreate": { label: "Müşteri Adayı Oluşturma", desc: "Yeni cari adayı kartı açabilir." },
 
+    // --- İRSALİYE ---
+    "Permissions.Waybills.View": { label: "İrsaliye Görüntüleme", desc: "İrsaliye listesini görebilir." },
+    "Permissions.Waybills.Create": { label: "İrsaliye Oluşturma", desc: "Yeni irsaliye oluşturabilir." },
+
     "Permissions.Customers.Edit": { label: "Müşteri Düzenleme", desc: "Müşteri bilgilerini güncelleyebilir." },
-    
+
     // --- YÖNETİM ---
     "Permissions.Auth.ViewRoles": { label: "Rolleri Görme", desc: "Sistem rollerini inceleyebilir." },
     "Permissions.Auth.ManageRoles": { label: "Rol Yönetimi", desc: "Rol oluşturup silebilir." },
     "Permissions.Auth.ManageUsers": { label: "Kullanıcı Yönetimi", desc: "Kullanıcı oluşturup yetki atayabilir." },
-    "Permissions.Auth.ViewLogs": { label: "İşlem Kayıtlarını Görme", desc: "Sistemdeki tüm audit log kayıtlarını inceleyebilir." 
-},
+    "Permissions.Auth.ViewLogs": {
+        label: "İşlem Kayıtlarını Görme", desc: "Sistemdeki tüm audit log kayıtlarını inceleyebilir."
+    },
 };
 
 // Yardımcı fonksiyon

@@ -210,7 +210,7 @@ public record CreatePaymentFormDto(
 // PaymentDocumentDto güncelleme  
 public record PaymentDocumentDto(
     Guid Id,
-    Guid ContractId,
+    Guid? ContractId,
     string PaymentDocumentNumber,
     decimal PaidAmount,
     DateTime PaymentDate,

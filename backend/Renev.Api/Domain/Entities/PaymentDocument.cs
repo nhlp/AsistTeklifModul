@@ -7,8 +7,7 @@ namespace Renev.Api.Domain.Entities;
 public class PaymentDocument
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    [Required]
-    public Guid ContractId { get; set; }
+    public Guid? ContractId { get; set; }
 
     [Required]
     [MaxLength(100)]
@@ -90,6 +89,6 @@ public class PaymentDocument
     public DateTime? DeletedAt { get; set; }
 
     // Navigation Properties
-    public CustomerContract Contract { get; set; } = null!;
+    public CustomerContract? Contract { get; set; }
     public ICollection<PaymentDocumentFile> Files { get; set; } = new List<PaymentDocumentFile>();
 }

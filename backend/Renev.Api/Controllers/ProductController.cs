@@ -371,8 +371,11 @@ public class ProductsController : ControllerBase
     /// <summary>
     /// Ürün detayı getir - Tüm bilgilerle
     /// </summary>
+    /// <summary>
+    /// Ürün detayı getir - Tüm bilgilerle
+    /// </summary>
     [HttpGet("detail")]
-    public async Task<ActionResult<ProductDetailDto>> GetProductDetail(
+    public async Task<ActionResult<ProductExtraDetailDto>> GetProductDetail(
         [FromQuery] string? itemCode = null,
         [FromQuery] string? colorCode = null,
         [FromQuery] string? itemDim1Code = null,
@@ -391,10 +394,149 @@ public class ProductsController : ControllerBase
                 return BadRequest(new { message = "Barkod veya ürün kodu gereklidir." });
             }
 
-            _logger.LogInformation("Product detail requested: Barcode={Barcode}, ItemCode={ItemCode}",
-                barcode, itemCode);
+            var result = await GetProductDetailInternal(
+                itemCode, colorCode, itemDim1Code, itemDim2Code, barcode, 
+                customerCode, currencyCode, taxTypeCode, userCode);
 
+            if (result == null) return NotFound(new { message = "Ürün bulunamadı." });
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching product detail");
+            return StatusCode(500, new { message = "Ürün detayı alınırken hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Seri Numara/Ürün Kodu/Barkod Çözümleme ve Ürün Bulma
+    /// Öncelik Sırası: 1) Ürün Kodu, 2) GTIN-14, 3) EAN-13, 4) Ham Barkod, 5) SP Search
+    /// </summary>
+    [HttpGet("resolve-serial")]
+    public async Task<ActionResult<ProductExtraDetailDto>> ResolveSerial([FromQuery] string serial)
+    {
+        try
+        {
+             if (string.IsNullOrWhiteSpace(serial)) return BadRequest("Seri numarası boş olamaz.");
+
+             string inputSerial = serial.Trim();
+             string? gtin14 = null;
+             
+             _logger.LogInformation("ResolveSerial called with input: {Serial}", inputSerial);
+             
+             // GS1-128 Basit Parsing (01 ile başlıyorsa sonraki 14 hane GTIN kabul edilir)
+             // Örn: 0101861000004455... -> GTIN: 01861000004455
+             if (inputSerial.StartsWith("01") && inputSerial.Length > 16)
+             {
+                 gtin14 = inputSerial.Substring(2, 14);
+                 _logger.LogInformation("Extracted GTIN-14: {GTIN}", gtin14);
+             }
+
+             ProductExtraDetailDto? product = null;
+
+             // ÖNCELİK 1: Ürün Kodu ile Arama (Kullanıcı istek)
+             // Ürün kodu genelde harflerle başlar veya kısa formatdadır
+             _logger.LogInformation("Step 1: Searching as ItemCode: {Code}", inputSerial);
+             var searchResults = await SearchProductsWithSPInternal(inputSerial);
+             
+             if (searchResults != null && searchResults.Count > 0)
+             {
+                 var firstResult = searchResults.First();
+                 _logger.LogInformation("Found product via ItemCode search: {ItemCode}", firstResult.ItemCode);
+                 
+                 // SP search sonucunu ProductExtraDetailDto'ya dönüştür
+                 product = await GetProductDetailInternal(
+                     itemCode: firstResult.ItemCode,
+                     colorCode: firstResult.ColorCode,
+                     itemDim1Code: firstResult.ItemDim1Code,
+                     itemDim2Code: firstResult.ItemDim2Code,
+                     barcode: firstResult.Barcode
+                 );
+             }
+
+             // ÖNCELİK 2: GTIN-14 varsa dene (01861000004455)
+             if (product == null && gtin14 != null)
+             {
+                 _logger.LogInformation("Step 2: Searching with GTIN-14: {GTIN}", gtin14);
+                 product = await GetProductDetailInternal(barcode: gtin14);
+
+                 // ÖNCELİK 3: Bulunamazsa ve 0 ile başlıyorsa, 0'ı atıp (EAN-13) dene (1861000004455)
+                 if (product == null && gtin14.StartsWith("0"))
+                 {
+                     var gtin13 = gtin14.Substring(1);
+                     _logger.LogInformation("Step 3: Searching with EAN-13: {EAN}", gtin13);
+                     product = await GetProductDetailInternal(barcode: gtin13);
+                 }
+             }
+             
+             // ÖNCELİK 4: Hâlâ yoksa, ham seri no/barkod ile dene
+             if (product == null && inputSerial != gtin14)
+             {
+                 _logger.LogInformation("Step 4: Searching with raw barcode: {Barcode}", inputSerial);
+                 product = await GetProductDetailInternal(barcode: inputSerial);
+             }
+
+             if (product == null) 
+             {
+                 _logger.LogWarning("Product not found for input: {Serial}", inputSerial);
+                 return NotFound("Bu ürün kodu/seri no/barkod ile ürün bulunamadı.");
+             }
+
+             _logger.LogInformation("Successfully resolved product: {ItemCode}", product.ItemCode);
+             return Ok(product);
+        }
+        catch (Exception ex)
+        {
+             _logger.LogError(ex, "ResolveSerial error for serial: {Serial}", serial);
+             return StatusCode(500, new { message = "Ürün çözümlenemedi." });
+        }
+    }
+
+    // Helper method for SP search (Ürün Kodu ve Barkod araması)
+    private async Task<List<ProductSearchItemDto>?> SearchProductsWithSPInternal(string searchTerm)
+    {
+        try
+        {
             var procRequest = new NebimProcedureRequestDto(
+                "MobilSiparis_UrunAra",
+                new Dictionary<string, object>
+                {
+                    { "Arama", searchTerm },
+                    { "CurrAccCode", string.Empty },
+                    { "DocCurrencyCode", "EUR" }
+                }
+            );
+
+            var response = await _nebimService.RunProcedureAsync(procRequest);
+
+            if (!response.Success || response.Data == null)
+            {
+                return null;
+            }
+
+            return response.Data.Select(MapToProductSearchItem).ToList();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in SearchProductsWithSPInternal");
+            return null;
+        }
+    }
+
+    // INTERNAL HELPER
+    private async Task<ProductExtraDetailDto?> GetProductDetailInternal(
+        string? itemCode = null,
+        string? colorCode = null,
+        string? itemDim1Code = null,
+        string? itemDim2Code = null,
+        string? barcode = null,
+        string? customerCode = null,
+        string currencyCode = "EUR",
+        string taxTypeCode = "4",
+        string userCode = "admin")
+    {
+             var procRequest = new NebimProcedureRequestDto(
                 "MobilSiparis_UrunDetayGetir",
                 new Dictionary<string, object>
                 {
@@ -414,21 +556,11 @@ public class ProductsController : ControllerBase
 
             if (!response.Success || response.Data == null || response.Data.Count == 0)
             {
-                _logger.LogWarning("Product detail not found");
-                return NotFound(new { message = "Ürün bulunamadı." });
+                return null;
             }
 
-            // İlk kaydı al ve DTO'ya map et
             var productData = response.Data.First();
-            var productDetail = MapToProductDetail(productData);
-
-            return Ok(productDetail);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error fetching product detail");
-            return StatusCode(500, new { message = "Ürün detayı alınırken hata oluştu.", detail = ex.Message });
-        }
+            return MapToProductDetail(productData);
     }
 
     // ✅ HELPER METHOD: ProductDetail Mapping

@@ -2,13 +2,14 @@ import React from 'react';
 import { Card, CardActionArea, Typography, Box, Fade } from '@mui/material';
 import {
     PeopleAlt, PersonAdd, Receipt, AddShoppingCart, Payment,
-    CheckCircle, Print, MonetizationOn, ListAlt, Inventory, VerifiedUser, Search
+    CheckCircle, Print, MonetizationOn, ListAlt, Inventory, VerifiedUser, Search,
+    LocalShipping, AccountBalance, CreditCard, Article, Assessment
 } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 
 // Senin orijinal renk paletin
 const colorPalette = [
-    { gradient: 'linear-gradient(135deg, #f15c05ff 0%, #f0b7a2ff 100%)', shadow: '#6366f140' }, 
+    { gradient: 'linear-gradient(135deg, #f15c05ff 0%, #f0b7a2ff 100%)', shadow: '#6366f140' },
     { gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', shadow: '#6366f140' },
     { gradient: 'linear-gradient(135deg, #ec4899 0%, #f97316 100%)', shadow: '#ec489940' },
     { gradient: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)', shadow: '#06b6d440' },
@@ -29,10 +30,9 @@ const menuItems = [
     { text: 'Müşteri Adayı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/prospects/create' },
     { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/create' },
     { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
-    
-    // { text: 'Müşteri Ekstresi', icon: <Receipt sx={{ fontSize: 40 }} /> }, // GİZLENDİ
-    
+
     { text: 'Ürün Arama', icon: <Search sx={{ fontSize: 40 }} />, path: '/products' },
+
     { text: 'Teklif Oluştur', icon: <Print sx={{ fontSize: 40 }} />, path: '/quotes/new' },
     { text: 'Teklif Listesi', icon: <Payment sx={{ fontSize: 40 }} />, path: '/quotes' },
     { text: 'Sözleşme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/contracts' },
@@ -40,12 +40,19 @@ const menuItems = [
     { text: 'Sipariş Oluştur', icon: <AddShoppingCart sx={{ fontSize: 40 }} />, path: '/orders/new' },
     { text: 'Sipariş Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/orders' },
 
-    // { text: 'Ödeme Onayla', icon: <MonetizationOn sx={{ fontSize: 40 }} /> }, // GİZLENDİ
-    // { text: 'Onaylanan Ödemeler', icon: <VerifiedUser sx={{ fontSize: 40 }} /> }, // GİZLENDİ
-    // { text: 'Sayım', icon: <Inventory sx={{ fontSize: 40 }} /> }, // GİZLENDİ
+    { text: 'İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 40 }} />, path: '/waybills/create' },
+    { text: 'İrsaliye Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/waybills/all' },
+    { text: 'Toptan İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 40 }} />, path: '/waybills/wholesale/create' },
+    { text: 'Toptan İrsaliye Listesi', icon: <Inventory sx={{ fontSize: 40 }} />, path: '/waybills/wholesale' },
 
-    { text: 'Kullanıcı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/settings/users' }, // DÜZELTİLDİ
-    { text: 'Yetki', icon: <VerifiedUser sx={{ fontSize: 40 }} />, path: '/settings/roles' }, // DÜZELTİLDİ
+    { text: 'Finans Paneli', icon: <AccountBalance sx={{ fontSize: 40 }} />, path: '/finance' },
+    { text: 'Ödeme Girişi', icon: <CreditCard sx={{ fontSize: 40 }} />, path: '/finance/payments/new' },
+    { text: 'Ödeme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/finance/payments' },
+    { text: 'Finansal Raporlar', icon: <Assessment sx={{ fontSize: 40 }} />, path: '/finance/reports' },
+
+    { text: 'Audit Loglar', icon: <Article sx={{ fontSize: 40 }} />, path: '/audit-logs' },
+    { text: 'Kullanıcı Yönetimi', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/settings/users' },
+    { text: 'Rol Yönetimi', icon: <VerifiedUser sx={{ fontSize: 40 }} />, path: '/settings/roles' },
 ];
 
 export default function DashboardPage() {
@@ -55,11 +62,7 @@ export default function DashboardPage() {
             // background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)', // Layout arkaplanı zaten var, burayı silebiliriz ama senin isteğinle kalsın.
             p: 3
         }}>
-            <Box sx={{ mb: 4, textAlign: 'center' }}>
-                <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 300 }}>
-                    İşlemlerinizi seçin ve başlayın
-                </Typography>
-            </Box>
+
 
             <Box
                 sx={{
@@ -79,7 +82,7 @@ export default function DashboardPage() {
             >
                 {menuItems.map((item, index) => {
                     const colors = colorPalette[index % colorPalette.length];
-                    
+
                     const cardContent = (
                         <CardActionArea
                             sx={{

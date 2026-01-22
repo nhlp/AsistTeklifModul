@@ -10,7 +10,9 @@ import {
     Logout, Dashboard, People, ShoppingCart, Menu as MenuIcon,
     ExpandLess, ExpandMore, PersonAdd, Group, ShoppingBag,
     Assignment, Description, Settings, AccountCircle, Security,
-    LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft
+    LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft,
+    LocalShipping, AccountBalance, CreditCard, Assessment,
+    Inventory, Search
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -44,10 +46,33 @@ const MENU_ITEMS_CONFIG = [
         ]
     },
     {
+        text: 'Ürünler', icon: <Inventory />, permission: '',
+        subItems: [
+            { text: 'Ürün Arama', path: '/products', icon: <Search />, permission: '' },
+        ]
+    },
+    {
         text: 'Siparişler', icon: <ShoppingCart />, permission: 'Permissions.Orders.View',
         subItems: [
             { text: 'Sipariş Listesi', path: '/orders', icon: <ShoppingBag />, permission: 'Permissions.Orders.View' },
             { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart />, permission: 'Permissions.Orders.Create' },
+        ]
+    },
+    {
+        text: 'İrsaliye', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create',
+        subItems: [
+            { text: 'Tüm İrsaliyeler', path: '/waybills/all', icon: <ListAltIcon />, permission: 'Permissions.Waybills.View' },
+            { text: 'İrsaliye Oluştur', path: '/waybills/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
+            { text: 'Toptan İrsaliye', path: '/waybills/wholesale/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
+        ]
+    },
+    {
+        text: 'Finans', icon: <AccountBalance />, permission: 'Permissions.Finance.EnterPayment',
+        subItems: [
+            { text: 'Finans Paneli', path: '/finance', icon: <Dashboard />, permission: 'Permissions.Finance.EnterPayment' },
+            { text: 'Ödeme Girişi', path: '/finance/payments/new', icon: <CreditCard />, permission: 'Permissions.Finance.EnterPayment' },
+            { text: 'Ödeme Listesi', path: '/finance/payments', icon: <ListAltIcon />, permission: 'Permissions.Finance.EnterPayment' },
+            { text: 'Raporlar', path: '/finance/reports', icon: <Assessment />, permission: 'Permissions.Finance.EnterPayment' } // Permission updated to match available ones for now
         ]
     },
     {

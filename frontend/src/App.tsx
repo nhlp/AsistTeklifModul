@@ -1,4 +1,3 @@
-// src/App.tsx
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { ThemeContextProvider } from './contexts/ThemeContext';
@@ -17,12 +16,25 @@ import OrderListPage from './pages/Orders/OrderListPage';
 
 import QuoteListPage from './pages/Quotes/QuoteListPage';
 import QuoteCreatePage from './pages/Quotes/QuoteCreatePage';
+import WaybillCreatePage from './pages/Waybills/WaybillCreatePage';
+import WaybillDetailPage from './pages/Waybills/WaybillDetailPage';
+import WholesaleWaybillCreatePage from './pages/Waybills/WholesaleWaybillCreatePage';
+import WholesaleWaybillDetailPage from './pages/Waybills/WholesaleWaybillDetailPage';
+import AllWaybillsListPage from './pages/Waybills/AllWaybillsListPage';
+
 import ContractListPage from './pages/Contracts/ContractListPage';
+import PreparationListPage from './pages/Warehouse/PreparationListPage';
+import PreparationDetailPage from './pages/Warehouse/PreparationDetailPage';
+import FinanceDashboardPage from './pages/Finance/FinanceDashboardPage';
+import IndependentPaymentPage from './pages/Finance/IndependentPaymentPage';
+import PaymentListPage from './pages/Finance/PaymentListPage';
+import ReportsPage from './pages/Finance/ReportsPage';
 
 import RolesPage from './pages/Settings/RolesPage';
 import UsersPage from './pages/Settings/UsersPage';
 import PermissionRoute from './auth/PermissionRoute';
 import ProfilePage from './pages/Settings/ProfilePage';
+import { TitleWrapper } from './components/TitleWrapper';
 
 export default function App() {
   return (
@@ -38,7 +50,9 @@ export default function App() {
             <ProtectedRoute>
               <PermissionRoute requiredPermission="Permissions.Auth.ViewLogs">
                 <MainLayout>
-                  <AuditLogsPage />
+                  <TitleWrapper title="İşlem Kayıtları">
+                    <AuditLogsPage />
+                  </TitleWrapper>
                 </MainLayout>
               </PermissionRoute>
             </ProtectedRoute>
@@ -48,7 +62,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <ProfilePage />
+                  <TitleWrapper title="Profilim">
+                    <ProfilePage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -57,7 +73,9 @@ export default function App() {
             <ProtectedRoute>
               <PermissionRoute requiredPermission="Permissions.Auth.ViewRoles">
                 <MainLayout>
-                  <RolesPage />
+                  <TitleWrapper title="Rol Yönetimi">
+                    <RolesPage />
+                  </TitleWrapper>
                 </MainLayout>
               </PermissionRoute>
             </ProtectedRoute>
@@ -67,7 +85,9 @@ export default function App() {
             <ProtectedRoute>
               <PermissionRoute requiredPermission="Permissions.Auth.ManageUsers">
                 <MainLayout>
-                  <UsersPage />
+                  <TitleWrapper title="Kullanıcı Yönetimi">
+                    <UsersPage />
+                  </TitleWrapper>
                 </MainLayout>
               </PermissionRoute>
             </ProtectedRoute>
@@ -77,29 +97,23 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
+                  {/* Anasayfa default title */}
                   <DashboardPage />
                 </MainLayout>
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/audit-logs"
-            element={
-              <ProtectedRoute>
-                <PermissionRoute requiredPermission="Permissions.Auth.ViewLogs">
-                  <MainLayout>
-                    <AuditLogsPage />
-                  </MainLayout>
-                </PermissionRoute>
-              </ProtectedRoute>
-            } />
+          {/* Duplicate audit-logs route removed (it was present twice in original file) */}
+
           <Route
             path="/orders/new"
             element={
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Orders.Create">
                   <MainLayout>
-                    <OrderCreatePage />
+                    <TitleWrapper title="Sipariş Oluştur">
+                      <OrderCreatePage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
@@ -111,32 +125,149 @@ export default function App() {
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Orders.Edit">
                   <MainLayout>
-                    <OrderCreatePage />
+                    <TitleWrapper title="Sipariş Düzenle">
+                      <OrderCreatePage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
             }
           />
-          {/* SİPARİŞLER - Sadece Görüntüleme yetkisi olanlar girebilsin */}
+
           <Route
             path="/orders"
             element={
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Orders.View">
                   <MainLayout>
-                    <OrderListPage />
+                    <TitleWrapper title="Sipariş Listesi">
+                      <OrderListPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- WAYBILL ROUTE ADDED --- */}
+          <Route
+            path="/waybills/create"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Waybills.Create">
+                  <MainLayout>
+                    <TitleWrapper title="İrsaliye Oluştur">
+                      <WaybillCreatePage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+
+
+          <Route
+            path="/waybills/:id"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Waybills.View">
+                  <MainLayout>
+                    <TitleWrapper title="İrsaliye Detayı">
+                      <WaybillDetailPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- WHOLESALE WAYBILL ROUTES --- */}
+          <Route
+            path="/waybills/wholesale/create"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Waybills.Create">
+                  <MainLayout>
+                    <TitleWrapper title="Toptan İrsaliye Oluştur">
+                      <WholesaleWaybillCreatePage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/waybills/wholesale/:id"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Waybills.View">
+                  <MainLayout>
+                    <TitleWrapper title="Toptan İrsaliye Detayı">
+                      <WholesaleWaybillDetailPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- UNIFIED WAYBILLS LIST (All Types) --- */}
+          <Route
+            path="/waybills/all"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Waybills.View">
+                  <MainLayout>
+                    <TitleWrapper title="Tüm İrsaliyeler">
+                      <AllWaybillsListPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- WAREHOUSE PREPARATION ROUTES --- */}
+          <Route
+            path="/warehouse/preparation"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Warehouse.View">
+                  <MainLayout>
+                    <TitleWrapper title="Hazırlık Listesi">
+                      <PreparationListPage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
             }
           />
           <Route
+            path="/warehouse/preparation/:id"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Warehouse.View">
+                  <MainLayout>
+                    <TitleWrapper title="Hazırlık Detayı">
+                      <PreparationDetailPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/customers"
             element={
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Customers.View">
                   <MainLayout>
-                    <CustomerListPage />
+                    <TitleWrapper title="Müşteri Listesi">
+                      <CustomerListPage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
@@ -148,7 +279,9 @@ export default function App() {
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Customers.Create">
                   <MainLayout>
-                    <CustomerFormPage />
+                    <TitleWrapper title="Yeni Müşteri">
+                      <CustomerFormPage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
@@ -161,7 +294,9 @@ export default function App() {
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Customers.Edit">
                   <MainLayout>
-                    <CustomerFormPage />
+                    <TitleWrapper title="Müşteri Düzenle">
+                      <CustomerFormPage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
@@ -173,7 +308,9 @@ export default function App() {
               <ProtectedRoute>
                 <PermissionRoute requiredPermission="Permissions.Customers.PospectsCreate">
                   <MainLayout>
-                    <ProspectCreatePage />
+                    <TitleWrapper title="Yeni Aday Oluştur">
+                      <ProspectCreatePage />
+                    </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
               </ProtectedRoute>
@@ -184,7 +321,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Müşteri Profilleri Sayfası</div>
+                  <TitleWrapper title="Müşteri Profilleri">
+                    <div>Müşteri Profilleri Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -194,7 +333,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Müşteri Raporları Sayfası</div>
+                  <TitleWrapper title="Müşteri Raporları">
+                    <div>Müşteri Raporları Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -206,7 +347,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Kargo Takip Sayfası</div>
+                  <TitleWrapper title="Kargo Takip">
+                    <div>Kargo Takip Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -216,7 +359,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Sipariş Raporları Sayfası</div>
+                  <TitleWrapper title="Sipariş Raporları">
+                    <div>Sipariş Raporları Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -228,7 +373,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <ProductSearchPage />
+                  <TitleWrapper title="Ürün Ara">
+                    <ProductSearchPage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -238,7 +385,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <QuoteListPage />
+                  <TitleWrapper title="Teklif Listesi">
+                    <QuoteListPage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -248,7 +397,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <QuoteCreatePage />
+                  <TitleWrapper title="Teklif Oluştur">
+                    <QuoteCreatePage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -258,7 +409,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <QuoteCreatePage />
+                  <TitleWrapper title="Teklif Düzenle">
+                    <QuoteCreatePage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -268,7 +421,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <ContractListPage />
+                  <TitleWrapper title="Sözleşme Listesi">
+                    <ContractListPage />
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -278,7 +433,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Stok Yönetimi Sayfası</div>
+                  <TitleWrapper title="Stok Yönetimi">
+                    <div>Stok Yönetimi Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -288,7 +445,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Kategori Yönetimi Sayfası</div>
+                  <TitleWrapper title="Kategori Yönetimi">
+                    <div>Kategori Yönetimi Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -299,17 +458,72 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Kullanıcı Ayarları Sayfası</div>
+                  <TitleWrapper title="Kullanıcı Ayarları">
+                    <div>Kullanıcı Ayarları Sayfası</div>
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* FINANCE ROUTES */}
+          <Route
+            path="/finance"
+            element={
+              <ProtectedRoute>
+                {/* Dashboard permission check can be added if needed */}
+                <MainLayout>
+                  <FinanceDashboardPage />
                 </MainLayout>
               </ProtectedRoute>
             }
           />
           <Route
+            path="/finance/payments/new"
+            element={
+              <ProtectedRoute>
+                {/* Use a broad permission for now or specific */}
+                <MainLayout>
+                  <TitleWrapper title="Bağımsız Ödeme Girişi">
+                    <IndependentPaymentPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/finance/payments"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Ödeme Listesi">
+                    <PaymentListPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/finance/reports"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Finansal Raporlar">
+                    <ReportsPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/settings/security"
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Güvenlik Ayarları Sayfası</div>
+                  <TitleWrapper title="Güvenlik Ayarları">
+                    <div>Güvenlik Ayarları Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -319,7 +533,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <div>Bildirim Ayarları Sayfası</div>
+                  <TitleWrapper title="Bildirim Ayarları">
+                    <div>Bildirim Ayarları Sayfası</div>
+                  </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>
             }

@@ -65,10 +65,15 @@ public class OrderLine
     [MaxLength(200)]
     public string? LineDescription { get; set; }
 
+    // Nebim Entegrasyon
+    [MaxLength(50)]
+    public string? NebimLineId { get; set; } // Nebim tarafındaki satır ID'si
+
     // Audit
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
     // İlişki
     public Order Order { get; set; } = null!;
+    public ICollection<OrderLineSerial> Serials { get; set; } = new List<OrderLineSerial>();
 }

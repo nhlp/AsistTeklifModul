@@ -802,27 +802,23 @@ public class ContractService : IContractService
         {
             ModelType = (int)PaymentMethodType.CreditCard,
             OfficeCode = p.OfficeCode ?? "M",
-            CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
-            CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
-            CreditCardPaymentTypeCode =  3,
-            DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
-            Description = p.Notes ?? $"Sözleşme {c.ContractNumber} KK Ödeme",
             DocumentNumber = p.PaymentDocumentNumber,
-            PaymentDate = nebimDate,
-            CompanyCode = 1,
-            ExchangeRate = 1,
-            IsCompleted = true,
-            IsLocked = false,
-            Lines = new List<NebimCreditCardLine>
+            CreditCardTypeCode = p.CreditCardTypeCode!,
+            CreditCardPaymentTypeCode = 3,
+            Params = "",
+            DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+            LocalCurrencyCode = p.LocalCurrencyCode ?? c.CurrencyCode,
+            Description = p.Notes ?? $"Sözleşme {c.ContractNumber} KK Ödeme",
+            
+            Lines = new List<NebimPaymentLine>
             {
-                new NebimCreditCardLine
+                new NebimPaymentLine
                 {
-                    CreditCardNum = "",
+                    CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
+                    CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
                     Amount = p.PaidAmount,
-                    AcquirerBankCode = p.AcquirerBankCode!,
-                    IssuerBankCode = p.IssuerBankCode!,
-                    CreditCardTypeCode = p.CreditCardTypeCode!,
-                    CreditCardInstallmentCount = (p.InstallmentCount ?? 1) - 1 // Nebim: 0=Peşin
+                    DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+                    CurrAccCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode
                 }
             }
         };
@@ -830,41 +826,25 @@ public class ContractService : IContractService
 
     private NebimBankTransferRequest BuildNebimBankRequest(PaymentDocument p, CustomerContract c, string nebimDate)
     {
-        DateTime effectiveDueDate = p.TransferDueDate ?? p.PaymentDate;
-        if (effectiveDueDate <= DateTime.Today)
-        {
-            effectiveDueDate = effectiveDueDate.AddDays(1);
-        }
-
-        string transferDueDate = nebimDate;
-        if (p.TransferDueDate.HasValue)
-        {
-            transferDueDate = $"/Date({new DateTimeOffset(effectiveDueDate).ToUnixTimeMilliseconds()})/";
-        }
-
         return new NebimBankTransferRequest
         {
             ModelType = (int)PaymentMethodType.BankTransfer,
+            DocumentNumber = p.PaymentDocumentNumber,
             OfficeCode = p.OfficeCode ?? "M",
             BankCurrAccCode = p.BankCurrAccCode!,
             Description = p.Notes ?? $"Sözleşme {c.ContractNumber} Banka Ödeme",
-            DocumentDate = nebimDate,
-            CreateWithDocCurrencyCode = false,
-            IsCompleted = true,
-            Lines = new List<NebimBankTransferLine>
+            DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
+            LocalCurrencyCode = p.LocalCurrencyCode ?? c.CurrencyCode,
+            
+            Lines = new List<NebimPaymentLine>
             {
-                new NebimBankTransferLine
+                new NebimPaymentLine
                 {
                     CurrAccCode = p.CurrAccCode ?? c.CustomerCode,
                     CurrAccTypeCode = p.CurrAccTypeCode ?? 3,
                     Amount = p.PaidAmount,
                     DocCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode,
-                    BankCode = p.ReceiverBankCode!,
-                    BankBranchCode = p.ReceiverBankBranchCode ?? "00001",
-                    IBAN = p.Iban!,
-                    DueDate = transferDueDate,
-                    BankAccNo = "",
-                    LineDescription = p.Notes ?? "Ödeme"
+                    CurrAccCurrencyCode = p.DocCurrencyCode ?? c.CurrencyCode
                 }
             }
         };
@@ -877,17 +857,26 @@ public class ContractService : IContractService
         var chequeRequest = new NebimChequeRequest
         {
             ModelType = (int)PaymentMethodType.Check, // 130
-            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
-            CurrAccCode = payment.CurrAccCode ?? customerCode,
-            BankCode = payment.BankCode!,
-            BankBranchCode = payment.BankBranchCode ?? "00001",
-            Amount = payment.PaidAmount,
-            DueDate = payment.DueDate!.Value,
-            CurrencyCode = payment.CurrencyCode!
+            DocumentNumber = payment.PaymentDocumentNumber,
+            OfficeCode = payment.OfficeCode ?? "M",
+            Lines = new List<NebimChequeLine>
+            {
+                new NebimChequeLine
+                {
+                    CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+                    CurrAccCode = payment.CurrAccCode ?? customerCode,
+                    BankCode = payment.BankCode!,
+                    // BankBranchCode -> Line'da yoksa eklenmeli veya defaul
+                    Amount = payment.PaidAmount,
+                    DueDate = $"/Date({new DateTimeOffset(payment.DueDate!.Value).ToUnixTimeMilliseconds()})/",
+                    DocCurrencyCode = payment.CurrencyCode!,
+                    ChequeNumber = payment.PaymentDocumentNumber,
+                    ChequeCount = 1
+                }
+            }
         };
 
         var response130 = await _nebimService.CreateChequeAsync(chequeRequest);
-
 
         if (!response130.Success || response130.Data == null)
         {
@@ -987,11 +976,20 @@ public class ContractService : IContractService
         var noteRequest = new NebimPromissoryNoteRequest
         {
             ModelType = (int)PaymentMethodType.PromissoryNote, // 145
-            CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
-            CurrAccCode = payment.CurrAccCode ?? customerCode,
-            Amount = payment.PaidAmount,
-            DueDate = payment.DueDate!.Value,
-            CurrencyCode = payment.CurrencyCode!
+            DocumentNumber = payment.PaymentDocumentNumber,
+            OfficeCode = payment.OfficeCode ?? "M",
+            Lines = new List<NebimPromissoryNoteLine>
+            {
+                new NebimPromissoryNoteLine
+                {
+                    CurrAccTypeCode = payment.CurrAccTypeCode ?? 3,
+                    CurrAccCode = payment.CurrAccCode ?? customerCode,
+                    Amount = payment.PaidAmount,
+                    DueDate = $"/Date({new DateTimeOffset(payment.DueDate!.Value).ToUnixTimeMilliseconds()})/",
+                    DocCurrencyCode = payment.CurrencyCode!,
+                    PromissoryNoteNumber = payment.PaymentDocumentNumber
+                }
+            }
         };
 
         var response145 = await _nebimService.CreatePromissoryNoteAsync(noteRequest);
