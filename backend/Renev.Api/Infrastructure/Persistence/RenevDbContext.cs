@@ -45,6 +45,10 @@ public class RenevDbContext : DbContext
     public DbSet<OrderLineSerial> OrderLineSerials => Set<OrderLineSerial>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
 
+    // Delivery & Courier Sets
+    public DbSet<DeliveryShipment> DeliveryShipments => Set<DeliveryShipment>();
+    public DbSet<DeliveryShipmentItem> DeliveryShipmentItems => Set<DeliveryShipmentItem>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -455,6 +459,39 @@ public class RenevDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasQueryFilter(f => !f.IsDeleted);
+        });
+
+        // ================= DELIVERY MODULE CONFIGURATION =================
+
+        modelBuilder.Entity<DeliveryShipment>(entity =>
+        {
+            entity.ToTable("DeliveryShipments");
+            entity.HasKey(e => e.Id);
+            
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.CourierUserId); 
+            entity.HasIndex(e => e.WaybillId);
+            entity.HasIndex(e => e.WholesaleWaybillId);
+
+            entity.HasOne(d => d.Waybill)
+                  .WithMany()
+                  .HasForeignKey(d => d.WaybillId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(d => d.WholesaleWaybill)
+                  .WithMany()
+                  .HasForeignKey(d => d.WholesaleWaybillId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(d => d.CourierUser)
+                  .WithMany() // No navigation property on User for now
+                  .HasForeignKey(d => d.CourierUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasMany(d => d.Items)
+                  .WithOne(i => i.DeliveryShipment)
+                  .HasForeignKey(i => i.DeliveryShipmentId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

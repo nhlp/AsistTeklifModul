@@ -14,7 +14,9 @@ using Serilog;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text;
 using System.Threading.Tasks;
+using Renev.Api.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +68,9 @@ try
     builder.Services.AddControllers(options =>
     {
         options.Filters.Add<AuditActionFilter>();
+    }).AddJsonOptions(options => 
+    {
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
     builder.Services.AddEndpointsApiExplorer();
 
@@ -203,7 +208,7 @@ try
     builder.Services.AddScoped<IItemAttributeService, ItemAttributeService>();
 
     builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
-
+    builder.Services.AddScoped<IDeliveryService, DeliveryService>();
 
     var app = builder.Build();
 

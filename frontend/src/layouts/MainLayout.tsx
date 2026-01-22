@@ -67,6 +67,13 @@ const MENU_ITEMS_CONFIG = [
         ]
     },
     {
+        text: 'Sevkiyat', icon: <LocalShipping />, permission: '', // TODO: Add specific permission if needed
+        subItems: [
+            { text: 'Yönetim Paneli', path: '/delivery/admin', icon: <Assignment />, permission: '' },
+            { text: 'Kurye Ekranı', path: '/courier', icon: <LocalShipping />, permission: '' },
+        ]
+    },
+    {
         text: 'Finans', icon: <AccountBalance />, permission: 'Permissions.Finance.EnterPayment',
         subItems: [
             { text: 'Finans Paneli', path: '/finance', icon: <Dashboard />, permission: 'Permissions.Finance.EnterPayment' },
@@ -299,7 +306,13 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
             </Drawer>
 
             {/* ANA İÇERİK ALANI */}
-            <Box component="main" sx={{ flexGrow: 1, p: 3, width: '100%' }}>
+            <Box component="main" sx={{
+                flexGrow: 1,
+                p: 3,
+                width: { sm: `calc(100% - ${open ? drawerWidth : collapsedDrawerWidth}px)` },
+                ml: { sm: `${open ? 0 : 0}px` }, // Margin handled by flex layout naturally if not absolute
+                overflowX: 'hidden'
+            }}>
                 <Toolbar /> {/* AppBar altı boşluk */}
                 {children || <Outlet />}
             </Box>

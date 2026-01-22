@@ -3,7 +3,7 @@ import { Card, CardActionArea, Typography, Box, Fade } from '@mui/material';
 import {
     PeopleAlt, PersonAdd, Receipt, AddShoppingCart, Payment,
     CheckCircle, Print, MonetizationOn, ListAlt, Inventory, VerifiedUser, Search,
-    LocalShipping, AccountBalance, CreditCard, Article, Assessment
+    LocalShipping, AccountBalance, CreditCard, Article, Assessment, Assignment
 } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router-dom';
 
@@ -27,32 +27,35 @@ const colorPalette = [
 ];
 
 const menuItems = [
-    { text: 'Müşteri Adayı Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/prospects/create' },
-    { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/customers/create' },
-    { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 40 }} />, path: '/customers' },
+    { text: 'Müşteri Adayı Oluştur', icon: <PersonAdd sx={{ fontSize: 32 }} />, path: '/customers/prospects/create' },
+    { text: 'Müşteri Oluştur', icon: <PersonAdd sx={{ fontSize: 32 }} />, path: '/customers/create' },
+    { text: 'Müşteri Listesi', icon: <PeopleAlt sx={{ fontSize: 32 }} />, path: '/customers' },
 
-    { text: 'Ürün Arama', icon: <Search sx={{ fontSize: 40 }} />, path: '/products' },
+    { text: 'Ürün Arama', icon: <Search sx={{ fontSize: 32 }} />, path: '/products' },
 
-    { text: 'Teklif Oluştur', icon: <Print sx={{ fontSize: 40 }} />, path: '/quotes/new' },
-    { text: 'Teklif Listesi', icon: <Payment sx={{ fontSize: 40 }} />, path: '/quotes' },
-    { text: 'Sözleşme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/contracts' },
+    { text: 'Teklif Oluştur', icon: <Print sx={{ fontSize: 32 }} />, path: '/quotes/new' },
+    { text: 'Teklif Listesi', icon: <Payment sx={{ fontSize: 32 }} />, path: '/quotes' },
+    { text: 'Sözleşme Listesi', icon: <ListAlt sx={{ fontSize: 32 }} />, path: '/contracts' },
 
-    { text: 'Sipariş Oluştur', icon: <AddShoppingCart sx={{ fontSize: 40 }} />, path: '/orders/new' },
-    { text: 'Sipariş Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/orders' },
+    { text: 'Sipariş Oluştur', icon: <AddShoppingCart sx={{ fontSize: 32 }} />, path: '/orders/new' },
+    { text: 'Sipariş Listesi', icon: <ListAlt sx={{ fontSize: 32 }} />, path: '/orders' },
 
-    { text: 'İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 40 }} />, path: '/waybills/create' },
-    { text: 'İrsaliye Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/waybills/all' },
-    { text: 'Toptan İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 40 }} />, path: '/waybills/wholesale/create' },
-    { text: 'Toptan İrsaliye Listesi', icon: <Inventory sx={{ fontSize: 40 }} />, path: '/waybills/wholesale' },
+    { text: 'İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 32 }} />, path: '/waybills/create' },
+    { text: 'İrsaliye Listesi', icon: <ListAlt sx={{ fontSize: 32 }} />, path: '/waybills/all' },
+    { text: 'Toptan İrsaliye Oluştur', icon: <LocalShipping sx={{ fontSize: 32 }} />, path: '/waybills/wholesale/create' },
+    { text: 'Toptan İrsaliye Listesi', icon: <Inventory sx={{ fontSize: 32 }} />, path: '/waybills/wholesale' },
 
-    { text: 'Finans Paneli', icon: <AccountBalance sx={{ fontSize: 40 }} />, path: '/finance' },
-    { text: 'Ödeme Girişi', icon: <CreditCard sx={{ fontSize: 40 }} />, path: '/finance/payments/new' },
-    { text: 'Ödeme Listesi', icon: <ListAlt sx={{ fontSize: 40 }} />, path: '/finance/payments' },
-    { text: 'Finansal Raporlar', icon: <Assessment sx={{ fontSize: 40 }} />, path: '/finance/reports' },
+    { text: 'Sevkiyat Yönetimi', icon: <Assignment sx={{ fontSize: 32 }} />, path: '/delivery/admin' },
+    { text: 'Kurye Ekranı', icon: <LocalShipping sx={{ fontSize: 32 }} />, path: '/courier' },
 
-    { text: 'Audit Loglar', icon: <Article sx={{ fontSize: 40 }} />, path: '/audit-logs' },
-    { text: 'Kullanıcı Yönetimi', icon: <PersonAdd sx={{ fontSize: 40 }} />, path: '/settings/users' },
-    { text: 'Rol Yönetimi', icon: <VerifiedUser sx={{ fontSize: 40 }} />, path: '/settings/roles' },
+    { text: 'Finans Paneli', icon: <AccountBalance sx={{ fontSize: 32 }} />, path: '/finance' },
+    { text: 'Ödeme Girişi', icon: <CreditCard sx={{ fontSize: 32 }} />, path: '/finance/payments/new' },
+    { text: 'Ödeme Listesi', icon: <ListAlt sx={{ fontSize: 32 }} />, path: '/finance/payments' },
+    { text: 'Finansal Raporlar', icon: <Assessment sx={{ fontSize: 32 }} />, path: '/finance/reports' },
+
+    { text: 'Audit Loglar', icon: <Article sx={{ fontSize: 32 }} />, path: '/audit-logs' },
+    { text: 'Kullanıcı Yönetimi', icon: <PersonAdd sx={{ fontSize: 32 }} />, path: '/settings/users' },
+    { text: 'Rol Yönetimi', icon: <VerifiedUser sx={{ fontSize: 32 }} />, path: '/settings/roles' },
 ];
 
 export default function DashboardPage() {
@@ -77,7 +80,7 @@ export default function DashboardPage() {
                     gap: 3,
                     maxWidth: '1600px',
                     mx: 'auto',
-                    gridAutoRows: 'minmax(160px, auto)',
+                    gridAutoRows: 'minmax(120px, auto)',
                 }}
             >
                 {menuItems.map((item, index) => {
@@ -87,7 +90,7 @@ export default function DashboardPage() {
                         <CardActionArea
                             sx={{
                                 height: '100%',
-                                minHeight: '160px',
+                                minHeight: '120px',
                                 position: 'relative',
                                 zIndex: 2,
                                 display: 'flex',

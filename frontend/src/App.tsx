@@ -21,6 +21,8 @@ import WaybillDetailPage from './pages/Waybills/WaybillDetailPage';
 import WholesaleWaybillCreatePage from './pages/Waybills/WholesaleWaybillCreatePage';
 import WholesaleWaybillDetailPage from './pages/Waybills/WholesaleWaybillDetailPage';
 import AllWaybillsListPage from './pages/Waybills/AllWaybillsListPage';
+import DeliveryAdminPage from './pages/Delivery/DeliveryAdminPage';
+import CourierPage from './pages/Delivery/CourierPage';
 
 import ContractListPage from './pages/Contracts/ContractListPage';
 import PreparationListPage from './pages/Warehouse/PreparationListPage';
@@ -225,6 +227,33 @@ export default function App() {
                     </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* --- DELIVERY / COURIER ROUTES --- */}
+          <Route
+            path="/delivery/admin"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Sevkiyat Yönetimi">
+                    <DeliveryAdminPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/courier"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Kurye Ekranı">
+                    <CourierPage />
+                  </TitleWrapper>
+                </MainLayout>
               </ProtectedRoute>
             }
           />

@@ -610,6 +610,96 @@ namespace Renev.Api.Migrations
                     b.ToTable("CustomerContractLines", (string)null);
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.DeliveryShipment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CourierUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CustomerEmail")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeliveryCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("DeliveryCodeExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeliveryFailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DeliveryLatitude")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DeliveryLongitude")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("WaybillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("WholesaleWaybillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourierUserId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("WaybillId");
+
+                    b.HasIndex("WholesaleWaybillId");
+
+                    b.ToTable("DeliveryShipments", (string)null);
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.DeliveryShipmentItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeliveryShipmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ItemDescription")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryShipmentId");
+
+                    b.ToTable("DeliveryShipmentItems");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.ItemAttributeDesc", b =>
                 {
                     b.Property<Guid>("RowGuid")
@@ -2252,6 +2342,41 @@ namespace Renev.Api.Migrations
                     b.Navigation("Contract");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.DeliveryShipment", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.User", "CourierUser")
+                        .WithMany()
+                        .HasForeignKey("CourierUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renev.Api.Domain.Entities.Waybill", "Waybill")
+                        .WithMany()
+                        .HasForeignKey("WaybillId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renev.Api.Domain.Entities.WholesaleWaybill", "WholesaleWaybill")
+                        .WithMany()
+                        .HasForeignKey("WholesaleWaybillId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CourierUser");
+
+                    b.Navigation("Waybill");
+
+                    b.Navigation("WholesaleWaybill");
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.DeliveryShipmentItem", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.DeliveryShipment", "DeliveryShipment")
+                        .WithMany("Items")
+                        .HasForeignKey("DeliveryShipmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DeliveryShipment");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.Order", b =>
                 {
                     b.HasOne("Renev.Api.Domain.Entities.CustomerContract", "CustomerContract")
@@ -2468,6 +2593,11 @@ namespace Renev.Api.Migrations
                     b.Navigation("Orders");
 
                     b.Navigation("PaymentDocuments");
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.DeliveryShipment", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.Order", b =>
