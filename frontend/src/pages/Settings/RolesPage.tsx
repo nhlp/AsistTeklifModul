@@ -9,7 +9,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import SecurityIcon from '@mui/icons-material/Security';
 import { roleService, RoleDto } from '../../services/roleService';
-import { getPermissionLabel, getPermissionDesc } from '../../constants/permissionTranslations';
+import { getPermissionLabel, getPermissionDesc, GROUP_TRANSLATIONS } from '../../constants/permissionTranslations';
 
 const groupPermissions = (perms: string[]) => {
     const groups: { [key: string]: string[] } = {};
@@ -43,7 +43,13 @@ export default function RolesPage() {
                 roleService.getAllPermissions()
             ]);
             setRoles(rolesData);
-            setAllPermissions(permsData);
+
+            // Backend'den gelmeyen ama frontend'de yönetmek istediğimiz yetkileri ekleyelim
+            const extraPermissions = [
+                "Permissions.Products.Search"
+            ];
+            const combinedPerms = Array.from(new Set([...permsData, ...extraPermissions]));
+            setAllPermissions(combinedPerms);
         } catch (error) {
             console.error("Roller yüklenirken hata oluştu", error);
         }
@@ -74,8 +80,10 @@ export default function RolesPage() {
             }
             setOpen(false);
             fetchData();
-        } catch (error) {
-            alert('İşlem başarısız oldu. Hata konsolda.');
+        } catch (error: any) {
+            console.error("Rol kaydetme hatası:", error);
+            const msg = error.response?.data || error.message || 'İşlem başarısız oldu.';
+            alert(typeof msg === 'string' ? msg : JSON.stringify(msg));
         }
     };
 
@@ -131,7 +139,7 @@ export default function RolesPage() {
                                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
                                         {visiblePerms.length > 0 ? (
                                             visiblePerms.map(p => (
-                                                <Chip key={p} label={p.split('.').pop()} size="small" variant="outlined" />
+                                                <Chip key={p} label={getPermissionLabel(p)} size="small" variant="outlined" />
                                             ))
                                         ) : (
                                             <Typography variant="caption" color="text.secondary">Yetki yok</Typography>
@@ -182,7 +190,7 @@ export default function RolesPage() {
                             <Grid item xs={12} sm={6} key={group}>
                                 <Paper variant="outlined" sx={{ p: 2 }}>
                                     <Typography variant="caption" color="primary" fontWeight="bold">
-                                        {group.toUpperCase()}
+                                        {GROUP_TRANSLATIONS[group.toUpperCase()] || group.toUpperCase()}
                                     </Typography>
                                     <Stack>
 

@@ -17,7 +17,7 @@ export const roleService = {
         const response = await apiClient.get<RoleDto[]>('/api/Roles');
         return response.data;
     },
-    
+
     getAllPermissions: async () => {
         // DÜZELTME: Başına /api eklendi
         const response = await apiClient.get<string[]>('/api/Roles/permissions');
@@ -30,10 +30,12 @@ export const roleService = {
     },
 
     updateRole: async (id: string, data: CreateRoleDto) => {
-        return apiClient.put(`/api/Roles/${id}`, data);
+        // IIS/WebDAV 405 hatasını aşmak için PUT yerine POST kullanıyoruz
+        return apiClient.post(`/api/Roles/update/${id}`, data);
     },
 
     deleteRole: async (id: string) => {
-        return apiClient.delete(`/api/Roles/${id}`);
+        // IIS/WebDAV 405 hatasını aşmak için DELETE yerine POST kullanıyoruz (Soft Delete)
+        return apiClient.post(`/api/Roles/delete/${id}`);
     }
 };

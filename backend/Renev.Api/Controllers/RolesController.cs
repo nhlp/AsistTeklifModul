@@ -28,6 +28,7 @@ public class RolesController : ControllerBase
     public async Task<ActionResult<List<RoleDto>>> GetRoles()
     {
         var roles = await _context.Roles
+            .Where(r => !r.IsDeleted)
             .Include(r => r.RolePermissions)
             .Select(r => new RoleDto
             {
@@ -55,7 +56,7 @@ public class RolesController : ControllerBase
     {
         var role = await _context.Roles
             .Include(r => r.RolePermissions)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
         if (role == null) return NotFound();
 
@@ -71,7 +72,7 @@ public class RolesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateRole(CreateRoleDto dto)
     {
-        if (await _context.Roles.AnyAsync(r => r.Name == dto.Name))
+        if (await _context.Roles.AnyAsync(r => r.Name == dto.Name && !r.IsDeleted))
             return BadRequest("Bu isimde bir rol zaten var.");
 
         var role = new Role { Name = dto.Name };
@@ -91,13 +92,13 @@ public class RolesController : ControllerBase
         return CreatedAtAction(nameof(GetRole), new { id = role.Id }, null);
     }
 
-    // 5. Rol Güncelle
-    [HttpPut("{id}")]
+    // 5. Rol Güncelle (PUT yerine POST kullanarak IIS WebDAV sorununu aşıyoruz)
+    [HttpPost("update/{id}")]
     public async Task<IActionResult> UpdateRole(Guid id, UpdateRoleDto dto)
     {
         var role = await _context.Roles
             .Include(r => r.RolePermissions)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
         if (role == null) return NotFound();
 
@@ -128,17 +129,22 @@ public class RolesController : ControllerBase
         return Ok(new { Message = "Rol güncellendi." });
     }
 
-    // 6. Rol Sil
-    [HttpDelete("{id}")]
+    // 6. Rol Sil (Soft Delete - POST ile)
+    [HttpPost("delete/{id}")]
     public async Task<IActionResult> DeleteRole(Guid id)
     {
-        var role = await _context.Roles.FindAsync(id);
+        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
         if (role == null) return NotFound();
 
         if (role.Name == "Admin")
             return BadRequest("Admin rolü silinemez.");
 
-        _context.Roles.Remove(role);
+        // Soft delete işlemi
+        role.IsDeleted = true;
+        
+        // Rol ile ilişkili kullanıcı bağlantılarını da temizleyebiliriz veya pasife alabiliriz
+        // Şimdilik sadece rolü gizliyoruz.
+
         await _context.SaveChangesAsync();
         return Ok(new { Message = "Rol silindi." });
     }
