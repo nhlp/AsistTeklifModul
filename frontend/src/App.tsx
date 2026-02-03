@@ -237,11 +237,13 @@ export default function App() {
             path="/delivery/admin"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <TitleWrapper title="Sevkiyat Yönetimi">
-                    <DeliveryAdminPage />
-                  </TitleWrapper>
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Delivery.Admin">
+                  <MainLayout>
+                    <TitleWrapper title="Sevkiyat Yönetimi">
+                      <DeliveryAdminPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -249,11 +251,13 @@ export default function App() {
             path="/courier"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <TitleWrapper title="Kurye Ekranı">
-                    <CourierPage />
-                  </TitleWrapper>
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Delivery.CourierScreen">
+                  <MainLayout>
+                    <TitleWrapper title="Kurye Ekranı">
+                      <CourierPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -401,11 +405,13 @@ export default function App() {
             path="/products"
             element={
               <ProtectedRoute>
-                <MainLayout>
-                  <TitleWrapper title="Ürün Ara">
-                    <ProductSearchPage />
-                  </TitleWrapper>
-                </MainLayout>
+                <PermissionRoute requiredPermission="Permissions.Products.Search">
+                  <MainLayout>
+                    <TitleWrapper title="Ürün Ara">
+                      <ProductSearchPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
               </ProtectedRoute>
             }
           />
@@ -447,6 +453,18 @@ export default function App() {
           />
           <Route
             path="/contracts"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Sözleşme Listesi">
+                    <ContractListPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/contracts/:id"
             element={
               <ProtectedRoute>
                 <MainLayout>

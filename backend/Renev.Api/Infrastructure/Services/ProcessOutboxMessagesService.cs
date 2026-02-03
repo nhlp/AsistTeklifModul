@@ -3,6 +3,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Renev.Api.Configuration;
+using Renev.Api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using Renev.Api.Domain.Entities;
 using Renev.Api.Infrastructure.Persistence;
 using Renev.Api.Integration.NebimV3.Models;
@@ -15,15 +17,18 @@ public class ProcessOutboxMessagesService : BackgroundService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ProcessOutboxMessagesService> _logger;
     private readonly OutboxProcessingSettings _settings;
+    private readonly IHubContext<NotificationHub> _hubContext;
 
     public ProcessOutboxMessagesService(
         IServiceProvider serviceProvider,
         ILogger<ProcessOutboxMessagesService> logger,
-        IOptions<OutboxProcessingSettings> settings)
+        IOptions<OutboxProcessingSettings> settings,
+        IHubContext<NotificationHub> hubContext)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _settings = settings.Value;
+        _hubContext = hubContext;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,7 +65,7 @@ public class ProcessOutboxMessagesService : BackgroundService
         var nebimService = scope.ServiceProvider.GetRequiredService<INebimV3Service>();
 
         var messagesToProcess = await dbContext.OutboxMessages
-            .Where(m => m.ProcessedOnUtc == null && m.RetryCount < _settings.MaxRetryCount && (!m.NextRetryAt.HasValue || m.NextRetryAt <= DateTime.UtcNow))
+            .Where(m => m.ProcessedOnUtc == null && m.RetryCount < _settings.MaxRetryCount && (!m.NextRetryAt.HasValue || m.NextRetryAt <= DateTime.UtcNow.AddHours(3)))
             .OrderBy(m => m.OccurredOnUtc)
             .Take(_settings.BatchSize)
             .ToListAsync(stoppingToken);
@@ -84,7 +89,7 @@ public class ProcessOutboxMessagesService : BackgroundService
 
             if (success)
             {
-                message.ProcessedOnUtc = DateTime.UtcNow;
+                message.ProcessedOnUtc = DateTime.UtcNow.AddHours(3);
                 message.Error = null;
             }
             else
@@ -94,14 +99,14 @@ public class ProcessOutboxMessagesService : BackgroundService
                 {
                     _logger.LogWarning("Message {MessageId} has reached max retry count and will be marked as failed.", message.Id);
                     if (string.IsNullOrEmpty(message.Error)) message.Error = "Max retry count reached.";
-                    message.ProcessedOnUtc = DateTime.UtcNow; // Max denemeye ulaşan mesajı artık deneme.
+                    message.ProcessedOnUtc = DateTime.UtcNow.AddHours(3); // Max denemeye ulaşan mesajı artık deneme.
                 }
                 else
                 {
                     var delayInSeconds = _settings.EnableRetryBackoff
                         ? Math.Pow(2, message.RetryCount) * _settings.RetryDelaySeconds
                         : _settings.RetryDelaySeconds;
-                    message.NextRetryAt = DateTime.UtcNow.AddSeconds(delayInSeconds);
+                    message.NextRetryAt = DateTime.UtcNow.AddHours(3).AddSeconds(delayInSeconds);
                     _logger.LogWarning("Message {MessageId} failed. Will retry at {NextRetryTime}.", message.Id, message.NextRetryAt);
                 }
             }
@@ -156,7 +161,7 @@ public class ProcessOutboxMessagesService : BackgroundService
         {
             customer.CurrAccCode = result.Data.CurrAccCode;
             customer.IsSyncedWithNebim = true;
-            customer.LastNebimSyncAt = DateTime.UtcNow;
+            customer.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
             customer.LastNebimSyncError = null;
 
             _logger.LogInformation("Customer {CustomerId} created in Nebim with CurrAccCode: {CurrAccCode}",
@@ -226,6 +231,9 @@ public class ProcessOutboxMessagesService : BackgroundService
             // 4. Değişiklikleri kaydet
             await dbContext.SaveChangesAsync(stoppingToken);
 
+            // SignalR ile bildir
+            await _hubContext.Clients.All.SendAsync("CustomerSynced", customerId, result.Data.CurrAccCode, cancellationToken: stoppingToken);
+
             return true;
         }
         else
@@ -235,6 +243,10 @@ public class ProcessOutboxMessagesService : BackgroundService
             customer.LastNebimSyncError = errorMessage;
             _logger.LogError("Failed to create customer {CustomerId} in Nebim: {Error}",
                 customerId, errorMessage);
+            
+            // SignalR ile hata bildir
+            await _hubContext.Clients.All.SendAsync("CustomerSyncFailed", customerId, errorMessage, cancellationToken: stoppingToken);
+
             return false;
         }
     }
@@ -261,7 +273,7 @@ public class ProcessOutboxMessagesService : BackgroundService
         if (result is { Success: true })
         {
             customer.IsSyncedWithNebim = true;
-            customer.LastNebimSyncAt = DateTime.UtcNow;
+            customer.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
             customer.LastNebimSyncError = null;
             _logger.LogInformation("Customer {CustomerId} with CurrAccCode {CurrAccCode} updated successfully in Nebim.", customer.Id, customer.CurrAccCode);
             return true;

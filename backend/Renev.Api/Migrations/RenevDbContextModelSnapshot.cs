@@ -174,6 +174,9 @@ namespace Renev.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("Balance")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1514,6 +1517,9 @@ namespace Renev.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<decimal>("StockQty")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("UnitOfMeasureCode1")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
@@ -1884,6 +1890,9 @@ namespace Renev.Api.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()

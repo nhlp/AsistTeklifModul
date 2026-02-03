@@ -39,6 +39,32 @@ public class SeedService
             await _context.Roles.AddRangeAsync(roles);
             await _context.SaveChangesAsync();
         }
+
+        // ✅ YENİ: Admin rolüne tüm yetkileri ata
+        var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        if (adminRole != null)
+        {
+            var allPermissions = Domain.Constants.Permissions.GetAllPermissions();
+            var existingPermissions = await _context.RolePermissions
+                .Where(rp => rp.RoleId == adminRole.Id)
+                .Select(rp => rp.Permission)
+                .ToListAsync();
+
+            var newPermissions = allPermissions.Except(existingPermissions).ToList();
+
+            if (newPermissions.Any())
+            {
+                foreach (var permission in newPermissions)
+                {
+                    _context.RolePermissions.Add(new RolePermission
+                    {
+                        RoleId = adminRole.Id,
+                        Permission = permission
+                    });
+                }
+                await _context.SaveChangesAsync();
+            }
+        }
     }
 
     private async Task SeedAdminUserAsync()

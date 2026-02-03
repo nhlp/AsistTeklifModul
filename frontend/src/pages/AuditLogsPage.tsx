@@ -141,7 +141,7 @@ export default function AuditLogsPage() {
                         Toplam {totalCount} kayıt bulundu.
                     </Typography>
                 </Box>
-                <Button
+                {/*<Button
                     variant="outlined"
                     startIcon={<Refresh />}
                     onClick={fetchLogs}
@@ -149,7 +149,7 @@ export default function AuditLogsPage() {
                     sx={{ display: { xs: 'none', sm: 'flex' } }}
                 >
                     Yenile
-                </Button>
+                </Button> */}
             </Stack>
 
             {/* Filtre Alanı */}

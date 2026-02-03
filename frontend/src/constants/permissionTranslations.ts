@@ -43,6 +43,15 @@ export const PERMISSION_TRANSLATIONS: Record<string, { label: string; desc: stri
 
     "Permissions.Customers.Edit": { label: "Müşteri Düzenleme", desc: "Müşteri bilgilerini güncelleyebilir." },
 
+
+
+    // --- TESLİMAT ---
+    "Permissions.Delivery.Admin": { label: "Sevkiyat Yönetimi (Admin)", desc: "Tüm teslimat süreçlerini yönetebilir ve kurye atayabilir." },
+    "Permissions.Delivery.CourierScreen": { label: "Kurye Ekranı", desc: "Kurye teslimat ekranına erişebilir ve işlem yapabilir." },
+
+    // --- ÜRÜN ---
+    "Permissions.Products.Search": { label: "Ürün Arama", desc: "Gelişmiş ürün arama sayfasına erişebilir." },
+
     // --- YÖNETİM ---
     "Permissions.Auth.ViewRoles": { label: "Rolleri Görme", desc: "Sistem rollerini inceleyebilir." },
     "Permissions.Auth.ManageRoles": { label: "Rol Yönetimi", desc: "Rol oluşturup silebilir." },
@@ -55,3 +64,18 @@ export const PERMISSION_TRANSLATIONS: Record<string, { label: string; desc: stri
 // Yardımcı fonksiyon
 export const getPermissionLabel = (perm: string) => PERMISSION_TRANSLATIONS[perm]?.label || perm;
 export const getPermissionDesc = (perm: string) => PERMISSION_TRANSLATIONS[perm]?.desc || "";
+
+// Grup başlıkları çevirisi
+export const GROUP_TRANSLATIONS: Record<string, string> = {
+    "QUOTES": "TEKLİF YÖNETİMİ",
+    "CONTRACTS": "SÖZLEŞME YÖNETİMİ",
+    "ORDERS": "SİPARİŞ YÖNETİMİ",
+    "WAREHOUSE": "DEPO & STOK",
+    "FINANCE": "FİNANS",
+    "CUSTOMERS": "MÜŞTERİ İLİŞKİLERİ (CRM)",
+    "WAYBILLS": "İRSALİYE",
+    "AUTH": "KULLANICI VE YETKİ",
+    "DELIVERY": "TESLİMAT VE KURYE",
+    "PRODUCTS": "ÜRÜN YÖNETİMİ",
+    "GENERAL": "GENEL"
+};

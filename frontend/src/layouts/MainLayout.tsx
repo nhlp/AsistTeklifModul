@@ -69,8 +69,8 @@ const MENU_ITEMS_CONFIG = [
     {
         text: 'Sevkiyat', icon: <LocalShipping />, permission: '', // TODO: Add specific permission if needed
         subItems: [
-            { text: 'Yönetim Paneli', path: '/delivery/admin', icon: <Assignment />, permission: '' },
-            { text: 'Kurye Ekranı', path: '/courier', icon: <LocalShipping />, permission: '' },
+            { text: 'Yönetim Paneli', path: '/delivery/admin', icon: <Assignment />, permission: 'Permissions.Delivery.Admin' },
+            { text: 'Kurye Ekranı', path: '/courier', icon: <LocalShipping />, permission: 'Permissions.Delivery.CourierScreen' },
         ]
     },
     {
@@ -130,6 +130,13 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
         return user.permissions?.includes(permission);
     };
 
+    // Kurye Kontrolü: Admin değilse ve rolü 'Courier' veya 'Kurye' ise
+    const isCourier = useMemo(() => {
+        if (!user) return false;
+        if (user.userName === 'admin' || user.roles?.includes('Admin')) return false;
+        return user.roles?.some(r => r === 'Courier' || r === 'Kurye');
+    }, [user]);
+
     // Menü İçeriği
     const drawerContent = (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -153,6 +160,16 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
             <Box sx={{ overflowX: 'hidden', overflowY: 'auto', flex: 1 }}>
                 <List>
                     {MENU_ITEMS_CONFIG.map((item) => {
+                        // KURYE KISITLAMASI:
+                        // Eğer kullanıcı Kurye ise, sadece "Sevkiyat" (veya allowed) menüleri görebilir.
+                        // Diğerlerini (Ana Sayfa, Ürünler vs.) görmesin.
+                        if (isCourier) {
+                            const allowedMenus = ['Sevkiyat'];
+                            if (!allowedMenus.includes(item.text)) {
+                                return null;
+                            }
+                        }
+
                         if (!hasPermission(item.permission)) return null;
 
                         return (

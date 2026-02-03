@@ -14,9 +14,9 @@ using Serilog;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text;
 using System.Threading.Tasks;
 using Renev.Api.Infrastructure.Services;
+using Renev.Api.Infrastructure.BackgroundServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -68,11 +68,11 @@ try
     builder.Services.AddControllers(options =>
     {
         options.Filters.Add<AuditActionFilter>();
-    }).AddJsonOptions(options => 
-    {
-        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
     builder.Services.AddEndpointsApiExplorer();
+    
+    // SignalR ekleniyor
+    builder.Services.AddSignalR();
 
     builder.Services.AddScoped<IEmailService, EmailService>();
     builder.Services.AddScoped<IAuditService, AuditService>();
@@ -186,6 +186,8 @@ try
     builder.Services.Configure<OutboxProcessingSettings>(builder.Configuration.GetSection(OutboxProcessingSettings.SectionName));
     builder.Services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
     builder.Services.AddHostedService<ProcessOutboxMessagesService>();
+    builder.Services.AddHostedService<NebimStockSyncService>();
+    builder.Services.AddHostedService<NebimBalanceSyncService>();
 
     // HttpClient & Nebim servis
     builder.Services.AddHttpClient("NebimV3Client", client =>
@@ -275,6 +277,9 @@ try
     
     // 4. Controllers
     app.MapControllers();
+    
+    // 5. Hubs (YENİ)
+    app.MapHub<Renev.Api.Hubs.NotificationHub>("/hubs/notifications");
 
     // Health check endpoints
     app.MapGet("/", () => new

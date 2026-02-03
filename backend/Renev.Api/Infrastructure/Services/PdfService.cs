@@ -54,7 +54,7 @@ public class PdfService : IPdfService
         {
             row.RelativeItem().Column(column =>
             {
-                column.Item().Text("RENEV ELEKTRİK").FontSize(20).Bold().FontColor(Colors.Blue.Darken2);
+                column.Item().Text("RENEV").FontSize(20).Bold().FontColor(Colors.Blue.Darken2);
                 column.Item().Text("Teklif Formu").FontSize(14).SemiBold();
             });
 

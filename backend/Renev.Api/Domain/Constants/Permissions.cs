@@ -70,6 +70,12 @@ public static class Permissions
         public const string Create = "Permissions.Waybills.Create";
     }
 
+    public static class Delivery // Sevkiyat
+    {
+        public const string CourierScreen = "Permissions.Delivery.CourierScreen";
+        public const string Admin = "Permissions.Delivery.Admin";
+    }
+
     // Frontend'de tüm listeyi göstermek için yardımcı metod
     public static List<string> GetAllPermissions()
     {
