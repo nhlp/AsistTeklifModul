@@ -44,7 +44,7 @@ public class FinanceService : IFinanceService
             PaymentMethod = paymentMethod,
             Notes = dto.Notes,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow.AddHours(3),
 
             // Detaylar
             OfficeCode = dto.OfficeCode,
@@ -93,7 +93,7 @@ public class FinanceService : IFinanceService
                         ContentType = file.ContentType,
                         FileSize = fileSize,
                         UploadedBy = userId,
-                        UploadedAt = DateTime.UtcNow
+                        UploadedAt = DateTime.UtcNow.AddHours(3)
                     };
                     _context.PaymentDocumentFiles.Add(paymentFile);
                 }

@@ -116,7 +116,7 @@ export default function PreparationDetailPage() {
         if (!window.confirm(`${serial} silinecek. Onaylıyor musunuz?`)) return;
 
         try {
-            await api.delete(`/api/Orders/${id}/lines/${lineId}/serial/${serial}`);
+            await api.post(`/api/Orders/${id}/lines/${lineId}/serial/remove/${serial}`);
             await loadData();
         } catch (err: any) {
             alert('Silinemedi: ' + err.message);

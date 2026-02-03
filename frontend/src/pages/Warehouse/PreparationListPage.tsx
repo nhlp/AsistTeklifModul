@@ -7,6 +7,7 @@ import {
 } from '@mui/material';
 import { PlayArrow, Visibility } from '@mui/icons-material';
 import api from '../../api/apiClient';
+import { formatDateTimeShort } from '../../utils/dateUtils';
 
 interface Order {
     id: string;
@@ -103,7 +104,7 @@ export default function PreparationListPage() {
                                 <TableRow key={row.id} hover>
                                     <TableCell>{row.orderNumber || '---'}</TableCell>
                                     <TableCell>{row.customerName}</TableCell>
-                                    <TableCell>{new Date(row.orderDate).toLocaleDateString()}</TableCell>
+                                    <TableCell>{formatDateTimeShort(row.orderDate)}</TableCell>
                                     <TableCell>{row.lineCount}</TableCell>
                                     <TableCell>{getStatusLabel(row.status)}</TableCell>
                                     <TableCell align="right">

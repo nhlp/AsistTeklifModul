@@ -10,6 +10,7 @@ import { LoadingButton } from '@mui/lab';
 import api from '../../api/apiClient';
 import FileUploader from '../../components/FileUploader';
 import { useNavigate } from 'react-router-dom';
+import { getTodayLocalDate, toLocalISOString, parseLocalDate } from '../../utils/dateUtils';
 
 // Types
 enum PaymentMethodType {
@@ -50,7 +51,7 @@ export default function IndependentPaymentPage() {
     const [documentNumber, setDocumentNumber] = useState('');
     const [amount, setAmount] = useState<string>('');
     const [notes, setNotes] = useState('');
-    const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+    const [paymentDate, setPaymentDate] = useState(getTodayLocalDate());
     const [files, setFiles] = useState<File[]>([]);
 
     // Specific Fields
@@ -164,9 +165,17 @@ export default function IndependentPaymentPage() {
         try {
             const formData = new FormData();
             formData.append('PaymentDocumentNumber', documentNumber);
-            formData.append('PaidAmount', amount);
+            // TR Backend için virgül separator
+            // amount state'i zaten string (örn "123,45") olabilir.
+            // Ama biz float'a çevirip tekrar formatlayalım veya direct replace yapalım.
+            // Güvenli yol: Eğer valid sayı ise, string olarak virgüllü gönder.
+            let amountToSend = amount;
+            if (amount.includes('.')) {
+                amountToSend = amount.replace('.', ',');
+            }
+            formData.append('PaidAmount', amountToSend);
             formData.append('PaymentMethod', paymentMethod.toString());
-            formData.append('PaymentDate', new Date(paymentDate).toISOString());
+            formData.append('PaymentDate', toLocalISOString(parseLocalDate(paymentDate)));
             formData.append('Notes', notes);
             formData.append('CurrAccCode', selectedCustomer.currAccCode); // Critical for independent payment
 
@@ -192,13 +201,13 @@ export default function IndependentPaymentPage() {
                     formData.append('Iban', iban);
                     formData.append('ReceiverBankCode', receiverBankCode);
                     formData.append('ReceiverBankBranchCode', receiverBankBranchCode);
-                    formData.append('TransferDueDate', dueDate ? new Date(dueDate).toISOString() : '');
+                    formData.append('TransferDueDate', dueDate ? toLocalISOString(parseLocalDate(dueDate)) : '');
                     break;
                 case PaymentMethodType.Check:
                 case PaymentMethodType.PromissoryNote:
                     formData.append('BankCode', paymentMethod === PaymentMethodType.Check ? bankCode : '');
                     formData.append('BankBranchCode', bankBranchCode);
-                    formData.append('DueDate', new Date(dueDate).toISOString());
+                    formData.append('DueDate', toLocalISOString(parseLocalDate(dueDate)));
                     formData.append('CurrencyCode', currency);
                     break;
             }
@@ -297,9 +306,18 @@ export default function IndependentPaymentPage() {
                                     <TextField
                                         fullWidth
                                         label="Tutar"
-                                        type="number"
+                                        type="text"
+                                        inputMode="decimal"
                                         value={amount}
-                                        onChange={(e) => setAmount(e.target.value)}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            // Dot to comma normalization for UI consistency
+                                            const normalizedVal = val.replace('.', ',');
+                                            // Allow digits and single comma
+                                            if (/^\d*,?\d*$/.test(normalizedVal)) {
+                                                setAmount(normalizedVal);
+                                            }
+                                        }}
                                         InputProps={{ endAdornment: <Typography>{currency}</Typography> }}
                                     />
                                 </Grid>

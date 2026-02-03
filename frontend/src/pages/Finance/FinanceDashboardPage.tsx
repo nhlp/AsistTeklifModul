@@ -23,9 +23,7 @@ export default function FinanceDashboardPage() {
 
         try {
             // API çağrısı: /api/finance/status/{code}
-            const response = await axios.get(`http://localhost:5183/api/finance/status/${searchCode}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await apiClient.get(`/api/finance/status/${searchCode}`);
             setStatus(response.data);
         } catch (err: any) {
             setError('Müşteri bulunamadı veya hata oluştu.');

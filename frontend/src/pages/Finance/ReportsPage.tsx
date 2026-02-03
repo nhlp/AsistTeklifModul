@@ -4,6 +4,7 @@ import { Box, Card, CardContent, Grid, Typography, TextField, Button, CircularPr
 import { Search, TrendingUp, Speed } from '@mui/icons-material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import api from '../../api/apiClient';
+import { getTodayLocalDate, getDateMonthsAgo } from '../../utils/dateUtils';
 
 interface SalesReport {
     totalSalesAmount: number;
@@ -21,8 +22,8 @@ interface OperationalReport {
 
 export default function ReportsPage() {
     const [tab, setTab] = useState(0);
-    const [startDate, setStartDate] = useState(new Date(new Date().setMonth(new Date().getMonth() - 1)).toISOString().split('T')[0]);
-    const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(getDateMonthsAgo(1));
+    const [endDate, setEndDate] = useState(getTodayLocalDate());
 
     const [loading, setLoading] = useState(false);
     const [salesReport, setSalesReport] = useState<SalesReport | null>(null);

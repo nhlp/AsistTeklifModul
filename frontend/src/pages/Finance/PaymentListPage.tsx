@@ -4,6 +4,7 @@ import { Box, Typography, Card, Grid, TextField, Button, MenuItem } from '@mui/m
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import { Search } from '@mui/icons-material';
 import api from '../../api/apiClient';
+import { formatDateTimeShort } from '../../utils/dateUtils';
 
 enum PaymentMethodType {
     Cash = 99,
@@ -76,7 +77,7 @@ export default function PaymentListPage() {
             field: 'paymentDate',
             headerName: 'Tarih',
             width: 120,
-            valueFormatter: (value) => value ? new Date(value).toLocaleDateString('tr-TR') : ''
+            valueFormatter: (value) => formatDateTimeShort(value)
         },
         { field: 'paymentDocumentNumber', headerName: 'Belge No', width: 150 },
         { field: 'currAccCode', headerName: 'Cari Kod', width: 150 },
