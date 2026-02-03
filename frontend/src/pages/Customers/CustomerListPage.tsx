@@ -19,24 +19,53 @@ import {
 } from '@mui/icons-material';
 import { useDebounce } from '../../hooks/useDebounce';
 import { exportToCSV, printTable } from '../../utils/exportHelper';
+import { formatDateTimeShort } from '../../utils/dateUtils';
 import ConvertProspectModal from '../../components/ConvertProspectModal';
-import api from '../../api/apiClient';
+import api, { API_BASE_URL } from '../../api/apiClient';
+import * as signalR from '@microsoft/signalr'; // YENİ
 
 // --- TİP TANIMLARI ---
 interface CustomerCommunication { communicationType: number; commAddress: string; }
 interface CustomerAddress { address: string; cityCode?: string; addressTypeCode?: string; countryCode?: string; stateCode?: string; districtCode?: string; }
 interface Customer {
-    id: string; currAccCode: string | null; currAccDescription: string; customerType: number;
+    id: string; currAccCode: string | null; currAccDescription: string; customerType: number | string;
     firstName: string | null; lastName: string | null; prospectCode?: string;
     communications: CustomerCommunication[]; createdAt?: string; updatedAt?: string; addresses?: CustomerAddress[];
+    isSyncedWithNebim?: boolean; // YENİ
+    lastNebimSyncError?: string; // YENİ
+}
+
+interface CustomerDetail extends Customer {
+    identityNum?: string;
+    taxOffice?: string;
+    taxNumber?: string;
+    mersisNum?: string;
+    creditLimit?: number;
+    updatedAt?: string;
+    addresses?: CustomerAddress[];
 }
 
 // --- YARDIMCI FONKSİYONLAR ---
-const getCustomerTypeName = (typeCode: number) => {
+const CustomerTypeMap: Record<string, number> = {
+    'ToptanMusteri': 0, 'Bayi': 1, 'KonsinyeBayi': 2,
+    'YurtDisiMusteri': 3, 'YurtDisiBayi': 4, 'PerakendeMusteri': 100
+};
+
+const getCustomerTypeName = (typeCodeOrName: number | string) => {
+    let typeCode = typeCodeOrName;
+
+    // String ise map'ten bul
+    if (typeof typeCodeOrName === 'string') {
+        typeCode = CustomerTypeMap[typeCodeOrName];
+        if (typeCode === undefined && !isNaN(Number(typeCodeOrName))) {
+            typeCode = Number(typeCodeOrName);
+        }
+    }
+
     switch (typeCode) {
         case 0: return 'Toptan Müşteri'; case 1: return 'Bayi'; case 2: return 'Konsinye Bayi';
         case 3: return 'Yurt Dışı Müşteri'; case 4: return 'Yurt Dışı Bayi'; case 100: return 'Perakende Müşteri';
-        default: return 'Bilinmeyen';
+        default: return 'Bilinmeyen (' + typeCodeOrName + ')';
     }
 };
 
@@ -48,10 +77,20 @@ const getCustomerTypeColor = (typeCode: number) => {
     }
 };
 
-const getStatusName = (c: Customer) => c.currAccCode ? "Nebim'de Kayıtlı" : 'Müşteri Adayı (Yerel)';
-const getStatusColor = (c: Customer) => c.currAccCode ? 'success' : 'warning';
-const getEmail = (comms: CustomerCommunication[]) => comms.find(c => c.communicationType === 3)?.commAddress || '-';
-const getPhone = (comms: CustomerCommunication[]) => comms.find(c => [1, 7].includes(c.communicationType))?.commAddress || '-';
+const getStatusName = (c: Customer) => {
+    if (c.currAccCode) return "Nebim'de Kayıtlı";
+    if (c.lastNebimSyncError) return "Hata (Senk)";
+    if (!c.isSyncedWithNebim && !c.currAccCode && !c.prospectCode) return "Nebim'e Gönderiliyor...";
+    return 'Müşteri Adayı (Yerel)';
+};
+const getStatusColor = (c: Customer) => {
+    if (c.currAccCode) return 'success';
+    if (c.lastNebimSyncError) return 'error';
+    if (!c.isSyncedWithNebim && !c.currAccCode && !c.prospectCode) return 'info';
+    return 'warning';
+};
+const getEmail = (comms: CustomerCommunication[]) => comms.find(c => c.communicationType === 3 || String(c.communicationType) === 'EPosta')?.commAddress || '-';
+const getPhone = (comms: CustomerCommunication[]) => comms.find(c => [1, 7, 5, 6].includes(Number(c.communicationType)) || ['Telefon', 'OzelMobilTelefonu', 'IsTelefonu', 'IsMobilTelefonu'].includes(String(c.communicationType)))?.commAddress || '-';
 const getFullName = (c: Customer) => c.customerType === 100 ? `${c.firstName || ''} ${c.lastName || ''}`.trim() : c.currAccDescription;
 
 // Arama Fonksiyonu
@@ -102,21 +141,52 @@ export default function CustomersPage() {
     const [filtersExpanded, setFiltersExpanded] = useState(false);
     const pollingTimeoutRef = useRef<number | null>(null);
 
-    // --- İstatistikler (Senin Kodun) ---
-    const stats = useMemo(() => {
-        const total = customers.length;
-        const registered = customers.filter(c => c.currAccCode).length;
-        const candidates = total - registered;
-        const wholesale = customers.filter(c => c.customerType === 0).length;
-        const dealer = customers.filter(c => c.customerType === 1).length;
-        const consignmentDealer = customers.filter(c => c.customerType === 2).length;
-        const internationalCustomer = customers.filter(c => c.customerType === 3).length;
-        const internationalDealer = customers.filter(c => c.customerType === 4).length;
-        const retail = customers.filter(c => c.customerType === 100).length;
-        return { total, registered, candidates, wholesale, dealer, consignmentDealer, internationalCustomer, internationalDealer, retail };
-    }, [customers]);
+    const [viewLoading, setViewLoading] = useState(false);
+    const [customerDetail, setCustomerDetail] = useState<CustomerDetail | null>(null);
 
-    // --- Veri Çekme ---
+
+    // YENİ: SignalR Integration
+    useEffect(() => {
+        const hubUrl = API_BASE_URL
+            ? `${API_BASE_URL}/hubs/notifications`
+            : "/hubs/notifications";
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl(hubUrl, {
+                withCredentials: true,
+                skipNegotiation: true,
+                transport: signalR.HttpTransportType.WebSockets
+            })
+            .withAutomaticReconnect()
+            .build();
+
+        connection.start()
+            .then(() => console.log("SignalR Connected"))
+            .catch(err => console.error("SignalR Connection Error: ", err));
+
+        connection.on("CustomerSynced", (customerId: string, currAccCode: string) => {
+            setCustomers(prev => prev.map(c =>
+                c.id === customerId
+                    ? { ...c, currAccCode, isSyncedWithNebim: true, lastNebimSyncError: undefined }
+                    : c
+            ));
+            setSnackbar({ open: true, message: `Müşteri başarıyla Nebim'e aktarıldı (Kod: ${currAccCode})`, severity: 'success' });
+        });
+
+        connection.on("CustomerSyncFailed", (customerId: string, errorMsg: string) => {
+            setCustomers(prev => prev.map(c =>
+                c.id === customerId
+                    ? { ...c, lastNebimSyncError: errorMsg }
+                    : c
+            ));
+            setSnackbar({ open: true, message: `Nebim aktarım hatası: ${errorMsg}`, severity: 'error' });
+        });
+
+        return () => {
+            connection.stop();
+        };
+    }, []);
+
     // --- Veri Çekme ---
     // --- SERVER SIDE STATE ---
     const [totalCount, setTotalCount] = useState(0);
@@ -129,6 +199,7 @@ export default function CustomersPage() {
     // Veri Yükleme
     useEffect(() => {
         fetchCustomers();
+        // fetchStats();
     }, [page, rowsPerPage, debouncedSearchTerm, customerTypeFilter, statusFilter, sortField, sortOrder]);
 
     const fetchCustomers = async () => {
@@ -139,7 +210,9 @@ export default function CustomersPage() {
                 skip: (page - 1) * rowsPerPage,
                 take: rowsPerPage,
                 customerType: customerTypeFilter === 'all' ? undefined : customerTypeFilter,
-                isProspect: statusFilter === 'all' ? undefined : (statusFilter === 'candidate' ? true : false)
+                isProspect: statusFilter === 'all' ? undefined : (statusFilter === 'candidate' ? true : false),
+                sortField,
+                sortOrder
             };
 
             // Always use Hybrid Search to get both Local and Nebim customers
@@ -147,9 +220,6 @@ export default function CustomersPage() {
                 params.search = debouncedSearchTerm;
             }
 
-            // Note: The hybrid endpoint should handle empty search by returning paginated local customers + potentially remote if applicable/feasible
-            // or just local if no search term is provided, depending on backend implementation.
-            // But user requested "show all", so we hit the hybrid endpoint.
             const response = await api.get('/api/CustomerSearch/hybrid', { params });
 
             setCustomers(response.data.customers || []);
@@ -180,10 +250,28 @@ export default function CustomersPage() {
             setSnackbar({ open: true, message: 'Müşteri silindi.', severity: 'success' });
         } catch (err) { setError('Silme hatası oluştu.'); }
     };
+
     const handleConvertSuccess = () => {
         setConvertModalOpen(false); setProspectToConvert(null);
         fetchCustomers();
         setSnackbar({ open: true, message: 'Dönüştürme talebi iletildi.', severity: 'success' });
+    };
+
+    const handleViewCustomer = async (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setCustomerDetail(null); // Reset previous detail
+        setViewModalOpen(true);
+        setViewLoading(true);
+        try {
+            const response = await api.get(`/api/customers/${customer.id}`);
+            setCustomerDetail(response.data);
+        } catch (error) {
+            console.error("Detay yüklenemedi", error);
+            // Fallback to basic info if fail
+            setCustomerDetail({ ...customer } as CustomerDetail);
+        } finally {
+            setViewLoading(false);
+        }
     };
 
     if (loading) return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '400px' }}><CircularProgress /></Box>;
@@ -194,10 +282,11 @@ export default function CustomersPage() {
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, mb: 3, gap: 2 }}>
                 <Box>
                     <Typography variant="h4" component="h1" fontWeight="bold">Müşteri Yönetimi</Typography>
-                    <Typography variant="body2" color="text.secondary">Toplam {totalCount} müşteri • {stats.registered} kayıtlı • {stats.candidates} aday (Bu Sayfa)</Typography>
+
                 </Box>
                 <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' } }}>
-                    <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchCustomers} sx={{ display: { xs: 'none', sm: 'flex' } }}>Yenile</Button>
+                    {/* <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchCustomers} sx={{ display: { xs: 'none', sm: 'flex' } }}>Yenile</Button> */}
+                    <Button variant="outlined" startIcon={<AddIcon />} onClick={() => navigate('/customers/prospects/create')} sx={{ display: { xs: 'none', sm: 'flex' } }}>Müşteri Adayı</Button>
                     <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/customers/create')} sx={{ display: { xs: 'none', sm: 'flex' } }}>Yeni Müşteri</Button>
                     <Button variant="outlined" startIcon={<PrintIcon />} onClick={() => printTable('Müşteri Listesi', customers, getCustomerColumns())} sx={{ display: { xs: 'flex', sm: 'none' }, width: '100%' }}>Yazdır</Button>
                     <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ border: 1, borderColor: 'divider', display: { xs: 'none', sm: 'flex' } }}><MoreIcon /></IconButton>
@@ -213,7 +302,7 @@ export default function CustomersPage() {
                                     getEmail(c.communications),
                                     getPhone(c.communications),
                                     getStatusName(c),
-                                    c.createdAt ? new Date(c.createdAt).toLocaleDateString('tr-TR') : '-'
+                                    c.createdAt ? formatDateTimeShort(c.createdAt) : '-'
                                 ],
                                 'customers.csv'
                             );
@@ -230,28 +319,6 @@ export default function CustomersPage() {
                     </Menu>
                 </Stack>
             </Box>
-
-            {/* --- İSTATİSTİK KARTLARI (GERİ GELDİ) --- */}
-            <Grid container spacing={2} sx={{ mb: 3, display: { xs: 'none', md: 'flex' } }}>
-                {[
-                    { label: 'Toptan', count: stats.wholesale, color: 'primary.main' },
-                    { label: 'Bayi', count: stats.dealer, color: 'secondary.main' },
-                    { label: 'Konsinye', count: stats.consignmentDealer, color: 'warning.main' },
-                    { label: 'Yurt Dışı', count: stats.internationalCustomer + stats.internationalDealer, color: 'info.main' },
-                    { label: 'Perakende', count: stats.retail, color: 'success.main' },
-                    { label: 'Aday', count: stats.candidates, color: 'error.main' }
-                ].map((stat, i) => (
-                    // Responsive Grid Ayarı: Mobilde 6 (yan yana 2), Tablette 4 (yan yana 3), PC'de 2 (yan yana 6)
-                    <Grid item xs={6} sm={4} md={2} key={i}>
-                        <Card>
-                            <CardContent sx={{ textAlign: 'center', py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                                <Typography variant="h5" sx={{ color: stat.color, fontWeight: 'bold' }}>{stat.count}</Typography>
-                                <Typography variant="caption" color="text.secondary">{stat.label}</Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                ))}
-            </Grid>
 
             {/* --- FİLTRELER --- */}
             <Paper sx={{ p: 2, mb: 3 }}>
@@ -308,7 +375,7 @@ export default function CustomersPage() {
                 {/* Sonuç Özeti ve Satır Sayısı Seçimi (Geri Geldi) */}
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
                     <Typography variant="body2" color="text.secondary">
-                        {totalCount} kayıt
+
                     </Typography>
                     <FormControl size="small" sx={{ minWidth: 100 }}>
                         <Select value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
@@ -333,7 +400,7 @@ export default function CustomersPage() {
                                     <CardContent sx={{ pb: 1 }}>
                                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                                             <Chip label={customer.currAccCode || 'Aday'} size="small" color={customer.currAccCode ? 'success' : 'warning'} />
-                                            <IconButton size="small" onClick={() => { setSelectedCustomer(customer); setViewModalOpen(true); }}><ViewIcon fontSize="small" /></IconButton>
+                                            <IconButton size="small" onClick={() => handleViewCustomer(customer)}><ViewIcon fontSize="small" /></IconButton>
                                         </Box>
                                         <Typography variant="subtitle1" fontWeight="bold">{getFullName(customer)}</Typography>
                                         <Typography variant="caption" color="text.secondary">{getCustomerTypeName(customer.customerType)}</Typography>
@@ -375,20 +442,28 @@ export default function CustomersPage() {
                                             </TableCell>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight="medium">{getFullName(customer)}</Typography>
-                                                <Typography variant="caption" color="text.secondary">{new Date(customer.createdAt!).toLocaleDateString('tr-TR')}</Typography>
+                                                <Typography variant="caption" color="text.secondary">{formatDateTimeShort(customer.createdAt!)}</Typography>
                                             </TableCell>
                                             <TableCell>{customer.currAccCode || <Chip label="Aday" size="small" color="warning" />}</TableCell>
                                             <TableCell><Chip label={getCustomerTypeName(customer.customerType)} size="small" variant="outlined" /></TableCell>
                                             <TableCell>
-                                                <Typography variant="caption" display="block">{getEmail(customer.communications)}</Typography>
                                                 <Typography variant="caption" display="block">{getPhone(customer.communications)}</Typography>
                                             </TableCell>
-                                            <TableCell><Chip label={getStatusName(customer)} color={getStatusColor(customer) as any} size="small" /></TableCell>
+                                            <TableCell>
+                                                <Tooltip title={customer.lastNebimSyncError || ""}>
+                                                    <Chip
+                                                        label={getStatusName(customer)}
+                                                        color={getStatusColor(customer) as any}
+                                                        size="small"
+                                                        icon={!customer.currAccCode && !customer.lastNebimSyncError && !customer.prospectCode ? <CircularProgress size={16} color="inherit" /> : undefined}
+                                                    />
+                                                </Tooltip>
+                                            </TableCell>
                                             <TableCell align="right">
                                                 <Tooltip title="Dönüştür">
                                                     <span><IconButton size="small" disabled={!!customer.currAccCode} onClick={() => { setProspectToConvert(customer); setConvertModalOpen(true); }}><Business fontSize="small" /></IconButton></span>
                                                 </Tooltip>
-                                                <IconButton size="small" onClick={() => { setSelectedCustomer(customer); setViewModalOpen(true); }}><ViewIcon fontSize="small" /></IconButton>
+                                                <IconButton size="small" onClick={() => handleViewCustomer(customer)}><ViewIcon fontSize="small" /></IconButton>
                                                 <IconButton size="small" onClick={() => navigate(`/customers/edit/${customer.id}`)}><EditIcon fontSize="small" /></IconButton>
                                                 <IconButton size="small" color="error" disabled={!!customer.currAccCode} onClick={() => { setCustomerToDelete(customer); setDeleteDialogOpen(true); }}><DeleteIcon fontSize="small" /></IconButton>
                                             </TableCell>
@@ -417,20 +492,82 @@ export default function CustomersPage() {
                 </DialogActions>
             </Dialog>
 
-            {/* Detay Görme Modalı (Aynı kalacak) */}
-            <Dialog open={viewModalOpen} onClose={() => setViewModalOpen(false)} maxWidth="sm" fullWidth>
+            {/* Detay Görme Modalı */}
+            <Dialog open={viewModalOpen} onClose={() => setViewModalOpen(false)} maxWidth="md" fullWidth>
                 <DialogTitle>Müşteri Detayı</DialogTitle>
                 <DialogContent dividers>
-                    {selectedCustomer && (
-                        <List dense>
-                            <ListItem><ListItemText primary="Ad/Unvan" secondary={getFullName(selectedCustomer)} /></ListItem>
-                            <ListItem><ListItemText primary="Kod" secondary={selectedCustomer.currAccCode || 'Yok'} /></ListItem>
-                            <ListItem><ListItemText primary="Tip" secondary={getCustomerTypeName(selectedCustomer.customerType)} /></ListItem>
-                            <Divider sx={{ my: 1 }} />
-                            <ListItem><ListItemText primary="Email" secondary={getEmail(selectedCustomer.communications)} /></ListItem>
-                            <ListItem><ListItemText primary="Telefon" secondary={getPhone(selectedCustomer.communications)} /></ListItem>
-                        </List>
-                    )}
+                    {viewLoading ? (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
+                    ) : (customerDetail ? (
+                        <Box>
+                            <Grid container spacing={2}>
+                                <Grid item xs={12} md={6}>
+                                    <Typography variant="h6" gutterBottom color="primary">Temel Bilgiler</Typography>
+                                    <List dense>
+                                        <ListItem><ListItemText primary="Ad/Unvan" secondary={getFullName(customerDetail)} /></ListItem>
+                                        <ListItem><ListItemText primary="Kod" secondary={customerDetail.currAccCode || 'Yok (Aday)'} /></ListItem>
+                                        <ListItem><ListItemText primary="Tip" secondary={getCustomerTypeName(customerDetail.customerType)} /></ListItem>
+                                        <ListItem><ListItemText primary="Durum" secondary={getStatusName(customerDetail)} /></ListItem>
+                                        <ListItem><ListItemText primary="Oluşturulma" secondary={customerDetail.createdAt ? formatDateTimeShort(customerDetail.createdAt) : '-'} /></ListItem>
+                                    </List>
+                                </Grid>
+                                <Grid item xs={12} md={6}>
+                                    <Typography variant="h6" gutterBottom color="primary">Finansal & Resmi</Typography>
+                                    <List dense>
+                                        {customerDetail.customerType === 100 ? (
+                                            <ListItem><ListItemText primary="TCKN" secondary={customerDetail.identityNum || '-'} /></ListItem>
+                                        ) : (
+                                            <>
+                                                <ListItem><ListItemText primary="Vergi Dairesi" secondary={customerDetail.taxOffice || '-'} /></ListItem>
+                                                <ListItem><ListItemText primary="Vergi No" secondary={customerDetail.taxNumber || '-'} /></ListItem>
+                                                <ListItem><ListItemText primary="Mersis No" secondary={customerDetail.mersisNum || '-'} /></ListItem>
+                                            </>
+                                        )}
+                                        <ListItem><ListItemText primary="Kredi Limiti" secondary={`${customerDetail.creditLimit || 0} ₺`} /></ListItem>
+                                    </List>
+                                </Grid>
+
+                                <Grid item xs={12}>
+                                    <Divider sx={{ my: 1 }} />
+                                    <Typography variant="h6" gutterBottom color="primary" sx={{ mt: 1 }}>İletişim</Typography>
+                                    {customerDetail.communications && customerDetail.communications.length > 0 ? (
+                                        <Grid container spacing={1}>
+                                            {customerDetail.communications.map((c, i) => (
+                                                <Grid item xs={12} sm={6} key={i}>
+                                                    <Paper variant="outlined" sx={{ p: 1 }}>
+                                                        <Typography variant="caption" color="text.secondary">
+                                                            {['', 'Telefon', 'Fax', 'E-Posta', 'Ev Tel', 'İş Tel', 'İş Cep', 'Cep'][c.communicationType] || 'Diğer'}
+                                                        </Typography>
+                                                        <Typography variant="body2">{c.commAddress}</Typography>
+                                                    </Paper>
+                                                </Grid>
+                                            ))}
+                                        </Grid>
+                                    ) : <Typography variant="body2" color="text.secondary">İletişim bilgisi yok.</Typography>}
+                                </Grid>
+
+                                <Grid item xs={12}>
+                                    <Divider sx={{ my: 1 }} />
+                                    <Typography variant="h6" gutterBottom color="primary" sx={{ mt: 1 }}>Adresler</Typography>
+                                    {customerDetail.addresses && customerDetail.addresses.length > 0 ? (
+                                        <Grid container spacing={1}>
+                                            {customerDetail.addresses.map((a, i) => (
+                                                <Grid item xs={12} key={i}>
+                                                    <Paper variant="outlined" sx={{ p: 1 }}>
+                                                        <Typography variant="subtitle2">
+                                                            {{ '1': 'Fatura Adresi', '2': 'Şube Adresi', '3': 'Merkez Ofis' }[a.addressTypeCode || ''] || 'Adres'}
+                                                            {a.cityCode && ` - ${a.cityCode}`}
+                                                        </Typography>
+                                                        <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{a.address}</Typography>
+                                                    </Paper>
+                                                </Grid>
+                                            ))}
+                                        </Grid>
+                                    ) : <Typography variant="body2" color="text.secondary">Adres bilgisi yok.</Typography>}
+                                </Grid>
+                            </Grid>
+                        </Box>
+                    ) : <Typography>Veri yüklenemedi.</Typography>)}
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setViewModalOpen(false)}>Kapat</Button>

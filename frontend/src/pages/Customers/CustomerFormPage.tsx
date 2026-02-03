@@ -26,6 +26,7 @@ const CustomerType = {
     KonsinyeBayi: 2,
     YurtDisiMusteri: 3,
     YurtDisiBayi: 4,
+    PerakendeMusteri: 100,
 } as const;
 
 const CommunicationType = {
@@ -42,11 +43,12 @@ const CustomerTypeLabels = {
     [CustomerType.KonsinyeBayi]: 'Konsinye Bayi',
     [CustomerType.YurtDisiMusteri]: 'Yurt Dışı Müşteri',
     [CustomerType.YurtDisiBayi]: 'Yurt Dışı Bayi',
+    [CustomerType.PerakendeMusteri]: 'Perakende Müşteri',
 } as const;
 
 const AddressTypeLabels = {
-    [AddressType.EvAdresi]: 'Ev Adresi',
-    [AddressType.IsAdresi]: 'İş Adresi',
+    [AddressType.EvAdresi]: 'Fatura Adresi',
+    [AddressType.IsAdresi]: 'Şube Adresi',
     [AddressType.MerkezOfis]: 'Merkez Ofis',
 } as const;
 
@@ -95,7 +97,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
     const theme = useTheme();
     // Mobilde miyiz kontrolü
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    
+
     const isEditMode = Boolean(id);
 
     const initialForm: CustomerFormData = {
@@ -143,7 +145,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                 const customer = response.data;
                 setFormData({
                     currAccDescription: customer.currAccDescription || '',
-                    customerType: customer.customerType || CustomerType.ToptanMusteri,
+                    customerType: (typeof customer.customerType === 'string' ? CustomerType[customer.customerType as keyof typeof CustomerType] : customer.customerType) ?? CustomerType.ToptanMusteri,
                     firstName: customer.firstName || '',
                     lastName: customer.lastName || '',
                     identityNum: customer.identityNum || '',
@@ -152,7 +154,10 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                     mersisNum: customer.mersisNum || '',
                     creditLimit: customer.creditLimit || 0,
                     isProspect: customer.isProspect || false,
-                    communications: customer.communications?.length > 0 ? customer.communications : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
+                    communications: customer.communications?.length > 0 ? customer.communications.map((c: any) => ({
+                        ...c,
+                        communicationType: (typeof c.communicationType === 'string' ? CommunicationType[c.communicationType as keyof typeof CommunicationType] : c.communicationType) ?? CommunicationType.EPosta
+                    })) : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
                     addresses: customer.addresses?.length > 0 ? customer.addresses : [{ address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '' }],
                 });
             } catch (err: any) {
@@ -213,7 +218,14 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
     };
 
     const validateForm = () => {
-        if (!formData.currAccDescription.trim()) { setError('Firma unvanı zorunludur.'); return false; }
+        if (formData.customerType !== CustomerType.PerakendeMusteri && !formData.currAccDescription.trim()) {
+            setError('Firma unvanı zorunludur.');
+            return false;
+        }
+        if (formData.customerType === CustomerType.PerakendeMusteri) {
+            if (!formData.firstName.trim()) { setError('Ad zorunludur.'); return false; }
+            if (!formData.lastName.trim()) { setError('Soyad zorunludur.'); return false; }
+        }
         const hasValidCommunication = formData.communications.some(c => c.commAddress.trim());
         if (!hasValidCommunication) { setError('En az bir iletişim bilgisi girilmelidir.'); return false; }
         const hasValidAddress = formData.addresses.some(a => a.address.trim());
@@ -233,7 +245,12 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                 addresses: formData.addresses.filter(addr => addr.address.trim()).map(addr => ({ ...addr, address: addr.address.trim() })),
                 communications: formData.communications.filter(comm => comm.commAddress.trim()).map(comm => ({ ...comm, commAddress: comm.commAddress.trim() })),
             };
-            
+
+            // Perakende Müşteri için Unvan oluştur (Backend de yapıyor ama garanti olsun)
+            if (payload.customerType === CustomerType.PerakendeMusteri) {
+                payload.currAccDescription = `${payload.firstName} ${payload.lastName}`.trim();
+            }
+
             let createdCustomerId: string | null = null;
             if (isEditMode && id) {
                 await api.post(`/api/customers/update/${id}`, { id, ...payload });
@@ -294,20 +311,46 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                             label="Müşteri Tipi"
                                             onChange={handleSelectChange}
                                         >
-                                            {Object.entries(CustomerTypeLabels).map(([value, label]) => (
-                                                <MenuItem key={value} value={Number(value)}>{label}</MenuItem>
-                                            ))}
+                                            {Object.entries(CustomerTypeLabels)
+                                                .filter(([value]) => Number(value) !== CustomerType.PerakendeMusteri) // YORUMA ALINDI: .filter(([value]) => true)
+                                                .map(([value, label]) => (
+                                                    <MenuItem key={value} value={Number(value)}>{label}</MenuItem>
+                                                ))}
                                         </Select>
                                     </FormControl>
 
-                                    <TextField
-                                        name="currAccDescription"
-                                        label="Firma Unvanı"
-                                        value={formData.currAccDescription}
-                                        onChange={handleInputChange}
-                                        fullWidth required
-                                        multiline maxRows={2}
-                                    />
+
+                                    {formData.customerType === CustomerType.PerakendeMusteri ? (
+                                        <Grid container spacing={2}>
+                                            <Grid item xs={6}>
+                                                <TextField
+                                                    name="firstName"
+                                                    label="Ad"
+                                                    value={formData.firstName}
+                                                    onChange={handleInputChange}
+                                                    fullWidth required
+                                                />
+                                            </Grid>
+                                            <Grid item xs={6}>
+                                                <TextField
+                                                    name="lastName"
+                                                    label="Soyad"
+                                                    value={formData.lastName}
+                                                    onChange={handleInputChange}
+                                                    fullWidth required
+                                                />
+                                            </Grid>
+                                        </Grid>
+                                    ) : (
+                                        <TextField
+                                            name="currAccDescription"
+                                            label="Firma Unvanı"
+                                            value={formData.currAccDescription}
+                                            onChange={handleInputChange}
+                                            fullWidth required
+                                            multiline maxRows={2}
+                                        />
+                                    )}
 
                                     {!isProspect && (
                                         <>
@@ -318,7 +361,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                                 disabled={loading}
                                             />
                                             <Grid container spacing={2}>
-                                                <Grid item xs={6}>
+                                                <Grid item xs={5}>
                                                     <TextField
                                                         name="taxNumber" label="Vergi No"
                                                         value={formData.taxNumber} onChange={handleInputChange}
@@ -454,9 +497,9 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                                 </Grid>
                                                 {formData.addresses.length > 1 && (
                                                     <Grid item xs={12} sx={{ textAlign: 'right' }}>
-                                                        <Button 
-                                                            startIcon={<RemoveCircleOutlineIcon />} 
-                                                            onClick={() => handleRemoveAddress(index)} 
+                                                        <Button
+                                                            startIcon={<RemoveCircleOutlineIcon />}
+                                                            onClick={() => handleRemoveAddress(index)}
                                                             color="error" size="small"
                                                         >
                                                             Adresi Sil
@@ -483,7 +526,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                         </Paper>
                     </Grid>
                 </Grid>
-            </Box>
-        </Container>
+            </Box >
+        </Container >
     );
 }

@@ -53,7 +53,7 @@ public class UsersController : ControllerBase
             Email = dto.Email,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow.AddHours(3)
         };
 
         // Rolleri Ata
@@ -76,7 +76,7 @@ public class UsersController : ControllerBase
     }
 
     // 3. Kullanıcı Rollerini Güncelle
-    [HttpPut("{id}/roles")]
+    [HttpPost("update/{id}/roles")]
     public async Task<IActionResult> UpdateUserRoles(Guid id, [FromBody] List<string> roleNames)
     {
         var user = await _context.Users
@@ -100,7 +100,7 @@ public class UsersController : ControllerBase
         return Ok(new { Message = "Roller güncellendi." });
     }
     // 4. Kullanıcı Güncelle (Admin yetkisiyle)
-    [HttpPut("{id}")]
+    [HttpPost("update/{id}")]
     public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateUserRequestDto dto)
     {
         var user = await _context.Users

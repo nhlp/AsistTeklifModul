@@ -79,7 +79,7 @@ public class AuthController : ControllerBase
         }
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-        var newUser = new User { Email = dto.Email, PasswordHash = passwordHash, UserName = dto.UserName, IsActive = true, CreatedAt = DateTime.UtcNow };
+        var newUser = new User { Email = dto.Email, PasswordHash = passwordHash, UserName = dto.UserName, IsActive = true, CreatedAt = DateTime.UtcNow.AddHours(3) };
 
         await _context.Users.AddAsync(newUser);
         await _context.SaveChangesAsync();

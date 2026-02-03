@@ -48,7 +48,9 @@ public class CustomerSearchController : ControllerBase
         [FromQuery] bool? isProspect = null,
         [FromQuery] CustomerTypeCode? customerType = null,
         [FromQuery] int skip = 0,
-        [FromQuery] int take = 50)
+        [FromQuery] int take = 50,
+        [FromQuery] string sortField = "date",
+        [FromQuery] string sortOrder = "desc")
     {
         // 1. Validasyon - Boş arama varsa tüm yerel müşterileri getir (Nebim hariç)
         var term = search?.ToLower().Trim() ?? "";
@@ -81,10 +83,18 @@ public class CustomerSearchController : ControllerBase
 
         var localTotalCount = await localQuery.CountAsync();
 
+        // SORTING LOGIC
+        localQuery = sortField switch
+        {
+            "name" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CurrAccDescription) : localQuery.OrderByDescending(c => c.CurrAccDescription),
+            "type" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CustomerType) : localQuery.OrderByDescending(c => c.CustomerType),
+            "status" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CurrAccCode) : localQuery.OrderByDescending(c => c.CurrAccCode),
+            _ => sortOrder == "asc" ? localQuery.OrderBy(c => c.CreatedAt) : localQuery.OrderByDescending(c => c.CreatedAt) // Default: Newest first
+        };
+
         try
         {
             var localResults = await localQuery
-                .OrderBy(c => c.CurrAccDescription)
                 .Skip(skip)
                 .Take(take)
                 .Select(c => new CustomerDto(
@@ -98,6 +108,8 @@ public class CustomerSearchController : ControllerBase
                     c.Email,
                     c.IsProspect,
                     c.CreatedAt,
+                    c.IsSyncedWithNebim, // YENİ
+                    c.LastNebimSyncError, // YENİ
                     c.Communications.Select(comm => new CustomerCommunicationDto(
                         comm.CommAddress ?? "",
                         comm.CommunicationType
@@ -150,7 +162,9 @@ public class CustomerSearchController : ControllerBase
                                  null,
                                  nebimC.Email,
                                  false,
-                                 DateTime.UtcNow,
+                                 DateTime.UtcNow.AddHours(3),
+                                 true, // IsSyncedWithNebim (Nebimden geldiği için evet)
+                                 null, // LastNebimSyncError
                                  new List<CustomerCommunicationDto> {
                                      new CustomerCommunicationDto(nebimC.Email ?? "", (CommunicationTypeCode)3), // 3 = Email
                                      new CustomerCommunicationDto(nebimC.Phone ?? "", (CommunicationTypeCode)1)  // 1 = Phone (İş/Gsm)

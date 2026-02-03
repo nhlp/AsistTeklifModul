@@ -37,6 +37,8 @@ public record CustomerDetailDto(
     bool IsProspect, // YENİ
     DateTime CreatedAt, // YENİ
     DateTime? UpdatedAt, // YENİ
+    bool IsSyncedWithNebim, // YENİ - SignalR için
+    string? LastNebimSyncError, // YENİ - Hata gösterimi için
     List<CustomerCommunicationDto> Communications,
     List<CustomerAddressDto> Addresses
 );
@@ -53,6 +55,8 @@ public record CustomerDto(
     string? Email,
     bool IsProspect, // YENİ
     DateTime CreatedAt, // YENİ
+    bool IsSyncedWithNebim, // YENİ - SignalR için
+    string? LastNebimSyncError, // YENİ - Hata gösterimi için
     List<CustomerCommunicationDto> Communications
 );
 

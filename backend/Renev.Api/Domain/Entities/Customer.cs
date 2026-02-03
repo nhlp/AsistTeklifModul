@@ -33,6 +33,7 @@ public class Customer
     public string? MersisNum { get; set; } 
 
     public decimal CreditLimit { get; set; } = 0;
+    public decimal Balance { get; set; } = 0; // Güncel Bakiye/Risk (Nebim'den)
 
     // YENİ: Müşteri tipini Nebim'deki gibi tutacağız.
     public CustomerTypeCode CustomerType { get; set; } 

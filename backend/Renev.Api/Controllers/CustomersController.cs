@@ -39,7 +39,9 @@ public class CustomersController : ControllerBase
         [FromQuery] bool? isProspect = null,
         [FromQuery] CustomerTypeCode? customerType = null,
         [FromQuery] int skip = 0,
-        [FromQuery] int take = 50)
+        [FromQuery] int take = 50,
+        [FromQuery] string sortField = "date",
+        [FromQuery] string sortOrder = "desc")
     {
         try
         {
@@ -75,8 +77,15 @@ public class CustomersController : ControllerBase
             var totalCount = await query.CountAsync();
 
             // Sayfalama ve sıralama
+            query = sortField switch
+            {
+                "name" => sortOrder == "asc" ? query.OrderBy(c => c.CurrAccDescription) : query.OrderByDescending(c => c.CurrAccDescription),
+                "type" => sortOrder == "asc" ? query.OrderBy(c => c.CustomerType) : query.OrderByDescending(c => c.CustomerType),
+                "status" => sortOrder == "asc" ? query.OrderBy(c => c.CurrAccCode) : query.OrderByDescending(c => c.CurrAccCode),
+                _ => sortOrder == "asc" ? query.OrderBy(c => c.CreatedAt) : query.OrderByDescending(c => c.CreatedAt) // Default date desc
+            };
+
             var customers = await query
-                .OrderBy(c => c.CurrAccDescription) // veya .OrderByDescending(c => c.CreatedAt)
                 .Skip(skip)
                 .Take(take)
                 .Select(c => new CustomerDto(
@@ -90,6 +99,8 @@ public class CustomersController : ControllerBase
                     c.Email,
                     c.IsProspect,
                     c.CreatedAt,
+                    c.IsSyncedWithNebim, // YENİ
+                    c.LastNebimSyncError, // YENİ
                     c.Communications.Select(comm => new CustomerCommunicationDto(
                         comm.CommAddress,
                         comm.CommunicationType
@@ -105,6 +116,39 @@ public class CustomersController : ControllerBase
             return StatusCode(500, new { message = "Müşteri listesi alınamadı." });
         }
     }
+    
+    /*
+    [HttpGet("stats")]
+    public async Task<ActionResult> GetCustomerStats()
+    {
+        try
+        {
+            var stats = await _context.Customers
+                .Where(c => !c.IsDeleted)
+                .GroupBy(c => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Registered = g.Count(c => c.CurrAccCode != null),
+                    Candidates = g.Count(c => c.IsProspect),
+                    Wholesale = g.Count(c => c.CustomerType == CustomerTypeCode.ToptanMusteri),
+                    Dealer = g.Count(c => c.CustomerType == CustomerTypeCode.Bayi),
+                    ConsignmentDealer = g.Count(c => c.CustomerType == CustomerTypeCode.KonsinyeBayi),
+                    InternationalCustomer = g.Count(c => c.CustomerType == CustomerTypeCode.YurtDisiMusteri),
+                    InternationalDealer = g.Count(c => c.CustomerType == CustomerTypeCode.YurtDisiBayi),
+                    Retail = g.Count(c => c.CustomerType == CustomerTypeCode.PerakendeMusteri)
+                })
+                .FirstOrDefaultAsync();
+
+            return Ok(stats ?? new { Total = 0, Registered = 0, Candidates = 0, Wholesale = 0, Dealer = 0, ConsignmentDealer = 0, InternationalCustomer = 0, InternationalDealer = 0, Retail = 0 });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting customer stats");
+            return StatusCode(500, new { message = "İstatistikler alınamadı." });
+        }
+    }
+    */
 
 
     [HttpGet("{id:guid}")]
@@ -138,6 +182,8 @@ public class CustomersController : ControllerBase
             customer.IsProspect,
             customer.CreatedAt,
             customer.UpdatedAt,
+            customer.IsSyncedWithNebim, // YENİ
+            customer.LastNebimSyncError, // YENİ
             customer.Communications.Select(comm => new CustomerCommunicationDto(
                 comm.CommAddress,
                 comm.CommunicationType
@@ -233,6 +279,8 @@ public class CustomersController : ControllerBase
                 customer.Email,
                 customer.IsProspect,
                 customer.CreatedAt,
+                customer.IsSyncedWithNebim, // YENİ
+                customer.LastNebimSyncError, // YENİ
                 customer.Communications.Select(comm => new CustomerCommunicationDto(
                     comm.CommAddress,
                     comm.CommunicationType
@@ -282,7 +330,7 @@ public class CustomersController : ControllerBase
             customerInDb.TaxNumber = dto.TaxNumber?.Trim();
             customerInDb.MersisNum = dto.MersisNum?.Trim();
             customerInDb.CreditLimit = dto.CreditLimit;
-            customerInDb.UpdatedAt = DateTime.UtcNow;
+            customerInDb.UpdatedAt = DateTime.UtcNow.AddHours(3);
             customerInDb.IsProspect = dto.IsProspect; // YENİ
 
             customerInDb.Email = dto.Communications
@@ -377,7 +425,7 @@ public class CustomersController : ControllerBase
 
             // Soft delete
             customer.IsDeleted = true;
-            customer.DeletedAt = DateTime.UtcNow;
+            customer.DeletedAt = DateTime.UtcNow.AddHours(3);
             customer.DeletedBy = userId;
 
             await _context.SaveChangesAsync();
