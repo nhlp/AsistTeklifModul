@@ -46,6 +46,7 @@ import {
   contractApi,
 } from '../../../api/contractApi';
 import api from '../../../api/apiClient';
+import { toLocalISOString } from '../../../utils/dateUtils';
 
 
 // Mock data için tip tanımları
@@ -198,7 +199,8 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
   // Genel Form Alanları
   const [officeCode, setOfficeCode] = useState('M');
   const [documentNumber, setDocumentNumber] = useState('');
-  const [paidAmount, setPaidAmount] = useState<number>(0);
+  // paidAmount state'ini string yapıyoruz ki "12." veya "12," gibi ara değerleri tutabilelim
+  const [paidAmount, setPaidAmount] = useState<string>('');
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(PaymentMethodType.Cash);
 
@@ -359,10 +361,11 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
       // Ancak paidAmount number olduğu için:
 
       // Eğer kalan tutar 0'dan büyükse ayarla, değilse 0 kalmasına izin ver (ve arayüzde boş göstereceğiz)
+      // Eğer kalan tutar 0'dan büyükse ayarla, değilse boş bırak
       if (contract.remainingAmount > 0) {
-        setPaidAmount(contract.remainingAmount);
+        setPaidAmount(contract.remainingAmount.toString());
       } else {
-        setPaidAmount(0); // Arka plan değeri 0 kalsın
+        setPaidAmount('');
       }
       generateDocumentNumber();
       // Varsayılan değerler
@@ -574,10 +577,10 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
         return basePayload;
     }
   };
-  const getCleanPaidAmount = (amount: number) => {
-    // Eğer paidAmount state'i 0 ise (yani kullanıcı sildi veya hiç girilmediyse), 
-    // arka planda 0 olarak kabul et.
-    return amount > 0 ? amount : 0;
+  const getCleanPaidAmount = (amountStr: string) => {
+    if (!amountStr) return 0;
+    const val = parseFloat(amountStr.replace(',', '.'));
+    return isNaN(val) ? 0 : val;
   };
 
   // Bu, API'a, hesaplamalara ve validasyona gidecek olan asıl değerdir.
@@ -598,7 +601,11 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
 
       // Temel alanları ekle
       formData.append('PaymentDocumentNumber', documentNumber.trim());
-      formData.append('PaidAmount', actualPaidAmount.toString());
+      // Backend (TR locale) virgül separator bekliyor olabilir.
+      // actualPaidAmount (number) -> string convert ederken ',' kullanarak gönderiyoruz.
+      // Eğer toLocaleString işe yaramazsa, replace('.', ',') garantidir.
+      const formattedAmount = actualPaidAmount.toString().replace('.', ',');
+      formData.append('PaidAmount', formattedAmount);
       formData.append('PaymentMethod', paymentMethod.toString());
 
       if (notes) {
@@ -606,7 +613,7 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
       }
       // C# DTO'da null olabilir DateTime'lar için kontrol
       const paymentDate = new Date();
-      formData.append('PaymentDate', paymentDate.toISOString());
+      formData.append('PaymentDate', toLocalISOString(paymentDate));
 
       // Ödeme tipine göre özel alanları ekle (PascalCase)
       switch (paymentMethod) {
@@ -1142,7 +1149,7 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
     }
   };
 
-  const newRemainingAmount = contract.remainingAmount - paidAmount;
+  const newRemainingAmount = contract.remainingAmount - actualPaidAmount;
 
   // DOĞRUSU
   const theme = useTheme();
@@ -1316,15 +1323,17 @@ const PaymentDocumentModal: React.FC<PaymentDocumentModalProps> = ({
               <Grid item xs={12} sm={6}>
                 <TextField
                   label="Ödenen Tutar"
-                  type="number"
-                  value={paidAmount === 0 ? '' : paidAmount}
+                  type="text"
+                  inputMode="decimal"
+                  value={paidAmount}
                   onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === '') {
-                      setPaidAmount(0); // Input boşsa, state'i arka planda 0 olarak tut.
-                    } else {
-                      // Sayıya çevir ve state'e ayarla.
-                      setPaidAmount(parseFloat(value) || 0);
+                    const val = e.target.value;
+                    // Kullanıcı nokta girerse, virgül ile değiştir (TR standardı)
+                    // veya sadece virgül/nokta/rakam kontrolü yap
+                    const normalizedVal = val.replace('.', ',');
+
+                    if (/^\d*,?\d*$/.test(normalizedVal)) {
+                      setPaidAmount(normalizedVal);
                     }
                   }}
                   required

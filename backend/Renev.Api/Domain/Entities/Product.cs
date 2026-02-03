@@ -70,7 +70,9 @@ public class Product
 
     // Stok bilgisi (varchar olarak Nebim'den gelecek)
     [MaxLength(50)]
-    public string? SrbDepo { get; set; } // Depo stok miktarı
+    public string? SrbDepo { get; set; } // Depo stok miktarı (String görsel)
+    
+    public decimal StockQty { get; set; } = 0; // Sayısal stok
 
     public DateTime CreatedDate { get; set; }
     public DateTime? LastUpdatedDate { get; set; }

@@ -176,17 +176,17 @@ public class StoreOrdersController : ControllerBase
                 DiscountRate: 0,
                 IsDiscountPercentage: false,
                 Description: "Mağaza Siparişi (Mobil/Web)",
-                ContractId: null,
-                ContractNumber: null,
+                ContractId: input.ContractId,
+                ContractNumber: input.ContractNumber,
                 OrderLines: input.Lines.Select(l => new CreateOrderLineDto(
                     ItemCode: l.ItemCode,
                     ItemDescription: l.ItemDescription ?? "", 
-                    ColorCode: "", 
-                    ColorDescription: "", 
-                    ItemDim1Code: "", 
+                    ColorCode: l.ColorCode ?? "", 
+                    ColorDescription: l.ColorDescription ?? "", 
+                    ItemDim1Code: l.ItemDim1Code ?? "", 
                     ItemDim2Code: "", 
                     Barcode: l.Barcode,
-                    LotCode: "", 
+                    LotCode: l.LotCode ?? "", 
                     LotQty: 0, 
                     Qty: (decimal)l.Quantity,
                     UnitPrice: l.UnitPrice ?? 0, 
@@ -204,26 +204,20 @@ public class StoreOrdersController : ControllerBase
             // Local DB'ye kaydet (Status: Pending olacak)
             var localOrder = await _orderService.CreateOrderAsync(createOrderDto, userId);
 
-            // --- 4. NEBIM'E GÖNDERİM ---
-            // OrderService içindeki SyncOrderToNebimAsync metodunu kullanarak gönderebiliriz.
-            // Bu metod zaten Model 11 kontrolü yapıyor.
-            
-            // Önce durumu Approved yapalım ki Sync çalışsın (kural gereği)
-            await _orderService.ChangeOrderStatusAsync(new ChangeOrderStatusDto(localOrder.Id, Renev.Api.Domain.Enums.OrderStatus.Approved, null), userId);
+            // --- 4. NEBIM'E GÖNDERİM VE ONAY ---
+            // ChangeOrderStatusAsync(Approved) otomatik olarak sync işlemini tetikler (OrderService.cs:670).
+            var approvedOrder = await _orderService.ChangeOrderStatusAsync(new ChangeOrderStatusDto(localOrder.Id, Renev.Api.Domain.Enums.OrderStatus.Approved, null), userId);
 
-            // Şimdi Nebim'e gönder
-            var syncResult = await _orderService.SyncOrderToNebimAsync(localOrder.Id);
-
-            if (syncResult.Success)
+            if (approvedOrder.IsSyncedWithNebim)
             {
-                _logger.LogInformation("Nebim Store Order Created & Synced. DocNum: {DocNum}", syncResult.OrderNumber);
-                return Ok(new { message = "Sipariş başarıyla oluşturuldu ve Nebim'e gönderildi.", documentNumber = syncResult.OrderNumber });
+                _logger.LogInformation("Nebim Store Order Created & Synced. DocNum: {DocNum}", approvedOrder.OrderNumber);
+                return Ok(new { message = "Sipariş başarıyla oluşturuldu ve Nebim'e gönderildi.", documentNumber = approvedOrder.OrderNumber });
             }
             else
             {
-                _logger.LogError("Nebim Store Order Synced Failed: {Message}", syncResult.Message);
+                _logger.LogError("Nebim Store Order Synced Failed: {Message}", approvedOrder.LastNebimSyncError);
                 // Sipariş yerelde kaldı, kullanıcı listede "Hatalı" olarak görecek
-                return BadRequest(new { message = "Sipariş yerel veritabanına kaydedildi ancak Nebim'e gönderilemedi: " + syncResult.Message });
+                return BadRequest(new { message = "Sipariş yerel veritabanına kaydedildi ancak Nebim'e gönderilemedi: " + approvedOrder.LastNebimSyncError });
             }
         }
         catch (Exception ex)

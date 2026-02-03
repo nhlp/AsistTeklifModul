@@ -49,6 +49,16 @@ public interface IContractService
     /// Ödeme kaydını sil (soft delete)
     /// </summary>
     Task<bool> DeletePaymentDocumentAsync(Guid paymentDocumentId, string userId);
+
+    /// <summary>
+    /// Sözleşme iptal et (Ödeme sonrası - Finans Müdürü yetkisi)
+    /// </summary>
+    Task<ContractDetailDto> CancelContractAsync(CancelContractDto dto, string userId);
+
+    /// <summary>
+    /// Sözleşme revize et - Teklif düzenleme moduna döner
+    /// </summary>
+    Task<ContractDetailDto> ReviseContractAsync(ReviseContractDto dto, string userId);
 }
 
 public class ContractService : IContractService
@@ -162,7 +172,7 @@ public class ContractService : IContractService
             Notes = dto.AdditionalNotes ?? quote.Notes,
             Status = ContractStatus.Pending, // Ödeme evrakı bekleniyor
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow.AddHours(3)
         };
 
         // Satırları kopyala
@@ -188,7 +198,7 @@ public class ContractService : IContractService
                 VatRate = quoteLine.VatRate,
                 VatAmount = quoteLine.VatAmount,
                 TotalAmount = quoteLine.TotalAmount,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
             };
 
             contract.ContractLines.Add(contractLine);
@@ -198,7 +208,7 @@ public class ContractService : IContractService
         quote.IsConvertedToContract = true;
         quote.ContractId = contract.Id;
         quote.Status = QuoteStatus.ConvertedToContract;
-        quote.UpdatedAt = DateTime.UtcNow;
+        quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
         quote.UpdatedBy = userId;
 
         _context.CustomerContracts.Add(contract);
@@ -322,7 +332,7 @@ public class ContractService : IContractService
         contract.EndDate = dto.EndDate;
         contract.Description = dto.Description;
         contract.Notes = dto.Notes;
-        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
         contract.UpdatedBy = userId;
 
         await _context.SaveChangesAsync();
@@ -355,7 +365,7 @@ public class ContractService : IContractService
         }
 
         contract.IsDeleted = true;
-        contract.DeletedAt = DateTime.UtcNow;
+        contract.DeletedAt = DateTime.UtcNow.AddHours(3);
         contract.UpdatedBy = userId;
 
         // İlgili teklifi de geri al
@@ -396,7 +406,7 @@ public class ContractService : IContractService
         // contract.RemainingAmount = contract.TotalAmount - dto.PaidAmount;
 
         contract.Status = ContractStatus.Active; // Artık aktif
-        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
         contract.UpdatedBy = userId;
 
         await _context.SaveChangesAsync();
@@ -449,7 +459,7 @@ public class ContractService : IContractService
         if (emailSent)
         {
             contract.IsEmailSent = true;
-            contract.EmailSentAt = DateTime.UtcNow;
+            contract.EmailSentAt = DateTime.UtcNow.AddHours(3);
             contract.EmailSentTo = dto.ToEmail;
             await _context.SaveChangesAsync();
 
@@ -482,6 +492,36 @@ public class ContractService : IContractService
         string? createdByName = await GetUserNameAsync(contract.CreatedBy);
         string? updatedByName = await GetUserNameAsync(contract.UpdatedBy);
         string? rejectedByName = await GetUserNameAsync(contract.RejectedBy);
+
+        // --- Calculate Used/Remaining Qty from Orders (DYNAMICALLY) ---
+        // Sadece NebimOrderId dolu olan siparişleri al (Nebim'e başarıyla gönderilmiş olanlar)
+        var linkedOrders = await _context.Orders
+            .Include(o => o.OrderLines)
+            .Where(o => !o.IsDeleted && 
+                        !string.IsNullOrEmpty(o.NebimOrderId) &&
+                        (o.ContractId == contractId || (contract.ContractNumber != null && o.ContractNumber == contract.ContractNumber)))
+            .ToListAsync();
+
+        // Tüm sipariş satırlarındaki toplam miktarı hesapla (ItemCode eşleştirmesi yapmadan)
+        decimal totalUsedQty = linkedOrders
+            .SelectMany(o => o.OrderLines)
+            .Sum(ol => ol.Qty);
+
+        var contractLineDtos = new List<ContractLineDto>();
+
+        foreach (var line in contract.ContractLines)
+        {
+             // Her contract line için kullanılan ve kalan miktarı hesapla
+             // Not: Şimdilik tüm siparişlerdeki toplam miktarı her satır için kullanıyoruz
+             // Eğer her satır için ayrı takip gerekirse bu mantık güncellenebilir
+             decimal calculatedUsedQty = totalUsedQty;
+             decimal calculatedRemainingQty = line.Qty - calculatedUsedQty;
+             if(calculatedRemainingQty < 0) calculatedRemainingQty = 0;
+
+             // Use CALCULATED values instead of stored DB values
+             contractLineDtos.Add(MapToContractLineDto(line, calculatedUsedQty, calculatedRemainingQty));
+        }
+        // ----------------------------------------------------
 
         return new ContractDetailDto(
             contract.Id,
@@ -522,7 +562,7 @@ public class ContractService : IContractService
             createdByName ?? contract.CreatedBy,
             contract.UpdatedAt,
             updatedByName,
-            contract.ContractLines.Select(MapToContractLineDto).ToList()
+            contractLineDtos
         );
     }
 
@@ -643,7 +683,7 @@ public class ContractService : IContractService
             PaymentMethod = paymentMethod,
             Notes = dto.Notes,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow.AddHours(3),
 
             // Tüm detay alanları DTO'dan Entity'e maplenir
             OfficeCode = dto.OfficeCode,
@@ -694,7 +734,7 @@ public class ContractService : IContractService
                         ContentType = file.ContentType,
                         FileSize = fileSize,
                         UploadedBy = userId,
-                        UploadedAt = DateTime.UtcNow
+                        UploadedAt = DateTime.UtcNow.AddHours(3)
                     };
                     _context.PaymentDocumentFiles.Add(paymentFile);
                 }
@@ -749,14 +789,14 @@ public class ContractService : IContractService
         if (newTotalPaid >= contract.TotalAmount)
         {
             contract.Status = ContractStatus.Completed;
-            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
             contract.UpdatedBy = userId;
         }
         // Eğer ödeme yoksa ve yeni ödeme eklendiyse durumu 'Aktif' yap
         else if (totalPaid == 0 && newTotalPaid > 0 && contract.Status == ContractStatus.Pending)
         {
             contract.Status = ContractStatus.Active;
-            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
             contract.UpdatedBy = userId;
         }
 
@@ -1142,7 +1182,7 @@ public class ContractService : IContractService
         }
 
         file.IsDeleted = true;
-        file.DeletedAt = DateTime.UtcNow;
+        file.DeletedAt = DateTime.UtcNow.AddHours(3);
 
         await _context.SaveChangesAsync();
 
@@ -1177,12 +1217,12 @@ public class ContractService : IContractService
 
         // 1. Soft Delete işlemini yap
         payment.IsDeleted = true;
-        payment.DeletedAt = DateTime.UtcNow;
+        payment.DeletedAt = DateTime.UtcNow.AddHours(3);
 
         foreach (var file in payment.Files.Where(f => !f.IsDeleted))
         {
             file.IsDeleted = true;
-            file.DeletedAt = DateTime.UtcNow;
+            file.DeletedAt = DateTime.UtcNow.AddHours(3);
         }
 
         var contract = payment.Contract;
@@ -1211,7 +1251,7 @@ public class ContractService : IContractService
         if (contract.Status != newStatus)
         {
             contract.Status = newStatus;
-            contract.UpdatedAt = DateTime.UtcNow;
+            contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
             contract.UpdatedBy = userId;
 
             _logger.LogInformation(
@@ -1237,27 +1277,32 @@ public class ContractService : IContractService
 
     private ContractLineDto MapToContractLineDto(CustomerContractLine line)
     {
+        return MapToContractLineDto(line, line.UsedQty, line.RemainingQty);
+    }
+
+    private ContractLineDto MapToContractLineDto(CustomerContractLine line, decimal usedQty, decimal remainingQty)
+    {
         return new ContractLineDto(
-        line.Id,
-        line.LineNumber,
-        line.ItemDescription,
-        line.ProductGroupCode,
-        line.ProductGroupDescription,
-        line.ModelCode,
-        line.ModelDescription,
-        line.Qty,
-        line.RemainingQty,
-        line.UsedQty,
-        line.UnitPrice,
-        line.DiscountRate,
-        line.DiscountAmount,
-        line.LineAmount,
-        line.NetAmount,
-        line.VatRate,
-        line.VatAmount,
-        line.TotalAmount,
-        line.LineDescription
-    );
+            line.Id,
+            line.LineNumber,
+            line.ItemDescription,
+            line.ProductGroupCode,
+            line.ProductGroupDescription,
+            line.ModelCode,
+            line.ModelDescription,
+            line.Qty,
+            remainingQty,
+            usedQty,
+            line.UnitPrice,
+            line.DiscountRate,
+            line.DiscountAmount,
+            line.LineAmount,
+            line.NetAmount,
+            line.VatRate,
+            line.VatAmount,
+            line.TotalAmount,
+            line.LineDescription
+        );
     }
 
     private ContractStoreListItemDto MapToContractListItemDto(CustomerContract contract)
@@ -1296,14 +1341,175 @@ public class ContractService : IContractService
     {
         var contracts = await _context.CustomerContracts
             .Include(c => c.ContractLines)
+            .Include(c => c.PaymentDocuments) // Performance fix: Don't include all docs if not needed, but here we need to check existence
             .Where(c => c.CustomerCode == customerCode
                         && !c.IsDeleted
-                        && c.Status == ContractStatus.Active 
+                        && (
+                            // 1. Bekleyen ve İptal olanlar LİSTELENİR (Seçilince uyarı verilecek)
+                            c.Status == ContractStatus.Pending || 
+                            c.Status == ContractStatus.Cancelled ||
+                            
+                            // 2. Aktif ve Tamamlanmış olanlar SADECE ÖDEME VARSA listelenir
+                            ((c.Status == ContractStatus.Active || c.Status == ContractStatus.Completed) 
+                             && c.PaymentDocuments.Any(p => !p.IsDeleted))
+                        )
                   )
             .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ContractStoreListItemDto(
+                c.Id,
+                c.ContractNumber,
+                c.QuoteNumber,
+                c.CustomerCode,
+                c.CustomerName,
+                c.ContractDate,
+                c.EndDate,
+                c.CurrencyCode,
+                c.TotalAmount,
+                c.PaidAmount,
+                c.RemainingAmount,
+                c.Status,
+                c.IsPaymentDocumentEntered,
+                c.IsConvertedToOrder,
+                c.ConvertedOrderCount,
+                c.ContractLines.Count,
+                c.CreatedAt,
+                c.ContractLines.Select(cl => new ContractLineDto(
+                    cl.Id,
+                    cl.LineNumber,
+                    cl.ItemDescription,
+                    cl.ProductGroupCode,
+                    cl.ProductGroupDescription,
+                    cl.ModelCode,
+                    cl.ModelDescription,
+                    cl.Qty,
+                    cl.RemainingQty,
+                    cl.UsedQty,
+                    cl.UnitPrice,
+                    cl.DiscountRate,
+                    cl.DiscountAmount,
+                    cl.LineAmount,
+                    cl.NetAmount,
+                    cl.VatRate,
+                    cl.VatAmount,
+                    cl.TotalAmount,
+                    cl.LineDescription
+                )).ToList()
+            ))
             .ToListAsync();
 
-     
-        return contracts.Select(MapToContractListItemDto).ToList();
+        return contracts;
+    }
+
+    /// <summary>
+    /// Sözleşme iptal et - Ödeme sonrası Finans Müdürü tarafından yapılabilir
+    /// </summary>
+    public async Task<ContractDetailDto> CancelContractAsync(CancelContractDto dto, string userId)
+    {
+        _logger.LogInformation("Cancelling contract {ContractId} by user {UserId}", dto.ContractId, userId);
+
+        var contract = await _context.CustomerContracts
+            .Include(c => c.PaymentDocuments)
+            .Include(c => c.ContractLines)
+            .FirstOrDefaultAsync(c => c.Id == dto.ContractId && !c.IsDeleted);
+
+        if (contract == null)
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {dto.ContractId}");
+
+        // Zaten iptal edilmiş mi kontrol et
+        if (contract.Status == ContractStatus.Cancelled)
+            throw new InvalidOperationException("Bu sözleşme zaten iptal edilmiş.");
+
+        // Siparişe çevrilmişse iptal edilemez
+        if (contract.IsConvertedToOrder)
+            throw new InvalidOperationException("Sipariş oluşturulmuş sözleşmeler iptal edilemez.");
+
+        // Sözleşmeyi iptal et
+        contract.Status = ContractStatus.Cancelled;
+        contract.RejectedAt = DateTime.UtcNow.AddHours(3);
+        contract.RejectedBy = userId;
+        contract.RejectionReason = dto.CancellationReason;
+        contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
+        contract.UpdatedBy = userId;
+
+        // İlgili teklifi de iptal durumuna çek
+        if (contract.QuoteId != Guid.Empty)
+        {
+            var quote = await _context.Quotes.FirstOrDefaultAsync(q => q.Id == contract.QuoteId);
+            if (quote != null)
+            {
+                quote.Status = QuoteStatus.Cancelled;
+                quote.RejectedAt = DateTime.UtcNow.AddHours(3);
+                quote.RejectedBy = userId;
+                quote.RejectionReason = $"Sözleşme iptal edildi: {dto.CancellationReason}";
+                quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
+                quote.UpdatedBy = userId;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Contract {ContractId} cancelled. Reason: {Reason}", 
+            contract.Id, dto.CancellationReason);
+
+        return await GetContractByIdAsync(contract.Id);
+    }
+
+    /// <summary>
+    /// Sözleşme revize et - Sözleşmeyi siler ve teklifi düzenleme moduna döndürür
+    /// </summary>
+    public async Task<ContractDetailDto> ReviseContractAsync(ReviseContractDto dto, string userId)
+    {
+        _logger.LogInformation("Revising contract {ContractId} by user {UserId}", dto.ContractId, userId);
+
+        var contract = await _context.CustomerContracts
+            .Include(c => c.PaymentDocuments.Where(p => !p.IsDeleted))
+            .Include(c => c.ContractLines)
+            .FirstOrDefaultAsync(c => c.Id == dto.ContractId && !c.IsDeleted);
+
+        if (contract == null)
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {dto.ContractId}");
+
+        // Zaten iptal edilmiş veya tamamlanmış mı kontrol et
+        if (contract.Status == ContractStatus.Cancelled)
+            throw new InvalidOperationException("İptal edilmiş sözleşme revize edilemez.");
+
+        if (contract.Status == ContractStatus.Completed)
+            throw new InvalidOperationException("Tamamlanmış sözleşme revize edilemez.");
+
+        // Siparişe çevrilmişse revize edilemez
+        if (contract.IsConvertedToOrder)
+            throw new InvalidOperationException("Sipariş oluşturulmuş sözleşmeler revize edilemez.");
+
+        // Ödeme kayıtları varsa uyarı ver (ödeme kayıtları da silinecek)
+        var hasPayments = contract.PaymentDocuments.Any();
+
+        // Sözleşmeyi soft delete et
+        contract.IsDeleted = true;
+        contract.DeletedAt = DateTime.UtcNow.AddHours(3);
+        contract.UpdatedBy = userId;
+        contract.Notes = (contract.Notes ?? "") + $"\n[REVİZE] {DateTime.Now:dd.MM.yyyy HH:mm} - {dto.RevisionReason}";
+
+        // İlgili teklifi Taslak durumuna döndür
+        if (contract.QuoteId != Guid.Empty)
+        {
+            var quote = await _context.Quotes.FirstOrDefaultAsync(q => q.Id == contract.QuoteId);
+            if (quote != null)
+            {
+                quote.Status = QuoteStatus.Draft;
+                quote.IsConvertedToContract = false;
+                quote.ContractId = null;
+                quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
+                quote.UpdatedBy = userId;
+                quote.Notes = (quote.Notes ?? "") + $"\n[REVİZE] {DateTime.Now:dd.MM.yyyy HH:mm} - Sözleşme revize edildi: {dto.RevisionReason}";
+            }
+        }
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Contract {ContractId} revised and converted back to draft quote. Reason: {Reason}", 
+            contract.Id, dto.RevisionReason);
+
+        // Revize sonrası güncel durumu döndür
+        return await GetContractByIdAsync(contract.Id);
     }
 }

@@ -39,6 +39,8 @@ public record OrderLineDto(
     string? LotCode,
     int LotQty,
     decimal Qty,
+    decimal ShippedQty,
+    decimal RemainingQty,
     decimal UnitPrice,
     decimal DiscountRate,
     decimal DiscountAmount,
@@ -57,6 +59,13 @@ public record OrderLineDto(
 // ============= ORDER HEADER DTOs =============
 
 // Sipariş oluşturma DTO
+
+public enum OrderOverLimitAction
+{
+    None = 0,           // Hata fırlat (Varsayılan)
+    SeparateSale = 1,   // Münferit Satış (Stoktan düş, sözleşmeyi aşan kısmı yok say)
+    WaitConsignment = 2 // Konsinye Beklet (Sözleşme Bekliyor statüsüne al)
+}
 
 public record CreateOrderDto(
     [Required] string CustomerCode,
@@ -81,7 +90,8 @@ public record CreateOrderDto(
 
     int NebimModelType = 5, // Varsayılan 5, Konsinye 11 Frontendden
     string? CustomerWarehouseCode = null,
-    bool IsCreditSale = false
+    bool IsCreditSale = false,
+    OrderOverLimitAction OverLimitAction = OrderOverLimitAction.None // YENİ: Aşım aksiyonu
 )
 {
     public bool IsValid() => OrderLines != null && OrderLines.Count > 0;
@@ -148,6 +158,7 @@ string CurrencyCode,
 decimal TotalAmount,
 OrderStatus Status,
 bool IsSyncedWithNebim,
+string? NebimOrderId, // Added NebimOrderId
 int LineCount,
 DateTime CreatedAt
 );

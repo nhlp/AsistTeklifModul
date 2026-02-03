@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../api/apiClient';
-import { contractApi } from '../../api/contractApi';
+import { contractApi, ContractDetailDto } from '../../api/contractApi';
+import { getTodayLocalDate } from '../../utils/dateUtils';
 import './OrderCreatePage.css';
 
 // ==================== INTERFACES (Aynen korundu) ====================
@@ -23,6 +24,7 @@ interface NebimWarehouse {
 interface ContractListItem {
   id: string;
   contractNumber: string;
+  status: number; // 0:Draft, 1:Pending, 2:Active, 3:Completed, 4:Cancelled, 5:Revised
   contractLines: {
     productGroupCode: string;
     productGroupDescription: string;
@@ -87,6 +89,7 @@ const OrderCreatePage: React.FC = () => {
   // Contract & Warehouse
   const [activeContracts, setActiveContracts] = useState<ContractListItem[]>([]);
   const [selectedContract, setSelectedContract] = useState<ContractListItem | null>(null);
+  const [selectedContractDetail, setSelectedContractDetail] = useState<ContractDetailDto | null>(null);
   const [customerWarehouses, setCustomerWarehouses] = useState<NebimWarehouse[]>([]);
   const [selectedWarehouseCode, setSelectedWarehouseCode] = useState('');
 
@@ -97,7 +100,7 @@ const OrderCreatePage: React.FC = () => {
   // Order Details
   const [taxTypeCode, setTaxTypeCode] = useState('1');
   const [currencyCode, setCurrencyCode] = useState('EUR');
-  const [orderDate, setOrderDate] = useState(new Date().toISOString().split('T')[0]);
+  const [orderDate, setOrderDate] = useState(getTodayLocalDate());
 
   // Product Search
   const [productSearch, setProductSearch] = useState('');
@@ -115,6 +118,7 @@ const OrderCreatePage: React.FC = () => {
   const [loadingSubmit, setLoadingSubmit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [isContractLinesExpanded, setIsContractLinesExpanded] = useState(false);
 
   // Refs
   const customerTimeoutRef = useRef<number | null>(null);
@@ -131,6 +135,7 @@ const OrderCreatePage: React.FC = () => {
     setSelectedCustomer(null);
     setCustomerSearch('');
     setSelectedContract(null);
+    setSelectedContractDetail(null);
     setActiveContracts([]);
     setCustomerWarehouses([]);
     setSelectedWarehouseCode('');
@@ -266,6 +271,29 @@ const OrderCreatePage: React.FC = () => {
     }
   }, [activeContracts, contractIdParam, selectedContract]);
 
+  // Load contract details when contract is selected
+  useEffect(() => {
+    const loadContractDetails = async () => {
+      if (selectedContract?.id) {
+        try {
+          const details = await contractApi.getById(selectedContract.id);
+          setSelectedContractDetail(details);
+          // Sözleşme bilgilerinden para birimi ve vergi tipini otomatik doldur
+          if (details.currencyCode) setCurrencyCode(details.currencyCode);
+          if (details.taxTypeCode) setTaxTypeCode(details.taxTypeCode);
+
+          setIsContractLinesExpanded(false); // Start collapsed
+        } catch (error) {
+          console.error("Contract details error:", error);
+        }
+      } else {
+        setSelectedContractDetail(null);
+        setIsContractLinesExpanded(false);
+      }
+    };
+    loadContractDetails();
+  }, [selectedContract]);
+
   // ==================== SELECT CUSTOMER ====================
   const handleSelectCustomer = async (customer: Customer) => {
     setSelectedCustomer(customer);
@@ -342,6 +370,8 @@ const OrderCreatePage: React.FC = () => {
             itemCode: p.itemCode,
             itemDescription: p.itemDescription,
             salePrice: p.salePrice,
+            productGroupCode: p.productGroupCode,
+            modelCode: p.modelCode,
             docCurrencyCode: currencyCode,
             inventoryQty1: p.stockQty,
             colorCode: p.colorCode || "",
@@ -372,7 +402,25 @@ const OrderCreatePage: React.FC = () => {
 
     const vatRate = TAX_RATES[taxTypeCode] || 0;
     const existingIndex = orderLines.findIndex(l => l.itemCode === p.itemCode);
-    const price = p.salePrice || 0;
+
+    // FİYAT BELİRLEME MANTIĞI:
+    // Eğer sözleşmeli sipariş ise ve ürünün grubu/modeli sözleşmede varsa, sözleşme fiyatını kullan
+    let price = p.salePrice || 0;
+
+    if (orderType === 'contract' && selectedContractDetail) {
+      const matchedLine = selectedContractDetail.contractLines.find(line =>
+        line.productGroupCode === p.productGroupCode &&
+        line.modelCode === p.modelCode
+      );
+
+      if (matchedLine) {
+        if (matchedLine) {
+          // Effective net price per unit (Net Amount includes discounts)
+          // This ensures the price matches the "Net Price" shown in the summary table
+          price = matchedLine.qty > 0 ? (matchedLine.netAmount / matchedLine.qty) : matchedLine.unitPrice;
+        }
+      }
+    }
 
     if (existingIndex >= 0) {
       const newLines = [...orderLines];
@@ -456,12 +504,18 @@ const OrderCreatePage: React.FC = () => {
         OrderDate: orderDate,
         TaxTypeCode: taxTypeCode,
         CurrencyCode: currencyCode,
+        ContractId: selectedContract?.id,
+        ContractNumber: selectedContract?.contractNumber,
         Lines: orderLines.map(l => ({
           Barcode: l.barcode || "",
           ItemCode: l.itemCode,
           ItemDescription: l.itemDescription,
           Quantity: l.qty,
-          UnitPrice: l.unitPrice
+          UnitPrice: l.unitPrice,
+          ColorCode: l.colorCode,
+          ColorDescription: l.colorDescription,
+          ItemDim1Code: l.itemDim1Code,
+          LotCode: l.lotCode
         }))
       };
 
@@ -546,7 +600,16 @@ const OrderCreatePage: React.FC = () => {
                     setSelectedContract(c); setOrderLines([]); setProductSearch('');
                   }} disabled={loadingContracts || activeContracts.length === 0}>
                     <option value="">-- Sözleşme Seçiniz --</option>
-                    {activeContracts.map(c => <option key={c.id} value={c.id}>{c.contractNumber}</option>)}
+                    {activeContracts.map(c => {
+                      // ENUM: Active=0, Pending=1, Cancelled=2, Completed=3, Expired=4
+                      const statusText = c.status === 1 ? '(Bekliyor)' : c.status === 2 ? '(İptal)' : c.status === 0 ? '(Aktif)' : c.status === 4 ? '(Süresi Doldu)' : '';
+                      const style = c.status === 1 || c.status === 2 || c.status === 4 ? { color: 'red' } : {};
+                      return (
+                        <option key={c.id} value={c.id} style={style}>
+                          {c.contractNumber} {statusText}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               )}
@@ -576,6 +639,174 @@ const OrderCreatePage: React.FC = () => {
         )}
       </div>
 
+      {/* CONTRACT LINES SUMMARY - Show contract line details when contract is selected */}
+      {orderType === 'contract' && selectedContractDetail && selectedContractDetail.contractLines.length > 0 && (
+        <div className="card" style={{ background: 'var(--bg-card)', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', border: '1px solid var(--border-color)' }}>
+          <div style={{ padding: '20px' }}>
+            <div
+              onClick={() => setIsContractLinesExpanded(!isContractLinesExpanded)}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: isContractLinesExpanded ? '20px' : '0',
+                cursor: 'pointer',
+                userSelect: 'none',
+                transition: 'margin-bottom 0.2s'
+              }}
+            >
+              <h3 className="section-title" style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>
+                📋 Sözleşme Satırları Özeti
+              </h3>
+              <div style={{
+                background: 'var(--bg-page)',
+                border: '1px solid var(--border-color)',
+                padding: '4px 12px',
+                borderRadius: '20px',
+                fontSize: '14px',
+                fontWeight: 'bold',
+                color: 'var(--text-secondary)'
+              }}>
+                {selectedContractDetail.contractLines.length} Kalem {isContractLinesExpanded ? '▲' : '▼'}
+              </div>
+            </div>
+
+            {isContractLinesExpanded && (
+
+
+              <div style={{ overflowX: 'auto', borderRadius: '8px' }}>
+                <table style={{
+                  width: '100%',
+                  borderCollapse: 'separate',
+                  borderSpacing: '0',
+                  background: 'white',
+                  borderRadius: '8px',
+                  overflow: 'hidden',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                }}>
+                  <thead>
+                    <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                      <th style={{ padding: '12px', textAlign: 'left', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>#</th>
+                      <th style={{ padding: '12px', textAlign: 'left', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Ürün Bilgisi</th>
+                      <th style={{ padding: '12px', textAlign: 'center', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Miktar</th>
+                      <th style={{ padding: '12px', textAlign: 'center', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Kullanılan</th>
+                      <th style={{ padding: '12px', textAlign: 'center', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Kalan</th>
+                      <th style={{ padding: '12px', textAlign: 'right', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Net Fiyat</th>
+                      <th style={{ padding: '12px', textAlign: 'right', color: 'white', fontWeight: 'bold', fontSize: '13px' }}>Toplam</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedContractDetail.contractLines.map((line, index) => (
+                      <tr key={line.id} style={{
+                        background: index % 2 === 0 ? '#f8f9fa' : 'white',
+                        transition: 'all 0.2s ease',
+                        cursor: 'default'
+                      }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = '#e3f2fd'}
+                        onMouseLeave={(e) => e.currentTarget.style.background = index % 2 === 0 ? '#f8f9fa' : 'white'}
+                      >
+                        <td style={{ padding: '12px', color: '#667eea', fontWeight: 'bold', fontSize: '14px' }}>
+                          {line.lineNumber}
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          <div style={{ fontWeight: 'bold', color: '#2c3e50', fontSize: '14px', marginBottom: '4px' }}>
+                            {line.productGroupDescription}
+                          </div>
+                          <div style={{ color: '#7f8c8d', fontSize: '12px' }}>
+                            {line.modelDescription}
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'center' }}>
+                          <span style={{
+                            background: '#e3f2fd',
+                            color: '#1976d2',
+                            padding: '4px 12px',
+                            borderRadius: '12px',
+                            fontWeight: 'bold',
+                            fontSize: '13px'
+                          }}>
+                            {line.qty}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'center' }}>
+                          <span style={{
+                            background: line.usedQty > 0 ? '#fff3e0' : '#f5f5f5',
+                            color: line.usedQty > 0 ? '#e65100' : '#9e9e9e',
+                            padding: '4px 12px',
+                            borderRadius: '12px',
+                            fontWeight: 'bold',
+                            fontSize: '13px'
+                          }}>
+                            {line.usedQty}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'center' }}>
+                          <span style={{
+                            background: line.remainingQty > 0 ? '#e8f5e9' : '#ffebee',
+                            color: line.remainingQty > 0 ? '#2e7d32' : '#c62828',
+                            padding: '4px 12px',
+                            borderRadius: '12px',
+                            fontWeight: 'bold',
+                            fontSize: '13px'
+                          }}>
+                            {line.remainingQty}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'right', color: '#2c3e50', fontSize: '13px' }}>
+                          {formatMoney(line.qty > 0 ? line.netAmount / line.qty : 0)} {selectedContractDetail.currencyCode}
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'right', fontWeight: 'bold', color: '#27ae60', fontSize: '14px' }}>
+                          {formatMoney(line.totalAmount)} {selectedContractDetail.currencyCode}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                      <td colSpan={6} style={{ padding: '12px', textAlign: 'right', color: 'white', fontWeight: 'bold', fontSize: '14px' }}>
+                        GENEL TOPLAM:
+                      </td>
+                      <td style={{ padding: '12px', textAlign: 'right', color: 'white', fontWeight: 'bold', fontSize: '16px' }}>
+                        {formatMoney(selectedContractDetail.totalAmount)} {selectedContractDetail.currencyCode}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Additional Info Bar */}
+          {isContractLinesExpanded && (
+            <div style={{
+              marginTop: '16px',
+              display: 'flex',
+              gap: '12px',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              padding: '12px',
+              background: 'rgba(255,255,255,0.15)',
+              borderRadius: '8px',
+              backdropFilter: 'blur(10px)'
+            }}>
+              <div style={{ fontSize: '13px' }}>
+                <span style={{ opacity: 0.9 }}>📦 Net Tutar: </span>
+                <span style={{ fontWeight: 'bold' }}>{formatMoney(selectedContractDetail.netAmount)} {selectedContractDetail.currencyCode}</span>
+              </div>
+              <div style={{ fontSize: '13px' }}>
+                <span style={{ opacity: 0.9 }}>💰 KDV: </span>
+                <span style={{ fontWeight: 'bold' }}>{formatMoney(selectedContractDetail.vatAmount)} {selectedContractDetail.currencyCode}</span>
+              </div>
+              <div style={{ fontSize: '13px' }}>
+                <span style={{ opacity: 0.9 }}>🎯 İskonto: </span>
+                <span style={{ fontWeight: 'bold' }}>{formatMoney(selectedContractDetail.discountAmount)} {selectedContractDetail.currencyCode}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+
       {/* 2. PRODUCT SEARCH */}
       <div className={`card ${!selectedCustomer ? 'disabled' : ''}`}>
         <h3 className="section-title">🛍️ 2. Ürün Ekleme</h3>
@@ -590,7 +821,17 @@ const OrderCreatePage: React.FC = () => {
                 <div key={i} className="search-item" onClick={() => addProduct(p)}>
                   <div className="search-item-title">{p.itemCode} <span className="badge">{p.itemDim1Code}</span></div>
                   <div className="search-item-subtitle">{p.itemDescription}</div>
-                  <div className="search-item-meta"><span>📦 {p.inventoryQty1}</span><span>💰 {formatMoney(p.salePrice)} {p.docCurrencyCode}</span></div>
+                  <div className="search-item-meta">
+                    <span>📦 {p.inventoryQty1}</span>
+                    <span>💰 {formatMoney(
+                      (orderType === 'contract' && selectedContractDetail)
+                        ? (() => {
+                          const l = selectedContractDetail.contractLines.find(l => l.productGroupCode === p.productGroupCode && l.modelCode === p.modelCode);
+                          return l ? (l.qty > 0 ? l.netAmount / l.qty : l.unitPrice) : p.salePrice;
+                        })()
+                        : p.salePrice
+                    )} {p.docCurrencyCode}</span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -599,53 +840,55 @@ const OrderCreatePage: React.FC = () => {
       </div>
 
       {/* 3. ORDER LINES */}
-      {orderLines.length > 0 && (
-        <div className="card">
-          <h3 className="section-title">📋 3. Detaylar ({orderLines.length})</h3>
-          <div className="order-table-wrapper"> {/* Responsive Wrapper */}
-            <table className="order-table">
-              <thead>
-                <tr>
-                  <th>Kod</th>
-                  <th>Açıklama</th>
-                  <th style={{ width: '80px' }}>Miktar</th>
-                  <th style={{ width: '100px' }}>Fiyat</th>
-                  <th>Toplam</th>
-                  <th style={{ width: '50px' }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {orderLines.map(line => (
-                  <tr key={line.id}>
-                    <td><strong className="text-primary">{line.itemCode}</strong></td>
-                    <td>
-                      <div className="line-desc">{line.itemDescription}</div>
-                      {line.itemDim1Code && <div className="line-meta">📏 {line.itemDim1Code}</div>}
-                    </td>
-                    <td><input type="number" className="table-input" value={line.qty} onChange={e => handleLineChange(line.id, 'qty', e.target.value)} min="1" /></td>
-                    <td><input type="number" className="table-input" value={line.unitPrice} onChange={e => handleLineChange(line.id, 'unitPrice', e.target.value)} min="0" step="0.01" /></td>
-                    <td><strong>{formatMoney(line.totalAmount)}</strong></td>
-                    <td><button className="btn-icon-danger" onClick={() => removeLine(line.id)}>🗑️</button></td>
+      {
+        orderLines.length > 0 && (
+          <div className="card">
+            <h3 className="section-title">📋 3. Detaylar ({orderLines.length})</h3>
+            <div className="order-table-wrapper"> {/* Responsive Wrapper */}
+              <table className="order-table">
+                <thead>
+                  <tr>
+                    <th>Kod</th>
+                    <th>Açıklama</th>
+                    <th style={{ width: '80px' }}>Miktar</th>
+                    <th style={{ width: '100px' }}>Fiyat</th>
+                    <th>Toplam</th>
+                    <th style={{ width: '50px' }}></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {orderLines.map(line => (
+                    <tr key={line.id}>
+                      <td><strong className="text-primary">{line.itemCode}</strong></td>
+                      <td>
+                        <div className="line-desc">{line.itemDescription}</div>
+                        {line.itemDim1Code && <div className="line-meta">📏 {line.itemDim1Code}</div>}
+                      </td>
+                      <td><input type="number" className="table-input" value={line.qty} onChange={e => handleLineChange(line.id, 'qty', e.target.value)} min="1" /></td>
+                      <td><input type="number" className="table-input" value={line.unitPrice} onChange={e => handleLineChange(line.id, 'unitPrice', e.target.value)} min="0" step="0.01" disabled={orderType === 'contract'} /></td>
+                      <td><strong>{formatMoney(line.totalAmount)}</strong></td>
+                      <td><button className="btn-icon-danger" onClick={() => removeLine(line.id)}>🗑️</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          <div className="totals-section">
-            <div className="total-row"><span>Ara Toplam:</span><span>{formatMoney(netAmount)} {currencyCode}</span></div>
-            <div className="total-row"><span>KDV:</span><span>{formatMoney(vatAmount)} {currencyCode}</span></div>
-            <div className="total-row grand-total"><span>GENEL TOPLAM:</span><span>{formatMoney(totalAmount)} {currencyCode}</span></div>
-          </div>
+            <div className="totals-section">
+              <div className="total-row"><span>Ara Toplam:</span><span>{formatMoney(netAmount)} {currencyCode}</span></div>
+              <div className="total-row"><span>KDV:</span><span>{formatMoney(vatAmount)} {currencyCode}</span></div>
+              <div className="total-row grand-total"><span>GENEL TOPLAM:</span><span>{formatMoney(totalAmount)} {currencyCode}</span></div>
+            </div>
 
-          <div className="actions-footer">
-            <button className="btn btn-primary" onClick={handleSubmit} disabled={loadingSubmit}>
-              {loadingSubmit ? 'Kaydediliyor...' : '✅ Siparişi Tamamla'}
-            </button>
+            <div className="actions-footer">
+              <button className="btn btn-primary" onClick={handleSubmit} disabled={loadingSubmit}>
+                {loadingSubmit ? 'Kaydediliyor...' : '✅ Siparişi Tamamla'}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 };
 

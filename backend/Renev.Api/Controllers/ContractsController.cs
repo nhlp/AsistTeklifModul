@@ -131,7 +131,7 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Sözleşme güncelle
     /// </summary>
-    [HttpPut("{id}")]
+    [HttpPost("update/{id}")]
     public async Task<ActionResult<ContractDetailDto>> UpdateContract(Guid id, [FromBody] UpdateContractDto dto)
     {
         try
@@ -164,7 +164,7 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Sözleşme sil
     /// </summary>
-    [HttpDelete("{id}")]
+    [HttpPost("delete/{id}")]
     public async Task<ActionResult> DeleteContract(Guid id)
     {
         try
@@ -386,7 +386,7 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Ödeme dosyasını sil
     /// </summary>
-    [HttpDelete("payment-files/{fileId}")]
+    [HttpPost("payment-files/delete/{fileId}")]
     public async Task<IActionResult> DeletePaymentFile(Guid fileId)
     {
         try
@@ -413,7 +413,7 @@ public class ContractsController : ControllerBase
     /// <summary>
     /// Ödeme kaydını sil
     /// </summary>
-    [HttpDelete("payments/{paymentDocumentId}")]
+    [HttpPost("payments/delete/{paymentDocumentId}")]
     [Authorize(Policy = Permissions.Finance.ReviseAfterPayment)] //  KRİTİK REVİZE YETKİSİ
     public async Task<IActionResult> DeletePaymentDocument(Guid paymentDocumentId)
     {
@@ -474,6 +474,80 @@ public class ContractsController : ControllerBase
         {
             _logger.LogError(ex, "Error getting bank branches for code {BankCode}", bankCode);
             return StatusCode(500, new { message = $"Banka şubeleri getirilirken hata oluştu: {bankCode}" });
+        }
+    }
+
+    // ============= CONTRACT STATUS CHANGE ENDPOINTS =============
+
+    /// <summary>
+    /// Sözleşme iptal et (Ödeme sonrası - Finans Müdürü yetkisi)
+    /// </summary>
+    [HttpPost("{id}/cancel")]
+    [Authorize(Policy = Permissions.Finance.ReviseAfterPayment)]
+    public async Task<ActionResult<ContractDetailDto>> CancelContract(Guid id, [FromBody] CancelContractDto dto)
+    {
+        try
+        {
+            if (id != dto.ContractId)
+            {
+                return BadRequest(new { message = "ID uyumsuzluğu." });
+            }
+
+            var userId = GetUserId();
+            var contract = await _contractService.CancelContractAsync(dto, userId);
+
+            _logger.LogInformation("Contract {ContractId} cancelled by user {UserId}", id, userId);
+
+            return Ok(contract);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error cancelling contract {ContractId}", id);
+            return StatusCode(500, new { message = "Sözleşme iptal edilirken hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Sözleşme revize et - Teklifi düzenleme moduna döndürür
+    /// </summary>
+    [HttpPost("{id}/revise")]
+    [Authorize(Policy = Permissions.Finance.ReviseAfterPayment)]
+    public async Task<ActionResult<ContractDetailDto>> ReviseContract(Guid id, [FromBody] ReviseContractDto dto)
+    {
+        try
+        {
+            if (id != dto.ContractId)
+            {
+                return BadRequest(new { message = "ID uyumsuzluğu." });
+            }
+
+            var userId = GetUserId();
+            var contract = await _contractService.ReviseContractAsync(dto, userId);
+
+            _logger.LogInformation("Contract {ContractId} revised by user {UserId}", id, userId);
+
+            return Ok(contract);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error revising contract {ContractId}", id);
+            return StatusCode(500, new { message = "Sözleşme revize edilirken hata oluştu.", detail = ex.Message });
         }
     }
 

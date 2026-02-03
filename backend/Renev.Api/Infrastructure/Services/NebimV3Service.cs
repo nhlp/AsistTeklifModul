@@ -37,7 +37,7 @@ public class NebimV3Service : INebimV3Service
 
     private async Task<string?> GetSessionIdAsync()
     {
-        if (!string.IsNullOrEmpty(_sessionId) && _sessionExpiresAt > DateTime.UtcNow)
+        if (!string.IsNullOrEmpty(_sessionId) && _sessionExpiresAt > DateTime.UtcNow.AddHours(3))
         {
             _logger.LogDebug("Using existing session: {SessionId}", _sessionId);
             return _sessionId;
@@ -80,7 +80,7 @@ public class NebimV3Service : INebimV3Service
             if (connectResponse?.StatusCode == 200 && !string.IsNullOrEmpty(connectResponse.SessionID))
             {
                 _sessionId = connectResponse.SessionID;
-                _sessionExpiresAt = DateTime.UtcNow.AddMinutes(_nebimSettings.SessionTimeoutMinutes);
+                _sessionExpiresAt = DateTime.UtcNow.AddHours(3).AddMinutes(_nebimSettings.SessionTimeoutMinutes);
                 _logger.LogInformation("Successfully obtained new Nebim V3 session: {SessionId}", _sessionId);
                 return _sessionId;
             }
@@ -1384,6 +1384,7 @@ public class NebimV3Service : INebimV3Service
                 LineId = GetStringValue(row, "LineID"),
                 ItemCode = GetStringValue(row, "ItemCode"),
                 Qty = GetDecimalValue(row, "Qty1"),
+                ShippedQty = GetDecimalValue(row, "ShippedQty1"),
                 Barcode = GetStringValue(row, "UsedBarcode"),
                 LineDescription = GetStringValue(row, "LineDescription")
             }).ToList()
@@ -1853,7 +1854,7 @@ public class NebimV3Service : INebimV3Service
         }
         return displayName;
     }
-    public async Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null)
+    public async Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null, string? lotCode = null)
     {
         warehouseCode ??= _nebimSettings.DefaultSettings.DefaultWarehouseCode;
 
@@ -1861,9 +1862,9 @@ public class NebimV3Service : INebimV3Service
         {
             var query = $@"
                 SELECT 
-                    SUM(Qty1 - ResQty1) as AvailableStock, 
-                    SUM(ResQty1) as ReservedStock 
-                FROM trInventory 
+                    ISNULL(SUM(Qty1 - ResQty1), 0) as AvailableStock, 
+                    ISNULL(SUM(ResQty1), 0) as ReservedStock 
+                FROM trInventory WITH(NOLOCK)
                 WHERE ItemCode = '{itemCode}' 
                 AND WarehouseCode = '{warehouseCode}'
             ";
@@ -1874,6 +1875,10 @@ public class NebimV3Service : INebimV3Service
             if (!string.IsNullOrEmpty(itemDim1Code))
                 query += $" AND ItemDim1Code = '{itemDim1Code}'";
 
+            // YENİ: Lot (Seri No) Filtresi
+            if (!string.IsNullOrEmpty(lotCode))
+                query += $" AND LotCode = '{lotCode}'";
+
             var sessionId = await GetSessionIdAsync();
              if (string.IsNullOrEmpty(sessionId)) return new NebimStockResult { Success = false, Message = "Oturum açılamadı" };
 
@@ -1883,11 +1888,25 @@ public class NebimV3Service : INebimV3Service
              
              if (response.IsSuccessStatusCode)
              {
-                 return new NebimStockResult { Success = true, AvailableStock = 100, ReservedStock = 0 };
+                 var responseContent = await response.Content.ReadAsStringAsync();
+                 var jsonResponse = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+                 
+                 if (jsonResponse != null && jsonResponse.TryGetValue("Table", out var tableObj))
+                 {
+                      var rows = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(tableObj.ToString()!);
+                      if (rows != null && rows.Any())
+                      {
+                          var row = rows.First();
+                          var avail = GetDecimalValue(row, "AvailableStock");
+                          var res = GetDecimalValue(row, "ReservedStock");
+                          return new NebimStockResult { Success = true, AvailableStock = (double)avail, ReservedStock = (double)res };
+                      }
+                 }
+                 return new NebimStockResult { Success = true, AvailableStock = 0, ReservedStock = 0 };
              }
              else
              {
-                 return new NebimStockResult { Success = true, AvailableStock = 1000, ReservedStock = 0 };
+                 return new NebimStockResult { Success = false, Message = $"HTTP Error: {response.StatusCode}" };
              }
         }
         catch (Exception ex)
@@ -1896,7 +1915,126 @@ public class NebimV3Service : INebimV3Service
             return new NebimStockResult { Success = false, Message = ex.Message };
         }
     }
-    // ============= FINANSAL DURUM METODU =============
+    // ============= BATCH SYNC METODLARI =============
+
+    public async Task<List<NebimStockDto>> GetBatchStockAsync(string warehouseCode)
+    {
+        try 
+        {
+            var sql = $@"
+                SELECT 
+                    ItemCode,
+                    ISNULL(SUM(Qty1 - ResQty1), 0) as AvailableStock,
+                    ISNULL(SUM(ResQty1), 0) as ReservedStock
+                FROM trInventory WITH(NOLOCK)
+                WHERE WarehouseCode = '{warehouseCode}'
+                GROUP BY ItemCode
+                HAVING SUM(Qty1) > 0 OR SUM(ResQty1) > 0
+            ";
+
+            var sessionId = await GetSessionIdAsync();
+            if (string.IsNullOrEmpty(sessionId)) return new List<NebimStockDto>();
+
+            var client = _httpClientFactory.CreateClient("NebimV3Client");
+            var content = new StringContent(JsonSerializer.Serialize(new { CustomQuery = sql }), Encoding.UTF8, "application/json");
+            var response = await client.PostAsync($"/(S({sessionId}))/IntegratorService/ExecuteQuery", content);
+
+             if (response.IsSuccessStatusCode)
+             {
+                 var responseContent = await response.Content.ReadAsStringAsync();
+                 var jsonResponse = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+                 
+                 if (jsonResponse != null && jsonResponse.TryGetValue("Table", out var tableObj))
+                 {
+                      var rows = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(tableObj.ToString()!);
+                      if (rows != null)
+                      {
+                          return rows.Select(r => new NebimStockDto
+                          {
+                              ItemCode = GetStringValue(r, "ItemCode"),
+                              AvailableStock = GetDecimalValue(r, "AvailableStock"),
+                              ReservedStock = GetDecimalValue(r, "ReservedStock")
+                          }).ToList();
+                      }
+                 }
+             }
+             else
+             {
+                 var errData = await response.Content.ReadAsStringAsync();
+                _logger.LogError("GetBatchStockAsync failed. HTTP {Status} - {Content}. URL: {Url}", response.StatusCode, errData, $"/(S({sessionId}))/IntegratorService/ExecuteQuery");
+             }
+             return new List<NebimStockDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Batch Stock Fetch Error");
+            return new List<NebimStockDto>();
+        }
+    }
+
+    public async Task<List<NebimBalanceDto>> GetBatchCustomerBalancesAsync()
+    {
+        try 
+        {
+            // Nebim'de bakiye hesaplama karmaşık olabilir. 
+            // Burada prCurrAcc tablosundaki standart alanları veya bir View'ı kullanacağız.
+            // Örnek: CreditLimit ve RiskBalance (Genelde hesaplanmış alan veya ayrı tablo)
+            // Basitlik için CreditLimit alıyoruz. Gerçek bakiye için "trCurrAccTransaction" toplamı gerekebilir,
+            // fakat performans için "prCurrAcc" üzerindeki kümülatif alanları (varsa) tercih ederiz.
+            // Varsayım: prCurrAcc tablosunda "CreditLimit" var. Bakiye için sp_Renev_GetCustomerFinancialStatus mantığını toplu çalıştıran bir sorgu.
+            
+            // Eğer Nebim'de hazır bir "CurrentBalance" kolonu yoksa, bunu hesaplamak zor olabilir.
+            // Şimdilik CreditLimit çekiyoruz. Bakiye için ayrı bir View olması önerilir.
+            
+            var sql = @"
+                SELECT 
+                    CurrAccCode,
+                    CreditLimit,
+                    0 as Balance -- TODO: Gerçek bakiye için View eklenmeli
+                FROM prCurrAcc WITH(NOLOCK)
+                WHERE CurrAccTypeCode IN (1, 2, 3, 4, 5) -- Müşteri tipleri
+                AND IsBlocked = 0
+            ";
+
+            var sessionId = await GetSessionIdAsync();
+            if (string.IsNullOrEmpty(sessionId)) return new List<NebimBalanceDto>();
+
+            var client = _httpClientFactory.CreateClient("NebimV3Client");
+            var content = new StringContent(JsonSerializer.Serialize(new { CustomQuery = sql }), Encoding.UTF8, "application/json");
+            var response = await client.PostAsync($"/(S({sessionId}))/IntegratorService/ExecuteQuery", content);
+
+             if (response.IsSuccessStatusCode)
+             {
+                 var responseContent = await response.Content.ReadAsStringAsync();
+                 var jsonResponse = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+                 
+                 if (jsonResponse != null && jsonResponse.TryGetValue("Table", out var tableObj))
+                 {
+                      var rows = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(tableObj.ToString()!);
+                      if (rows != null)
+                      {
+                          return rows.Select(r => new NebimBalanceDto
+                          {
+                              CurrAccCode = GetStringValue(r, "CurrAccCode"),
+                              CreditLimit = GetDecimalValue(r, "CreditLimit"),
+                              Balance = GetDecimalValue(r, "Balance")
+                          }).ToList();
+                      }
+                 }
+             }
+             else
+             {
+                  var errData = await response.Content.ReadAsStringAsync();
+                _logger.LogError("GetBatchCustomerBalancesAsync failed. HTTP {Status} - {Content}. URL: {Url}", response.StatusCode, errData, $"/(S({sessionId}))/IntegratorService/ExecuteQuery");
+             }
+             return new List<NebimBalanceDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Batch Balance Fetch Error");
+            return new List<NebimBalanceDto>();
+        }
+    }
 
     public async Task<FinancialStatusDto> GetCustomerFinancialStatusAsync(string currAccCode)
     {
@@ -2072,5 +2210,73 @@ public class NebimV3Service : INebimV3Service
             _logger.LogError(ex, "Exception in GetWaybillDetailsFromNebimAsync");
             return null;
         }
+    }
+
+    // ============= KONTROL METODLARI =============
+
+    public async Task<List<string>> CheckOrderLinesExistInNebimAsync(List<string> orderLineIds)
+    {
+        if (orderLineIds == null || !orderLineIds.Any())
+        {
+            return new List<string>();
+        }
+
+        var connectionString = _configuration.GetConnectionString("NebimConnection");
+        if (string.IsNullOrEmpty(connectionString))
+        {
+            _logger.LogError("NebimConnection string is not configured!");
+            return new List<string>();
+        }
+
+        var existingIds = new List<string>();
+
+        try
+        {
+            using var connection = new SqlConnection(connectionString);
+            await connection.OpenAsync();
+
+            // SQL IN clause parameter limit handling (take first 2000 for safety)
+            var idsToCheck = orderLineIds.Distinct().Take(2000).ToList();
+            if(!idsToCheck.Any()) return existingIds;
+
+            // Parametrik sorgu oluşturma
+            var parameters = new List<string>();
+            var sqlParams = new List<SqlParameter>();
+
+            for (int i = 0; i < idsToCheck.Count; i++)
+            {
+                var paramName = $"@p{i}";
+                parameters.Add(paramName);
+                sqlParams.Add(new SqlParameter(paramName, idsToCheck[i]));
+            }
+
+            var sql = $@"
+                SELECT OrderLineID 
+                FROM stOrder WITH(NOLOCK)
+                WHERE OrderLineID IN ({string.Join(",", parameters)})";
+
+            using var command = new SqlCommand(sql, connection);
+            foreach (var p in sqlParams)
+            {
+                command.Parameters.Add(p);
+            }
+
+            using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (!reader.IsDBNull(0))
+                {
+                    existingIds.Add(reader.GetGuid(0).ToString());
+                }
+            }
+
+            _logger.LogInformation("CheckOrderLinesExistInNebimAsync: Checked {Count} IDs, found {Found} existing in stOrder.", idsToCheck.Count, existingIds.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error checking order lines in Nebim stOrder table.");
+        }
+
+        return existingIds;
     }
 }

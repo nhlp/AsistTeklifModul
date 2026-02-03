@@ -72,6 +72,8 @@ public class NebimFetchedOrderLineDto
     public string LineId { get; set; } = string.Empty;
     public string ItemCode { get; set; } = string.Empty;
     public decimal Qty { get; set; }
+    public decimal ShippedQty { get; set; }
+    public decimal RemainingQty => Qty - ShippedQty;
     public string? Barcode { get; set; }
     public string? LineDescription { get; set; }
 }

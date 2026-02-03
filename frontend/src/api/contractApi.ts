@@ -217,6 +217,19 @@ export enum PaymentMethodType {
   PromissoryNote = 145
 }
 
+// ==================== STATUS CHANGE DTOs ====================
+
+export interface CancelContractDto {
+  contractId: string;
+  cancellationReason: string;
+  refundPayments?: boolean;
+}
+
+export interface ReviseContractDto {
+  contractId: string;
+  revisionReason: string;
+}
+
 // ==================== API METHODS ====================
 
 export const contractApi = {
@@ -256,7 +269,7 @@ export const contractApi = {
    * Sözleşme güncelle
    */
   update: async (id: string, data: UpdateContractDto): Promise<ContractDetailDto> => {
-    const response = await api.put(`/api/Contracts/${id}`, data);
+    const response = await api.post(`/api/Contracts/update/${id}`, data);
     return response.data;
   },
 
@@ -264,7 +277,7 @@ export const contractApi = {
    * Sözleşme sil
    */
   delete: async (id: string): Promise<void> => {
-    await api.delete(`/api/Contracts/${id}`);
+    await api.post(`/api/Contracts/delete/${id}`);
   },
 
   /**
@@ -392,14 +405,14 @@ export const contractApi = {
    * Ödeme dosyasını sil
    */
   deletePaymentFile: async (fileId: string): Promise<void> => {
-    await api.delete(`/api/Contracts/payment-files/${fileId}`);
+    await api.post(`/api/Contracts/payment-files/delete/${fileId}`);
   },
 
   /**
    * Ödeme kaydını sil
    */
   deletePayment: async (paymentDocumentId: string): Promise<void> => {
-    await api.delete(`/api/Contracts/payments/${paymentDocumentId}`);
+    await api.post(`/api/Contracts/payments/delete/${paymentDocumentId}`);
   },
 
   /**
@@ -437,36 +450,57 @@ export const contractApi = {
     );
     return response.data;
   },
+
+  /**
+   * Sözleşme iptal et (Ödeme sonrası - Finans Müdürü yetkisi)
+   */
+  cancelContract: async (data: CancelContractDto): Promise<ContractDetailDto> => {
+    const response = await api.post(`/api/Contracts/${data.contractId}/cancel`, data);
+    return response.data;
+  },
+
+  /**
+   * Sözleşme revize et - Teklifi düzenleme moduna döndürür
+   */
+  reviseContract: async (data: ReviseContractDto): Promise<ContractDetailDto> => {
+    const response = await api.post(`/api/Contracts/${data.contractId}/revise`, data);
+    return response.data;
+  },
 };
 
 // ==================== HELPER FUNCTIONS ====================
 
 /**
  * Sözleşme durumunun Türkçe metnini döndürür
+ * Backend JsonStringEnumConverter kullandığı için hem string hem numeric değerleri destekler
  */
-export const getContractStatusText = (status: ContractStatus): string => {
-  const texts: Record<ContractStatus, string> = {
-    [ContractStatus.Active]: 'Aktif',
-    [ContractStatus.Pending]: 'Ödeme Bekliyor',
-    [ContractStatus.Cancelled]: 'İptal',
-    [ContractStatus.Completed]: 'Tamamlandı',
-    [ContractStatus.Expired]: 'Süresi Doldu'
-  };
-  return texts[status] || 'Bilinmeyen';
+export const getContractStatusText = (status: ContractStatus | string | number): string => {
+  // Gelen değer string ise (Backend Enum Converter yüzünden) uygun formata çevir veya direkt kontrol et
+  const statusStr = String(status);
+
+  if (statusStr === '0' || statusStr === 'Active') return 'Aktif';
+  if (statusStr === '1' || statusStr === 'Pending') return 'Ödeme Bekliyor';
+  if (statusStr === '2' || statusStr === 'Cancelled') return 'İptal';
+  if (statusStr === '3' || statusStr === 'Completed') return 'Tamamlandı';
+  if (statusStr === '4' || statusStr === 'Expired') return 'Süresi Doldu';
+
+  return 'Bilinmeyen: ' + statusStr;
 };
 
 /**
  * Sözleşme durumunun rengini döndürür (MUI Chip color)
+ * Backend JsonStringEnumConverter kullandığı için hem string hem numeric değerleri destekler
  */
-export const getContractStatusColor = (status: ContractStatus): 'default' | 'warning' | 'error' | 'success' | 'info' => {
-  const colors: Record<ContractStatus, any> = {
-    [ContractStatus.Active]: 'success',
-    [ContractStatus.Pending]: 'warning',
-    [ContractStatus.Cancelled]: 'error',
-    [ContractStatus.Completed]: 'info',
-    [ContractStatus.Expired]: 'default'
-  };
-  return colors[status] || 'default';
+export const getContractStatusColor = (status: ContractStatus | string | number): 'default' | 'warning' | 'error' | 'success' | 'info' => {
+  const statusStr = String(status);
+
+  if (statusStr === '0' || statusStr === 'Active') return 'success';
+  if (statusStr === '1' || statusStr === 'Pending') return 'warning';
+  if (statusStr === '2' || statusStr === 'Cancelled') return 'error';
+  if (statusStr === '3' || statusStr === 'Completed') return 'info';
+  if (statusStr === '4' || statusStr === 'Expired') return 'default';
+
+  return 'default';
 };
 
 /**

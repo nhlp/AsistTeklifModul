@@ -15,6 +15,7 @@ export interface QuoteListItemDto {
   totalAmount: number;
   status: QuoteStatus;
   isConvertedToContract: boolean;
+  contractId?: string;
   lineCount: number;
   createdAt: string;
 }
@@ -260,7 +261,7 @@ export const quoteApi = {
    * Teklif güncelle
    */
   update: async (id: string, data: UpdateQuoteDto): Promise<QuoteDetailDto> => {
-    const response = await api.put(`/api/Quotes/${id}`, data);
+    const response = await api.post(`/api/Quotes/update/${id}`, data);
     return response.data;
   },
 
@@ -268,7 +269,7 @@ export const quoteApi = {
    * Teklif sil
    */
   delete: async (id: string): Promise<void> => {
-    await api.delete(`/api/Quotes/${id}`);
+    await api.post(`/api/Quotes/delete/${id}`);
   },
 
   /**
@@ -300,33 +301,42 @@ export const quoteApi = {
 /**
  * Teklif durumunun Türkçe metnini döndürür
  */
-export const getQuoteStatusText = (status: QuoteStatus): string => {
-  const texts: Record<QuoteStatus, string> = {
-    [QuoteStatus.Draft]: 'Taslak',
-    [QuoteStatus.PendingSalesManager]: 'Satış Müdürü Onayı Bekliyor',
-    [QuoteStatus.PendingOwner]: 'İşletme Sahibi Onayı Bekliyor',
-    [QuoteStatus.Approved]: 'Onaylandı',
-    [QuoteStatus.Rejected]: 'Reddedildi',
-    [QuoteStatus.Cancelled]: 'İptal',
-    [QuoteStatus.ConvertedToContract]: 'Sözleşmeye Dönüştürüldü'
-  };
-  return texts[status] || 'Bilinmeyen';
+/**
+ * Teklif durumunun Türkçe metnini döndürür
+ */
+export const getQuoteStatusText = (status: QuoteStatus | string | number): string => {
+  // Gelen değer string ise (Backend Enum Converter yüzünden) uygun formata çevir veya direkt kontrol et
+  const statusStr = String(status);
+
+  if (statusStr === '0' || statusStr === 'Draft') return 'Onay Bekliyor';
+  if (statusStr === '1' || statusStr === 'PendingSalesManager') return 'Satış Müdürü Onayı Bekliyor';
+  if (statusStr === '2' || statusStr === 'PendingOwner') return 'İşletme Sahibi Onayı Bekliyor';
+  if (statusStr === '3' || statusStr === 'Approved') return 'Onaylandı';
+  if (statusStr === '4' || statusStr === 'Rejected') return 'Reddedildi';
+  if (statusStr === '5' || statusStr === 'Cancelled') return 'İptal';
+  if (statusStr === '6' || statusStr === 'ConvertedToContract') return 'Sözleşmeye Dönüştürüldü';
+
+  return 'Bilinmeyen: ' + statusStr;
 };
 
 /**
  * Teklif durumunun rengini döndürür (MUI Chip color)
  */
-export const getQuoteStatusColor = (status: QuoteStatus): 'default' | 'warning' | 'info' | 'success' | 'error' => {
-  const colors: Record<QuoteStatus, any> = {
-    [QuoteStatus.Draft]: 'default',
-    [QuoteStatus.PendingSalesManager]: 'warning',
-    [QuoteStatus.PendingOwner]: 'info',
-    [QuoteStatus.Approved]: 'success',
-    [QuoteStatus.Rejected]: 'error',
-    [QuoteStatus.Cancelled]: 'error',
-    [QuoteStatus.ConvertedToContract]: 'success'
-  };
-  return colors[status] || 'default';
+/**
+ * Teklif durumunun rengini döndürür (MUI Chip color)
+ */
+export const getQuoteStatusColor = (status: QuoteStatus | string | number): 'default' | 'warning' | 'info' | 'success' | 'error' => {
+  const statusStr = String(status);
+
+  if (statusStr === '0' || statusStr === 'Draft') return 'default';
+  if (statusStr === '1' || statusStr === 'PendingSalesManager') return 'warning';
+  if (statusStr === '2' || statusStr === 'PendingOwner') return 'info';
+  if (statusStr === '3' || statusStr === 'Approved') return 'success';
+  if (statusStr === '4' || statusStr === 'Rejected') return 'error';
+  if (statusStr === '5' || statusStr === 'Cancelled') return 'error';
+  if (statusStr === '6' || statusStr === 'ConvertedToContract') return 'success';
+
+  return 'default';
 };
 
 /**

@@ -477,6 +477,51 @@ public class ProductsController : ControllerBase
                  product = await GetProductDetailInternal(barcode: inputSerial);
              }
 
+             // =========================================================================
+             // ÖNCELİK 5: Hiçbir standart yöntemle bulunamadıysa SP Search (v2) dene
+             // Bu, veritabanında barkod olarak kayıtlı ama "MobilSiparis_UrunDetayGetir" ile direkt çekilemeyen
+             // veya farklı bir alanda eşleşen ürünleri bulabilir.
+             // =========================================================================
+             if (product == null)
+             {
+                _logger.LogInformation("Step 5: Fallback to Renev_ProductSearch (v2) for: {Term}", inputSerial);
+                var procRequest = new NebimProcedureRequestDto(
+                    "Renev_ProductSearch",
+                    new Dictionary<string, object>
+                    {
+                        { "Arama", inputSerial },
+                        { "CurrAccCode", string.Empty },
+                        { "DocCurrencyCode", "EUR" },
+                        { "MaxResults", 1 } // Sadece en iyi eşleşmeyi istiyoruz
+                    }
+                );
+
+                var spResponse = await _nebimService.RunProcedureAsync(procRequest);
+                
+                if (spResponse.Success && spResponse.Data != null && spResponse.Data.Count > 0)
+                {
+                    // İlk eşleşen ürünü bulduk
+                    var match = spResponse.Data.First();
+                    var itemCode = GetStringValue(match, "ItemCode");
+                    var colorCode = GetStringValue(match, "ColorCode");
+                    var itemDim1Code = GetStringValue(match, "ItemDim1Code");
+                    var itemDim2Code = GetStringValue(match, "ItemDim2Code");
+                    var barcode = GetStringValue(match, "Barcode");
+                    
+                    _logger.LogInformation("Found product via Fallback Search! ItemCode: {ItemCode}", itemCode);
+
+                    // Şimdi detaylarını çekelim
+                    product = await GetProductDetailInternal(
+                         itemCode: itemCode,
+                         colorCode: colorCode,
+                         itemDim1Code: itemDim1Code,
+                         itemDim2Code: itemDim2Code,
+                         barcode: barcode // Bulunan barkodu da gönderelim
+                     );
+                }
+             }
+
+
              if (product == null) 
              {
                  _logger.LogWarning("Product not found for input: {Serial}", inputSerial);

@@ -472,6 +472,13 @@ html.dark-mode .mode-btn.active,
   margin-top: 16px; 
 }
 
+/* --- Table Responsive Wrapper --- */
+.order-table-wrapper {
+  overflow-x: auto;
+  margin: -8px;
+  padding: 8px;
+}
+
 /* --- Table --- */
 .order-table-container { 
   overflow-x: auto;

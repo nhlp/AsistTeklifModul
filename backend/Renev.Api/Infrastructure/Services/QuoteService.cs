@@ -28,6 +28,7 @@ public class QuoteService : IQuoteService
 {
     private readonly RenevDbContext _context;
     private readonly IEmailService _emailService; // Bu servisin güncellendiği varsayıldı
+    private readonly IContractService _contractService; // ✅ YENİ: Sözleşme işlemleri için servisi enjekte ediyoruz
     private readonly ILogger<QuoteService> _logger;
     // ✅ YENİ: KDV Oranı
     private const decimal VAT_RATE_PERCENT = 20m;
@@ -35,10 +36,12 @@ public class QuoteService : IQuoteService
     public QuoteService(
       RenevDbContext context,
       IEmailService emailService,
+      IContractService contractService,
       ILogger<QuoteService> logger)
     {
         _context = context;
         _emailService = emailService;
+        _contractService = contractService;
         _logger = logger;
     }
     // ✅ YENİ: Otomatik plan oluşturmayı kaldırıp sadece kaydetme metodunu kullanacağız
@@ -59,7 +62,7 @@ public class QuoteService : IQuoteService
                 CurrencyCode = itemDto.CurrencyCode,
                 ExchangeRate = itemDto.ExchangeRate ?? 1m, // Null ise 1 al
                 AmountInTRY = itemDto.AmountInTRY, // Frontend'in hesapladığı TL tutarı
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
             };
 
             _context.PaymentPlanItems.Add(paymentItem);
@@ -109,7 +112,7 @@ public class QuoteService : IQuoteService
             Notes = dto.Notes,
             Status = QuoteStatus.Draft,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow.AddHours(3)
         };
 
         // 3. Satırları ekle (Index kullanarak)
@@ -141,7 +144,7 @@ public class QuoteService : IQuoteService
                 CurrencyCode = lineDto.CurrencyCode,
                 ExchangeRate = lineDto.ExchangeRate, 
                 TotalAmountInTRY = lineCalculation.TotalAmountInTRY, 
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
       
       
             };
@@ -228,7 +231,7 @@ public class QuoteService : IQuoteService
       updatedByName,
       quote.QuoteLines.Select(MapToQuoteLineDto).ToList(),
   //  Ödeme planı DTO'ya maplendi
-  quote.PaymentPlanItems.Select(p => new PaymentPlanItemDto(
+  quote.PaymentPlanItems.OrderBy(p => p.InstallmentNumber).Select(p => new PaymentPlanItemDto(
                 p.Id,
                 p.InstallmentNumber,
                 p.DueDate,
@@ -319,6 +322,7 @@ public class QuoteService : IQuoteService
               q.TotalAmount,
               q.Status,
               q.IsConvertedToContract,
+              q.ContractId,
               q.QuoteLines.Count,
               q.CreatedAt
           ))
@@ -395,7 +399,7 @@ public class QuoteService : IQuoteService
         quote.NetAmount = calculation.NetAmount;
         quote.VatAmount = calculation.VatAmount;
         quote.TotalAmount = calculation.TotalAmount;
-        quote.UpdatedAt = DateTime.UtcNow;
+        quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
         quote.UpdatedBy = userId;
 
         // 4. Yeni satırları ekle (Create ile aynı mantık)
@@ -425,7 +429,7 @@ public class QuoteService : IQuoteService
                 CurrencyCode = lineDto.CurrencyCode,
                 ExchangeRate = lineDto.ExchangeRate,
                 TotalAmountInTRY = lineCalculation.TotalAmountInTRY,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
             };
             _context.QuoteLines.Add(quoteLine);
         }
@@ -458,7 +462,7 @@ public class QuoteService : IQuoteService
         }
 
         quote.IsDeleted = true;
-        quote.DeletedAt = DateTime.UtcNow;
+        quote.DeletedAt = DateTime.UtcNow.AddHours(3);
         quote.UpdatedBy = userId;
 
         await _context.SaveChangesAsync();
@@ -481,7 +485,7 @@ public class QuoteService : IQuoteService
 
         var oldStatus = quote.Status;
         quote.Status = dto.NewStatus;
-        quote.UpdatedAt = DateTime.UtcNow;
+        quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
         quote.UpdatedBy = userId;
 
         // Durum bazlı işlemler
@@ -493,26 +497,75 @@ public class QuoteService : IQuoteService
 
             case QuoteStatus.PendingOwner:
                 // Satış müdürü onayladı
-                quote.SalesManagerApprovedAt = DateTime.UtcNow;
+                quote.SalesManagerApprovedAt = DateTime.UtcNow.AddHours(3);
                 quote.SalesManagerApprovedBy = userId;
                 break;
 
             case QuoteStatus.Approved:
                 // İşletme sahibi onayladı
-                quote.OwnerApprovedAt = DateTime.UtcNow;
+                quote.OwnerApprovedAt = DateTime.UtcNow.AddHours(3);
                 quote.OwnerApprovedBy = userId;
+
+                // ✅ YENİ: Otomatik Sözleşme Oluşturma
+                // Not: Eğer zaten sözleşmesi varsa tekrar oluşturma
+                if (!quote.IsConvertedToContract)
+                {
+                    // Değişiklikleri önce kaydetmemiz gerekebilir çünkü ContractService veriyi DB'den okuyacak
+                    // Ancak aynı context ise sorun olmaz. Garanti olsun diye kaydedelim.
+                    await _context.SaveChangesAsync();
+
+                    var contractDto = new ConvertQuoteToContractDto(
+                        quote.Id,
+                        null, // StartDate varsayılan
+                        null, // EndDate varsayılan
+                        null  // Notes
+                    );
+                    await _contractService.CreateContractFromQuoteAsync(contractDto, userId);
+
+                    // CreateContractFromQuoteAsync quote'u tekrar güncellediği için buradaki referansı yenilememiz gerekebilir
+                    // veya context bunu halleder.
+                }
+                break;
+
+            case QuoteStatus.Draft:
+                // ✅ YENİ: Revize işlemi
+                // Eğer sözleşmeye çevrilmişse ve revize (Draft) isteniyorsa,
+                // Sözleşmenin ödemesi yoksa sözleşmeyi sil.
+                if (quote.IsConvertedToContract && quote.ContractId.HasValue)
+                {
+                    // Sözleşmeyi silmeyi dene (ContractService içinde ödeme kontrolü var)
+                    // DeleteContractAsync metodu quote.Status'u Approved'e çekiyor,
+                    // ama biz burada tekrar Draft yapacağız.
+                    await _contractService.DeleteContractAsync(quote.ContractId.Value, userId);
+
+                    // DeleteContractAsync quote'u güncelledi, tekrar Draft'a çekiyoruz
+                    quote.Status = QuoteStatus.Draft;
+                    quote.IsConvertedToContract = false;
+                    quote.ContractId = null;
+                }
                 break;
 
             case QuoteStatus.Rejected:
-                quote.RejectedAt = DateTime.UtcNow;
+                quote.RejectedAt = DateTime.UtcNow.AddHours(3);
                 quote.RejectedBy = userId;
                 quote.RejectionReason = dto.Reason;
+                // Red durumunda da sözleşme varsa iptal edilmeli mi? İş kuralına göre değişir.
+                // Şimdilik sadece revize (Draft) durumunda silme yapıyoruz.
                 break;
 
             case QuoteStatus.Cancelled:
-                quote.RejectedAt = DateTime.UtcNow;
+                quote.RejectedAt = DateTime.UtcNow.AddHours(3);
                 quote.RejectedBy = userId;
                 quote.RejectionReason = dto.Reason ?? "İptal edildi";
+                
+                // İptal durumunda da sözleşme varsa silinmeli
+                if (quote.IsConvertedToContract && quote.ContractId.HasValue)
+                {
+                     await _contractService.DeleteContractAsync(quote.ContractId.Value, userId);
+                     quote.Status = QuoteStatus.Cancelled;
+                     quote.IsConvertedToContract = false;
+                     quote.ContractId = null;
+                }
                 break;
         }
 
@@ -681,7 +734,7 @@ public class QuoteService : IQuoteService
         if (emailSent)
         {
             quote.IsEmailSent = true;
-            quote.EmailSentAt = DateTime.UtcNow;
+            quote.EmailSentAt = DateTime.UtcNow.AddHours(3);
             quote.EmailSentTo = dto.ToEmail;
             await _context.SaveChangesAsync();
 
@@ -746,6 +799,7 @@ public class QuoteService : IQuoteService
                 quote.TotalAmount, // Bu zaten TRY
                 quote.Status,
           quote.IsConvertedToContract,
+          quote.ContractId,
           quote.QuoteLines.Count,
           quote.CreatedAt
         );

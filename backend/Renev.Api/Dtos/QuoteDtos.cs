@@ -159,6 +159,7 @@ public record QuoteListItemDto(
     decimal TotalAmount,
     QuoteStatus Status,
     bool IsConvertedToContract,
+    Guid? ContractId,
     int LineCount,
     DateTime CreatedAt
 );

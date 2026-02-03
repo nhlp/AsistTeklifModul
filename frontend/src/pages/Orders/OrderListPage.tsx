@@ -20,6 +20,7 @@ import {
 } from '@mui/icons-material';
 import { useDebounce } from '../../hooks/useDebounce';
 import { exportToCSV, printTable } from '../../utils/exportHelper';
+import { formatDateTimeShort } from '../../utils/dateUtils';
 import api from '../../api/apiClient';
 import { PermissionGuard } from '../../auth/PermissionGuard';
 
@@ -34,6 +35,7 @@ interface Order {
   totalAmount: number;
   status: number;
   isSyncedWithNebim: boolean;
+  nebimOrderId?: string;
   lineCount: number;
   createdAt: string;
 }
@@ -77,6 +79,8 @@ interface OrderLine {
   colorCode?: string;
   itemDim1Code?: string;
   qty: number;
+  shippedQty: number;
+  remainingQty: number;
   unitPrice: number;
   discountRate: number;
   totalAmount: number;
@@ -92,7 +96,8 @@ const getStatusText = (status: number): string => {
     4: 'Kargoya Verildi',
     5: 'Teslim Edildi',
     6: 'İptal',
-    7: 'İade'
+    7: 'İade',
+    8: 'Sözleşme Bekliyor'
   };
   return statuses[status] || 'Bilinmeyen';
 };
@@ -111,26 +116,15 @@ const getStatusColor = (status: number) => {
   return colors[status] || 'default';
 };
 
-const formatDate = (dateString: string): string => {
-  if (!dateString) return '-';
-  const date = new Date(dateString);
-  const day = date.getDate().toString().padStart(2, '0');
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const year = date.getFullYear();
-  const hour = date.getHours().toString().padStart(2, '0');
-  const minute = date.getMinutes().toString().padStart(2, '0');
-  return `${day}.${month}.${year} ${hour}:${minute}`;
-};
-
 // Column definitions
 const getOrderColumns = () => [
   { header: 'Sipariş No', accessor: (o: Order) => o.orderNumber || 'Bekliyor' },
   { header: 'Müşteri Kodu', accessor: (o: Order) => o.customerCode },
   { header: 'Müşteri Adı', accessor: (o: Order) => o.customerName },
-  { header: 'İşlem Tarihi', accessor: (o: Order) => formatDate(o.createdAt) },
+  { header: 'İşlem Tarihi', accessor: (o: Order) => formatDateTimeShort(o.createdAt) },
   { header: 'Tutar', accessor: (o: Order) => `${o.totalAmount.toFixed(2)} ${o.currencyCode}`, align: 'right' as const },
   { header: 'Durum', accessor: (o: Order) => getStatusText(o.status) },
-  { header: 'Nebim', accessor: (o: Order) => o.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor' }
+  { header: 'Nebim', accessor: (o: Order) => (o.nebimOrderId) ? 'Gönderildi' : 'Bekliyor' }
 ];
 
 export default function OrderListPage() {
@@ -175,15 +169,16 @@ export default function OrderListPage() {
 
   // İstatistikler
   const stats = useMemo(() => {
-    const total = orders.length;
-    const draft = orders.filter(o => o.status === 0).length;
-    const pending = orders.filter(o => o.status === 1).length;
-    const approved = orders.filter(o => o.status === 2).length;
-    const processing = orders.filter(o => o.status === 3).length;
-    const shipped = orders.filter(o => o.status === 4).length;
-    const unsyncedApproved = orders.filter(o => !o.isSyncedWithNebim && o.status === 2).length;
+    // const total = orders.length;
+    // const draft = orders.filter(o => o.status === 0).length;
+    // const pending = orders.filter(o => o.status === 1).length;
+    // const approved = orders.filter(o => o.status === 2).length;
+    // const processing = orders.filter(o => o.status === 3).length;
+    // const shipped = orders.filter(o => o.status === 4).length;
+    // const unsyncedApproved = orders.filter(o => !o.isSyncedWithNebim && o.status === 2).length;
 
-    return { total, draft, pending, approved, processing, shipped, unsyncedApproved };
+    // return { total, draft, pending, approved, processing, shipped, unsyncedApproved };
+    return { total: 0, draft: 0, pending: 0, approved: 0, processing: 0, shipped: 0, unsyncedApproved: 0 };
   }, [orders]);
 
   // --- SERVER SIDE STATE ---
@@ -215,6 +210,7 @@ export default function OrderListPage() {
       });
 
       setOrders(response.data.orders || []);
+      console.log("Orders Data:", response.data.orders); // DEBUG
       setTotalCount(response.data.totalCount || 0);
 
     } catch (err: any) {
@@ -308,7 +304,7 @@ export default function OrderListPage() {
     if (!orderToDelete) return;
 
     try {
-      await api.delete(`/api/Orders/${orderToDelete.id}`);
+      await api.post(`/api/Orders/delete/${orderToDelete.id}`);
 
       setSnackbar({
         open: true,
@@ -415,12 +411,12 @@ export default function OrderListPage() {
             Sipariş Yönetimi
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Toplam {stats.total} sipariş • {stats.approved} onaylandı • {stats.pending} beklemede
+            Toplam {totalCount} sipariş {/* • {stats.approved} onaylandı • {stats.pending} beklemede */}
           </Typography>
         </Box>
 
         <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' } }}>
-          <Button
+          {/* <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
             onClick={loadOrders}
@@ -428,7 +424,37 @@ export default function OrderListPage() {
             sx={{ display: { xs: 'none', sm: 'flex' } }} // Sadece masaüstünde göster
           >
             Yenile
+          </Button> */}
+
+          <Button
+            variant="outlined"
+            color="info"
+            startIcon={<SyncIcon />}
+            onClick={async () => {
+              try {
+                setLoading(true);
+                const res = await api.post('/api/Orders/check-nebim-status');
+                setSnackbar({
+                  open: true,
+                  message: res.data.message,
+                  severity: 'success'
+                });
+                loadOrders();
+              } catch (err: any) {
+                setSnackbar({
+                  open: true,
+                  message: 'Kontrol sırasında hata oluştu',
+                  severity: 'error'
+                });
+              } finally {
+                setLoading(false);
+              }
+            }}
+            sx={{ display: { xs: 'none', sm: 'flex' } }}
+          >
+            Nebim Durumlarını Güncelle
           </Button>
+
           <PermissionGuard permission="Permissions.Orders.Create">
             <Button
               variant="contained"
@@ -469,7 +495,7 @@ export default function OrderListPage() {
                   o.orderNumber || 'Bekliyor',
                   o.customerCode,
                   `"${o.customerName}"`,
-                  formatDate(o.orderDate),
+                  formatDateTimeShort(o.orderDate),
                   o.totalAmount.toFixed(2),
                   getStatusText(o.status),
                   o.isSyncedWithNebim ? 'Gönderildi' : 'Bekliyor'
@@ -494,6 +520,7 @@ export default function OrderListPage() {
       </Box>
 
       {/* İstatistikler */}
+      {/* 
       <Grid container spacing={2} sx={{ mb: 3, display: { xs: 'none', md: 'flex' } }}>
         <Grid item xs={6} sm={4} md={2}>
           <Card>
@@ -568,6 +595,7 @@ export default function OrderListPage() {
           </Card>
         </Grid>
       </Grid>
+      */}
 
       {/* Filtreler */}
       <Paper sx={{ p: 2, mb: 3 }}>
@@ -754,7 +782,7 @@ export default function OrderListPage() {
                         <Typography variant="caption" color="text.secondary" display="block">İşlem Tarihi</Typography>
                         <Box sx={{ display: 'flex', alignItems: 'center' }}>
                           <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
-                          <Typography variant="body2">{formatDate(order.createdAt)}</Typography>
+                          <Typography variant="body2">{formatDateTimeShort(order.createdAt)}</Typography>
                         </Box>
                       </Grid>
                       <Grid item xs={6}>
@@ -765,7 +793,7 @@ export default function OrderListPage() {
                       </Grid>
                       <Grid item xs={6}>
                         <Typography variant="caption" color="text.secondary" display="block">Nebim</Typography>
-                        {order.isSyncedWithNebim ? (
+                        {(order.nebimOrderId) ? (
                           <Chip label="Gönderildi" color="success" size="small" icon={<SyncIcon />} sx={{ height: 24 }} />
                         ) : (
                           <Chip label="Bekliyor" color="error" size="small" icon={<Warning />} variant="outlined" sx={{ height: 24 }} />
@@ -923,7 +951,7 @@ export default function OrderListPage() {
                           <Box sx={{ display: 'flex', alignItems: 'center' }}>
                             <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
                             <Typography variant="body2">
-                              {formatDate(order.createdAt)}
+                              {formatDateTimeShort(order.createdAt)}
                             </Typography>
                           </Box>
                         </Stack>
@@ -1103,7 +1131,7 @@ export default function OrderListPage() {
                     backdropFilter: 'blur(10px)'
                   }}
                 />
-                {selectedOrder.isSyncedWithNebim ? (
+                {selectedOrder.nebimOrderId ? (
                   <Chip
                     icon={<SyncIcon />}
                     label="Nebim'de"
@@ -1208,7 +1236,7 @@ export default function OrderListPage() {
                             }
                             secondary={
                               <Typography variant="body2" fontWeight="600" color="text.primary">
-                                {formatDate(selectedOrder.orderDate)}
+                                {formatDateTimeShort(selectedOrder.orderDate)}
                               </Typography>
                             }
                           />
@@ -1224,7 +1252,7 @@ export default function OrderListPage() {
                               }
                               secondary={
                                 <Typography variant="body2" fontWeight="600" color="text.primary">
-                                  {formatDate(selectedOrder.deliveryDate)}
+                                  {formatDateTimeShort(selectedOrder.deliveryDate)}
                                 </Typography>
                               }
                             />
@@ -1320,7 +1348,7 @@ export default function OrderListPage() {
                         <ListItem sx={{ px: 0 }}>
                           <ListItemText
                             primary="Oluşturma Tarihi"
-                            secondary={formatDate(selectedOrder.createdAt)}
+                            secondary={formatDateTimeShort(selectedOrder.createdAt)}
                           />
                         </ListItem>
                       </List>
@@ -1345,7 +1373,7 @@ export default function OrderListPage() {
                                 <strong>Onaylayan:</strong> {selectedOrder.approvedBy || 'Bilinmiyor'}
                               </Typography>
                               <Typography variant="body2">
-                                <strong>Tarih:</strong> {formatDate(selectedOrder.approvedAt)}
+                                <strong>Tarih:</strong> {formatDateTimeShort(selectedOrder.approvedAt)}
                               </Typography>
                             </Stack>
                           )}
@@ -1355,7 +1383,7 @@ export default function OrderListPage() {
                                 <strong>Reddeden:</strong> {selectedOrder.rejectedBy || 'Bilinmiyor'}
                               </Typography>
                               <Typography variant="body2">
-                                <strong>Tarih:</strong> {formatDate(selectedOrder.rejectedAt)}
+                                <strong>Tarih:</strong> {formatDateTimeShort(selectedOrder.rejectedAt)}
                               </Typography>
                               {selectedOrder.rejectionReason && (
                                 <Typography variant="body2" sx={{ mt: 1 }}>
@@ -1431,21 +1459,27 @@ export default function OrderListPage() {
                               }}>
                                 Açıklama
                               </TableCell>
+
                               <TableCell sx={{
                                 fontWeight: 'bold',
-
-                                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
-                                color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
-                              }}>
-                                Varyant
-                              </TableCell>
-                              <TableCell sx={{
-                                fontWeight: 'bold',
-
                                 bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
                                 color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
                               }}>
                                 Miktar
+                              </TableCell>
+                              <TableCell sx={{
+                                fontWeight: 'bold',
+                                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+                                color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+                              }}>
+                                Sevk
+                              </TableCell>
+                              <TableCell sx={{
+                                fontWeight: 'bold',
+                                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.palette.primary.light,
+                                color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : 'white'
+                              }}>
+                                Kalan
                               </TableCell>
                               <TableCell sx={{
                                 fontWeight: 'bold',
@@ -1496,28 +1530,26 @@ export default function OrderListPage() {
                                     {line.itemDescription}
                                   </Typography>
                                 </TableCell>
-                                <TableCell>
-                                  <Stack spacing={0.5}>
-                                    {line.colorCode && (
-                                      <Chip
-                                        label={`🎨 ${line.colorCode}`}
-                                        size="small"
-                                        variant="outlined"
-                                      />
-                                    )}
-                                    {line.itemDim1Code && (
-                                      <Chip
-                                        label={`📏 ${line.itemDim1Code}`}
-                                        size="small"
-                                        variant="outlined"
-                                      />
-                                    )}
-                                  </Stack>
-                                </TableCell>
+
                                 <TableCell align="right">
                                   <Typography variant="body2" fontWeight="bold">
                                     {line.qty}
                                   </Typography>
+                                </TableCell>
+                                <TableCell align="right">
+                                  <Chip
+                                    label={line.shippedQty}
+                                    size="small"
+                                    variant="outlined"
+                                    color={line.shippedQty > 0 ? "info" : "default"}
+                                  />
+                                </TableCell>
+                                <TableCell align="right">
+                                  <Chip
+                                    label={line.remainingQty}
+                                    size="small"
+                                    color={line.remainingQty > 0 ? "warning" : "success"}
+                                  />
                                 </TableCell>
                                 <TableCell align="right">
                                   <Typography variant="body2">
@@ -1735,8 +1767,8 @@ export default function OrderListPage() {
               </>
             )}
 
-            {/* Sadece Nebim Gönderme (Onaylı ama gönderilmemiş) */}
-            {selectedOrder && selectedOrder.status === 2 && !selectedOrder.isSyncedWithNebim && (
+            {/* Sadece Nebim Gönderme (Onaylı veya Hatalı İşleniyor ama gönderilmemiş) */}
+            {selectedOrder && (selectedOrder.status === 2 || selectedOrder.status === 3) && !selectedOrder.nebimOrderId && (
               <PermissionGuard permission="Permissions.Orders.Validate">
                 <Button
                   variant="contained"
@@ -1746,7 +1778,7 @@ export default function OrderListPage() {
                   size={isMobile ? "medium" : "large"}
                   fullWidth={isMobile}
                 >
-                  Nebim'e Gönder
+                  Nebim'e Gönder (Tekrar)
                 </Button>
               </PermissionGuard>
             )}
@@ -1781,7 +1813,7 @@ export default function OrderListPage() {
                   • Tutar: {orderToDelete.totalAmount.toFixed(2)} {orderToDelete.currencyCode}
                 </Typography>
                 <Typography variant="body2">
-                  • Tarih: {formatDate(orderToDelete.orderDate)}
+                  • Tarih: {formatDateTimeShort(orderToDelete.orderDate)}
                 </Typography>
               </Box>
             </Box>

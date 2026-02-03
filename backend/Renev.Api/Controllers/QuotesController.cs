@@ -98,7 +98,7 @@ public class QuotesController : ControllerBase
     /// <summary>
     /// Teklif güncelle
     /// </summary>
-    [HttpPut("{id}")]
+    [HttpPost("update/{id}")]
     [Authorize(Policy = Permissions.Quotes.Edit)]
     public async Task<ActionResult<QuoteDetailDto>> UpdateQuote(Guid id, [FromBody] UpdateQuoteDto dto)
     {
@@ -132,7 +132,7 @@ public class QuotesController : ControllerBase
     /// <summary>
     /// Teklif sil
     /// </summary>
-    [HttpDelete("{id}")]
+    [HttpPost("delete/{id}")]
     [Authorize(Policy = Permissions.Quotes.Cancel)]
     public async Task<ActionResult> DeleteQuote(Guid id)
     {

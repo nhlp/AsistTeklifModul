@@ -282,6 +282,25 @@ public record ConvertContractToOrderDto(
     string? OrderNotes
 );
 
+// ============= CONTRACT STATUS CHANGE DTO =============
+
+public record ChangeContractStatusDto(
+    [Required] Guid ContractId,
+    [Required] ContractStatus NewStatus,
+    string? Reason
+);
+
+public record CancelContractDto(
+    [Required] Guid ContractId,
+    [Required] string CancellationReason,
+    bool RefundPayments = false
+);
+
+public record ReviseContractDto(
+    [Required] Guid ContractId,
+    [Required] string RevisionReason
+);
+
 // ============= EMAIL DTO =============
 
 public record SendContractEmailDto(

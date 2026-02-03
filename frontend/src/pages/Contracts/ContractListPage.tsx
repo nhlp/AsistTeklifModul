@@ -3,14 +3,15 @@
 // ===============================================================================
 
 import { useState, useEffect, useMemo, ChangeEvent, MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Box, Typography, CircularProgress, Paper, Alert, Table, TableContainer,
-    TableHead, TableBody, TableRow, TableCell, IconButton, Button, TextField,
-    Pagination, InputAdornment, Chip, Menu, MenuItem, Dialog, DialogTitle,
-    DialogContent, DialogActions, Divider, Tooltip, Stack, FormControl,
-    InputLabel, Select, Card, CardContent, Grid, Collapse, Badge, CardActions,
-    Snackbar, LinearProgress, useTheme, useMediaQuery, SelectChangeEvent, Theme
+    Box, Paper, Typography, CircularProgress, Alert,
+    TableContainer, Table, TableHead, TableBody, TableRow, TableCell,
+    IconButton, Button, TextField, Pagination, InputAdornment, Chip,
+    Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions,
+    Divider, Tooltip, Stack, FormControl, InputLabel, Select, Card,
+    CardContent, Grid, Collapse, Badge, CardActions, Snackbar,
+    LinearProgress, useTheme, useMediaQuery, SelectChangeEvent, Theme
 } from '@mui/material';
 import {
     Delete as DeleteIcon, Search as SearchIcon,
@@ -28,13 +29,7 @@ import PaymentDocumentModal from './components/PaymentDocumentModal';
 import { PermissionGuard } from '../../auth/PermissionGuard';
 
 // Utility Functions
-const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('tr-TR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-    });
-};
+import { formatDateTimeShort } from '../../utils/dateUtils';
 
 const formatPrice = (price: number) => {
     return new Intl.NumberFormat('tr-TR', {
@@ -50,7 +45,7 @@ const getContractColumns = () => [
     { header: 'Sözleşme No', accessor: (c: ContractListItemDto) => c.contractNumber },
     { header: 'Müşteri Kodu', accessor: (c: ContractListItemDto) => c.customerCode },
     { header: 'Müşteri Adı', accessor: (c: ContractListItemDto) => c.customerName },
-    { header: 'Tarih', accessor: (c: ContractListItemDto) => formatDate(c.contractDate) },
+    { header: 'Tarih', accessor: (c: ContractListItemDto) => formatDateTimeShort(c.contractDate) },
     { header: 'Tutar', accessor: (c: ContractListItemDto) => `${formatPrice(c.totalAmount)} ${c.currencyCode}`, align: 'right' as const },
     { header: 'Kalan', accessor: (c: ContractListItemDto) => `${formatPrice(c.remainingAmount)} ${c.currencyCode}`, align: 'right' as const },
     { header: 'Durum', accessor: (c: ContractListItemDto) => getContractStatusText(c.status) }
@@ -58,6 +53,7 @@ const getContractColumns = () => [
 
 export default function ContractListPage() {
     const navigate = useNavigate();
+    const { id } = useParams<{ id?: string }>();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
@@ -97,15 +93,16 @@ export default function ContractListPage() {
     const [filtersExpanded, setFiltersExpanded] = useState(false);
 
     const stats = useMemo(() => {
-        const total = contracts.length;
-        const active = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Active).length;
-        const pending = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Pending).length;
-        const completed = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Completed).length;
-        const cancelled = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Cancelled).length;
-        const paymentEntered = contracts.filter((c: ContractListItemDto) => c.isPaymentDocumentEntered).length;
-        const convertedToOrder = contracts.filter((c: ContractListItemDto) => c.isConvertedToOrder).length;
+        // const total = contracts.length;
+        // const active = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Active).length;
+        // const pending = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Pending).length;
+        // const completed = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Completed).length;
+        // const cancelled = contracts.filter((c: ContractListItemDto) => c.status === ContractStatus.Cancelled).length;
+        // const paymentEntered = contracts.filter((c: ContractListItemDto) => c.isPaymentDocumentEntered).length;
+        // const convertedToOrder = contracts.filter((c: ContractListItemDto) => c.isConvertedToOrder).length;
 
-        return { total, active, pending, completed, cancelled, paymentEntered, convertedToOrder };
+        // return { total, active, pending, completed, cancelled, paymentEntered, convertedToOrder };
+        return { total: 0, active: 0, pending: 0, completed: 0, cancelled: 0, paymentEntered: 0, convertedToOrder: 0 };
     }, [contracts]);
 
     // --- SERVER SIDE STATE ---
@@ -144,6 +141,13 @@ export default function ContractListPage() {
             setLoading(false);
         }
     };
+
+    // URL'de ID varsa detayı aç
+    useEffect(() => {
+        if (id) {
+            loadContractDetail(id);
+        }
+    }, [id]);
 
     const loadContractDetail = async (contractId: string) => {
         try {
@@ -232,11 +236,11 @@ export default function ContractListPage() {
                         Sözleşme Yönetimi
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Toplam {stats.total} sözleşme • {stats.active} aktif • {stats.pending} ödeme bekliyor
+                        Toplam {totalCount} sözleşme {/* • {stats.active} aktif • {stats.pending} ödeme bekliyor */}
                     </Typography>
                 </Box>
                 <Stack direction="row" spacing={2}>
-                    <Button
+                    {/* <Button
                         variant="outlined"
                         startIcon={<RefreshIcon />}
                         onClick={loadContracts}
@@ -244,7 +248,7 @@ export default function ContractListPage() {
                         sx={{ display: { xs: 'none', sm: 'flex' } }}
                     >
                         Yenile
-                    </Button>
+                    </Button> */}
 
                     <Button
                         variant="outlined"
@@ -275,7 +279,7 @@ export default function ContractListPage() {
                                     c.contractNumber,
                                     c.customerCode,
                                     `"${c.customerName}"`,
-                                    formatDate(c.contractDate),
+                                    formatDateTimeShort(c.contractDate),
                                     c.totalAmount.toFixed(2),
                                     c.remainingAmount.toFixed(2),
                                     getContractStatusText(c.status)
@@ -299,6 +303,7 @@ export default function ContractListPage() {
             </Box>
 
             {/* İstatistikler */}
+            {/* 
             <Grid container spacing={2} sx={{ mb: 3, display: { xs: 'none', md: 'flex' } }}>
                 <Grid item xs={6} sm={4} md={2}>
                     <Card>
@@ -373,6 +378,7 @@ export default function ContractListPage() {
                     </Card>
                 </Grid>
             </Grid>
+            */}
 
             {/* Filtreler */}
             <Paper sx={{ p: 2, mb: 3 }}>
@@ -563,7 +569,7 @@ export default function ContractListPage() {
                                             {contract.customerName}
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary">
-                                            {formatDate(contract.contractDate)}
+                                            {formatDateTimeShort(contract.contractDate)}
                                         </Typography>
                                         <Box sx={{ mt: 2, mb: 2 }}>
                                             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
@@ -679,7 +685,7 @@ export default function ContractListPage() {
                                                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
                                                     <Event sx={{ mr: 0.5, fontSize: 16, color: 'text.secondary' }} />
                                                     <Typography variant="body2">
-                                                        {formatDate(contract.contractDate)}
+                                                        {formatDateTimeShort(contract.contractDate)}
                                                     </Typography>
                                                 </Box>
                                             </TableCell>

@@ -92,8 +92,31 @@ public class OrdersController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// İrsaliye için uygun (Nebim'de onaylı satırı olan) siparişleri getir
+    /// </summary>
+    [HttpGet("for-waybill")]
+    public async Task<ActionResult<List<OrderListItemDto>>> GetOrdersForWaybill([FromQuery] string customerCode)
+    {
+        try
+        {
+            var orders = await _orderService.GetOrdersForWaybillAsync(customerCode);
+            return Ok(new { orders = orders }); // Frontend expects { orders: [] } structure based on search response? 
+                                                // Wait, search returns OrderSearchResultDto { orders: [], ... }
+                                                // Previous code used: (res.data.orders || [])
+                                                // So I should match that or return list directly and update frontend.
+                                                // The new method returns List<OrderListItemDto>.
+                                                // Let's return object { orders = orders } to match expected "orders" property if applicable.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting orders for waybill");
+            return StatusCode(500, new { message = "Siparişler getirilirken hata oluştu." });
+        }
+    }
+
     // Sipariş güncelleme (Satış temsilcisi yapabilir)
-    [HttpPut("{id}")]
+    [HttpPost("update/{id}")]
     [Authorize(Policy = Permissions.Orders.Edit)] //  DÜZENLEME YETKİSİ
     public async Task<ActionResult<OrderDetailDto>> UpdateOrder(Guid id, [FromBody] UpdateOrderDto dto)
     {
@@ -121,7 +144,7 @@ public class OrdersController : ControllerBase
     }
 
     // Sipariş silme
-    [HttpDelete("{id}")]
+    [HttpPost("delete/{id}")]
     [Authorize(Policy = Permissions.Orders.Edit)] // SİLME YETKİSİ (Edit ile aynı tuttuk)
     public async Task<ActionResult> DeleteOrder(Guid id)
     {
@@ -217,6 +240,24 @@ public class OrdersController : ControllerBase
     }
 
     /// <summary>
+    /// Nebim durumlarını toplu kontrol et ve düzelt
+    /// </summary>
+    [HttpPost("check-nebim-status")]
+    public async Task<ActionResult> CheckNebimStatus()
+    {
+        try
+        {
+            var (checkedCount, updatedCount) = await _orderService.CheckNebimStatusAsync();
+            return Ok(new { message = $"Kontrol tamamlandı. {checkedCount} sipariş kontrol edildi, {updatedCount} tanesi düzeltildi." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error checking nebim status");
+            return StatusCode(500, new { message = "Durum kontrolü sırasında hata oluştu." });
+        }
+    }
+
+    /// <summary>
     /// Sipariş hesaplama (kaydetmeden önce test için)
     /// </summary>
     [HttpPost("calculate")]
@@ -275,7 +316,7 @@ public class OrdersController : ControllerBase
         }
     }
 
-    [HttpDelete("{id}/lines/{lineId}/serial/{serialNumber}")]
+    [HttpPost("{id}/lines/{lineId}/serial/remove/{serialNumber}")]
     public async Task<ActionResult> RemoveSerial(Guid id, Guid lineId, string serialNumber)
     {
         try

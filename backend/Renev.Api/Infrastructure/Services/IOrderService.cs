@@ -17,12 +17,14 @@ public interface IOrderService
     // Nebim senkronizasyonu
     Task<NebimOrderResponseDto> SyncOrderToNebimAsync(Guid orderId);
     Task<List<OrderListItemDto>> GetUnsyncedOrdersAsync();
+    Task<(int Checked, int Updated)> CheckNebimStatusAsync(); // YENİ: Toplu durum kontrolü
 
     // Hesaplama
     Task<OrderCalculationDto> CalculateOrderAsync(CreateOrderDto dto);
 
     // Müşteri siparişleri
     Task<List<OrderListItemDto>> GetCustomerOrdersAsync(Guid customerId, int skip = 0, int take = 50);
+    Task<List<OrderListItemDto>> GetOrdersForWaybillAsync(string customerCode);
 
     // Depo & Seri Numarası Yönetimi
     Task AddSerialAsync(Guid orderId, Guid orderLineId, string serialNumber, string userId);

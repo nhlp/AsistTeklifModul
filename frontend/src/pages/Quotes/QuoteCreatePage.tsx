@@ -7,6 +7,7 @@ import ModelSelector from '../../components/ModelSelector';
 import { useTheme } from '../../contexts/ThemeContext';
 import { alpha, createTheme, ThemeProvider } from '@mui/material/styles';
 import CustomerSelect, { Customer } from '../../components/CustomerSelect';
+import { getTodayLocalDate, toLocalISOString } from '../../utils/dateUtils';
 
 // ==================== INTERFACES ====================
 
@@ -54,7 +55,7 @@ const QuoteCreatePage: React.FC = () => {
 
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
-  const [quoteDate, setQuoteDate] = useState(new Date().toISOString().split('T')[0]);
+  const [quoteDate, setQuoteDate] = useState(getTodayLocalDate());
   const [validUntil, setValidUntil] = useState('');
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
@@ -80,7 +81,7 @@ const QuoteCreatePage: React.FC = () => {
 
   // Ödeme Planı State'leri
   const [paymentInstallmentCount, setPaymentInstallmentCount] = useState<number>(1);
-  const [paymentFirstDate, setPaymentFirstDate] = useState(new Date().toISOString().split('T')[0]);
+  const [paymentFirstDate, setPaymentFirstDate] = useState(getTodayLocalDate());
   const [paymentDayOfMonth, setPaymentDayOfMonth] = useState<number>(new Date().getDate());
   const [paymentMethod, setPaymentMethod] = useState('Çek');
   const [generatedPaymentPlan, setGeneratedPaymentPlan] = useState<PaymentPlanItem[]>([]);
@@ -148,54 +149,60 @@ const QuoteCreatePage: React.FC = () => {
       setDescription(quote.description || '');
       setNotes(quote.notes || '');
 
-      const lines: QuoteLine[] = quote.quoteLines.map((line) => {
-        const lineVatRate = line.vatRate ?? VAT_RATE;
-        const lineNetAmount = line.netAmount ?? (line.qty * (line.netPrice ?? line.unitPrice));
-        const lineVatAmount = line.vatAmount ?? lineNetAmount * (lineVatRate / 100);
-        const totalAmount = line.totalAmount ?? lineNetAmount + lineVatAmount;
-        const exchangeRate = line.exchangeRate ?? 1;
-        const totalAmountInTRY = line.totalAmountInTRY ?? totalAmount * exchangeRate;
+      const lines: QuoteLine[] = quote.quoteLines
+        .slice()
+        .sort((a, b) => a.lineNumber - b.lineNumber)
+        .map((line) => {
+          const lineVatRate = line.vatRate ?? VAT_RATE;
+          const lineNetAmount = line.netAmount ?? (line.qty * (line.netPrice ?? line.unitPrice));
+          const lineVatAmount = line.vatAmount ?? lineNetAmount * (lineVatRate / 100);
+          const totalAmount = line.totalAmount ?? lineNetAmount + lineVatAmount;
+          const exchangeRate = line.exchangeRate ?? 1;
+          const totalAmountInTRY = line.totalAmountInTRY ?? totalAmount * exchangeRate;
 
-        return {
-          id: line.id,
-          lineNumber: line.lineNumber,
-          productGroupCode: line.productGroupCode || '',
-          productGroupDescription: line.productGroupDescription || '',
-          modelCode: line.modelCode || '',
-          modelDescription: line.modelDescription || '',
-          qty: line.qty,
-          unitPrice: line.unitPrice,
-          netPrice: line.netPrice ?? line.unitPrice,
-          discountRate: line.discountRate ?? 0,
-          vatRate: lineVatRate,
-          currencyCode: line.currencyCode || 'TRY',
-          exchangeRate: exchangeRate,
-          lineAmount: line.lineAmount ?? (line.qty * line.unitPrice),
-          netAmount: lineNetAmount,
-          vatAmount: lineVatAmount,
-          totalAmount: totalAmount,
-          totalAmountInTRY: totalAmountInTRY
-        };
-      });
+          return {
+            id: line.id,
+            lineNumber: line.lineNumber,
+            productGroupCode: line.productGroupCode || '',
+            productGroupDescription: line.productGroupDescription || '',
+            modelCode: line.modelCode || '',
+            modelDescription: line.modelDescription || '',
+            qty: line.qty,
+            unitPrice: line.unitPrice,
+            netPrice: line.netPrice ?? line.unitPrice,
+            discountRate: line.discountRate ?? 0,
+            vatRate: lineVatRate,
+            currencyCode: line.currencyCode || 'TRY',
+            exchangeRate: exchangeRate,
+            lineAmount: line.lineAmount ?? (line.qty * line.unitPrice),
+            netAmount: lineNetAmount,
+            vatAmount: lineVatAmount,
+            totalAmount: totalAmount,
+            totalAmountInTRY: totalAmountInTRY
+          };
+        });
       setQuoteLines(lines);
       calculateTotals(lines);
 
       if (quote.paymentPlan && quote.paymentPlan.length > 0) {
-        const loadedPlan: PaymentPlanItem[] = quote.paymentPlan.map(item => {
-          const currencyCode = item.currencyCode || 'TRY';
-          const exchangeRate = (currencyCode === 'TRY') ? 1 : (item.exchangeRate || 1);
-          const amountInTRY = item.amountInTRY ?? (item.amount * exchangeRate);
+        const loadedPlan: PaymentPlanItem[] = quote.paymentPlan
+          .slice()
+          .sort((a, b) => a.installmentNumber - b.installmentNumber)
+          .map(item => {
+            const currencyCode = item.currencyCode || 'TRY';
+            const exchangeRate = (currencyCode === 'TRY') ? 1 : (item.exchangeRate || 1);
+            const amountInTRY = item.amountInTRY ?? (item.amount * exchangeRate);
 
-          return {
-            id: item.id?.toString(),
-            installmentNumber: item.installmentNumber,
-            dueDate: formatDateForInput(item.dueDate),
-            amount: item.amount,
-            currencyCode: currencyCode,
-            exchangeRate: exchangeRate,
-            amountInTRY: amountInTRY
-          };
-        });
+            return {
+              id: item.id?.toString(),
+              installmentNumber: item.installmentNumber,
+              dueDate: formatDateForInput(item.dueDate),
+              amount: item.amount,
+              currencyCode: currencyCode,
+              exchangeRate: exchangeRate,
+              amountInTRY: amountInTRY
+            };
+          });
         setGeneratedPaymentPlan(loadedPlan);
         setPaymentInstallmentCount(loadedPlan.length);
         setPaymentFirstDate(loadedPlan[0].dueDate);
@@ -513,6 +520,15 @@ const QuoteCreatePage: React.FC = () => {
     setLoading(true);
     setError(null);
 
+    const getDateWithCurrentTime = (dateStr: string) => {
+      if (!dateStr) return undefined;
+      const [year, month, day] = dateStr.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      const now = new Date();
+      date.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+      return toLocalISOString(date);
+    };
+
     try {
       const firstLine = quoteLines[0];
 
@@ -523,8 +539,8 @@ const QuoteCreatePage: React.FC = () => {
         productGroupDescription: firstLine.productGroupDescription,
         modelCode: firstLine.modelCode,
         modelDescription: firstLine.modelDescription,
-        quoteDate: formatDateForAPI(quoteDate),
-        validUntil: validUntil ? formatDateForAPI(validUntil) : undefined,
+        quoteDate: getDateWithCurrentTime(quoteDate) || toLocalISOString(new Date()),
+        validUntil: validUntil ? getDateWithCurrentTime(validUntil) : undefined,
         discountRate: 0,
         isDiscountPercentage: true,
         description: description || undefined,

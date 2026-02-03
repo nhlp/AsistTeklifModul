@@ -66,7 +66,18 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
 
     const [loading, setLoading] = useState(false);
 
-    // Yetki kontrolleri
+    const { user } = useAuth();
+    const isAdmin = user?.roles?.some(r => r.toLowerCase() === 'admin');
+
+    // Backend Enum'u string olarak dönüyor olabilir ('Draft' vs 0)
+    // Bu yüzden güvenli karşılaştırma için helper kullanacağız veya direkt string kontrolü yapacağız
+    const currentStatusStr = String(quote?.status || '');
+    const isDraft = currentStatusStr === 'Draft' || quote?.status === QuoteStatus.Draft;
+    const isPendingSalesManager = currentStatusStr === 'PendingSalesManager' || quote?.status === QuoteStatus.PendingSalesManager;
+    const isPendingOwner = currentStatusStr === 'PendingOwner' || quote?.status === QuoteStatus.PendingOwner;
+    const isApproved = currentStatusStr === 'Approved' || quote?.status === QuoteStatus.Approved;
+
+    // Yetki kontrolleri (Admin her şeyi yapabilir mantığı kaldırıldı, direkt permission kontrolü)
     const canApproveManager = usePermission("Permissions.Quotes.ApproveManager");
     const canApproveOwner = usePermission("Permissions.Quotes.ApproveOwner");
 
@@ -96,19 +107,24 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
             setLoading(false);
         }
     };
-    const handleApprove = async () => {
+    const handleApprove = async (targetStatus?: QuoteStatus) => {
         if (!quote) return;
 
         setLoading(true);
         try {
             let newStatus: QuoteStatus;
 
-            if (quote.status === QuoteStatus.Draft || quote.status === QuoteStatus.PendingSalesManager) {
-                newStatus = QuoteStatus.PendingOwner;
-            } else if (quote.status === QuoteStatus.PendingOwner) {
-                newStatus = QuoteStatus.Approved;
+            if (targetStatus) {
+                newStatus = targetStatus;
             } else {
-                return;
+                // Varsayılan mantık (Eski)
+                if (isDraft || isPendingSalesManager) {
+                    newStatus = QuoteStatus.PendingOwner;
+                } else if (isPendingOwner) {
+                    newStatus = QuoteStatus.Approved;
+                } else {
+                    return;
+                }
             }
 
             await quoteApi.changeStatus({
@@ -120,6 +136,31 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
             onClose();
         } catch (err: any) {
             alert('Onaylama hatası: ' + (err.response?.data?.message || err.message));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRevise = async () => {
+        if (!quote) return;
+
+        if (!window.confirm('Teklifi revize etmek üzeresiniz.\n\nBu işlem sonucunda:\n1. Mevcut tüm onaylar (Satış Müdürü, İşletme Sahibi) İPTAL edilecektir.\n2. Teklif "Taslak" durumuna dönecek ve onay süreci baştan başlayacaktır.\n3. Eğer bu teklife ait bir sözleşme varsa ve henüz ödeme alınmamışsa, sözleşme SİLİNECEKTİR.\n\nDevam etmek istiyor musunuz?')) {
+            return;
+        }
+
+        setLoading(true);
+        try {
+            await quoteApi.changeStatus({
+                quoteId: quote.id,
+                newStatus: QuoteStatus.Draft
+            });
+
+            onRefresh();
+            onClose();
+            // İsteğe bağlı: Revize sonrası direkt edit sayfasına git
+            navigate(`/quotes/edit/${quote.id}`);
+        } catch (err: any) {
+            alert('Revize hatası: ' + (err.response?.data?.message || err.message));
         } finally {
             setLoading(false);
         }
@@ -189,12 +230,30 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: isMobile ? 1 : 0 }}>
                         <QuoteStatusChip status={quote.status} size="medium" />
+
+                        {/* Email Gönder Butonu - Header'a taşındı */}
+                        <Button
+                            variant="contained"
+                            color="info" // veya secondary
+                            size="small"
+                            sx={{ borderRadius: '20px', textTransform: 'none', px: 2 }}
+                            startIcon={<EmailIcon />}
+                            onClick={() => onSendEmail(quote.id)}
+                        >
+                            Email Gönder
+                        </Button>
+
                         {quote.isConvertedToContract && (
                             <Chip
                                 icon={<ContractIcon />}
-                                label="Sözleşmeye Çevrildi"
+                                label="Sözleşmeye Git"
                                 color="success"
-                                size="medium"
+                                clickable
+                                onClick={() => {
+                                    if (quote.contractId) {
+                                        navigate(`/contracts/${quote.contractId}`);
+                                    }
+                                }}
                                 sx={{ fontWeight: 'bold' }}
                             />
                         )}
@@ -280,7 +339,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                                 <ListItem sx={{ px: 0 }}>
                                                     <ListItemText
                                                         primary={<Typography variant="body2" color="text.secondary">Geçerlilik Tarihi</Typography>}
-                                                        secondary={<Typography variant="body1" fontWeight="600" color="text.primary">{formatDate(quote.validUntil)}</Typography>}
+                                                        secondary={<Typography variant="body1" fontWeight="600" color="text.primary">{formatDateOnly(quote.validUntil)}</Typography>}
                                                     />
                                                 </ListItem>
                                             )}
@@ -392,65 +451,74 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Ürün Grubu</TableCell>
                                                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Model</TableCell>
                                                         <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Miktar</TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Birim Fiyat</TableCell>
+                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Birim </TableCell>
+                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Net </TableCell>
                                                         <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>İsk %</TableCell>
                                                         <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Toplam</TableCell>
                                                     </TableRow>
                                                 </TableHead>
                                                 <TableBody>
-                                                    {quote.quoteLines.map((line) => (
-                                                        <TableRow
-                                                            key={line.id}
-                                                            sx={{
-                                                                // ✨ Dark Mode Uyumlu Satır Renkleri
-                                                                '&:nth-of-type(odd)': { bgcolor: 'background.default' },
-                                                                '&:hover': { bgcolor: 'action.hover' }
-                                                            }}
-                                                        >
-                                                            <TableCell>
-                                                                <Chip label={line.lineNumber} size="small" color="default" />
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Typography variant="body2" fontWeight="600" color="text.primary">
-                                                                    {line.productGroupDescription || '-'}
-                                                                </Typography>
-                                                                <Typography variant="caption" color="text.secondary">
-                                                                    ({line.productGroupCode})
-                                                                </Typography>
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Typography variant="body2" fontWeight="600" color="text.primary">
-                                                                    {line.modelDescription || '-'}
-                                                                </Typography>
-                                                                <Typography variant="caption" color="text.secondary">
-                                                                    ({line.modelCode})
-                                                                </Typography>
-                                                            </TableCell>
-                                                            <TableCell align="right">
-                                                                <Typography variant="body2" fontWeight="bold" color="text.primary">
-                                                                    {line.qty}
-                                                                </Typography>
-                                                            </TableCell>
-                                                            <TableCell align="right">
-                                                                <Typography variant="body2" color="text.primary">
-                                                                    {formatPrice(line.unitPrice)}
-                                                                </Typography>
-                                                            </TableCell>
-                                                            <TableCell align="right">
-                                                                <Chip
-                                                                    label={`${line.discountRate}%`}
-                                                                    size="small"
-                                                                    color={line.discountRate > 0 ? 'error' : 'default'}
-                                                                    variant="outlined"
-                                                                />
-                                                            </TableCell>
-                                                            <TableCell align="right">
-                                                                <Typography variant="body2" fontWeight="bold" color="success.main">
-                                                                    {formatPrice(line.totalAmount)} {line.currencyCode}
-                                                                </Typography>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))}
+                                                    {quote.quoteLines
+                                                        .slice()
+                                                        .sort((a, b) => a.lineNumber - b.lineNumber)
+                                                        .map((line) => (
+                                                            <TableRow
+                                                                key={line.id}
+                                                                sx={{
+                                                                    // ✨ Dark Mode Uyumlu Satır Renkleri
+                                                                    '&:nth-of-type(odd)': { bgcolor: 'background.default' },
+                                                                    '&:hover': { bgcolor: 'action.hover' }
+                                                                }}
+                                                            >
+                                                                <TableCell>
+                                                                    <Chip label={line.lineNumber} size="small" color="default" />
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Typography variant="body2" fontWeight="600" color="text.primary">
+                                                                        {line.productGroupDescription || '-'}
+                                                                    </Typography>
+                                                                    <Typography variant="caption" color="text.secondary">
+                                                                        ({line.productGroupCode})
+                                                                    </Typography>
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Typography variant="body2" fontWeight="600" color="text.primary">
+                                                                        {line.modelDescription || '-'}
+                                                                    </Typography>
+                                                                    <Typography variant="caption" color="text.secondary">
+                                                                        ({line.modelCode})
+                                                                    </Typography>
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <Typography variant="body2" fontWeight="bold" color="text.primary">
+                                                                        {line.qty}
+                                                                    </Typography>
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <Typography variant="body2" color="text.primary">
+                                                                        {formatPrice(line.unitPrice)}
+                                                                    </Typography>
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <Typography variant="body2" color="text.primary">
+                                                                        {formatPrice(line.netPrice)}
+                                                                    </Typography>
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <Chip
+                                                                        label={`${line.discountRate}%`}
+                                                                        size="small"
+                                                                        color={line.discountRate > 0 ? 'error' : 'default'}
+                                                                        variant="outlined"
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <Typography variant="body2" fontWeight="bold" color="success.main">
+                                                                        {formatPrice(line.totalAmount)} {line.currencyCode}
+                                                                    </Typography>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))}
                                                 </TableBody>
                                             </Table>
                                         </TableContainer>
@@ -594,7 +662,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                 </Box>
 
                 <Stack direction={isMobile ? "column" : "row"} spacing={2} sx={{ width: isMobile ? '100%' : 'auto' }}>
-                    {quote.status === QuoteStatus.Draft && (
+                    {isDraft && (
                         <Button
                             variant="outlined"
                             startIcon={<EditIcon />}
@@ -609,18 +677,10 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                         </Button>
                     )}
 
-                    <Button
-                        variant="outlined"
-                        startIcon={<EmailIcon />}
-                        onClick={() => onSendEmail(quote.id)}
-                        size={isMobile ? "medium" : "large"}
-                        fullWidth={isMobile}
-                    >
-                        Email Gönder
-                    </Button>
 
-                    {/* Onaya Gönder butonu (Taslak) */}
-                    {quote.status === QuoteStatus.Draft && (
+
+                    {/* Onaya Gönder butonu (Taslak) - Standart Kullanıcı İçin (veya İlk Onayı Veremeyen Owner İçin) */}
+                    {isDraft && !canApproveManager && (
                         <Button
                             variant="contained"
                             color="info"
@@ -634,9 +694,27 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                         </Button>
                     )}
 
+                    {/* Hızlı Onay Butonları (Sequential Flow) */}
+                    {/* 1. Adım: Taslak is ve Yönetici ise -> Satış Müdürü Onayına Gönder/Onayla */}
+                    {isDraft && canApproveManager && (
+                        <Button
+                            variant="contained"
+                            color="warning" // Sales Manager rengi
+                            startIcon={<ApproveIcon />}
+                            onClick={() => handleApprove(QuoteStatus.PendingOwner)}
+                            disabled={loading}
+                            size={isMobile ? "medium" : "large"}
+                            fullWidth={isMobile}
+                        >
+                            Satış Müdürü Onayla
+                        </Button>
+                    )}
+
+
+
                     {/* Onay/Red butonları (Onay Bekleyenler) */}
                     {/* Satış Müdürü Onayı (Bekleyen) */}
-                    {quote.status === QuoteStatus.PendingSalesManager && (
+                    {isPendingSalesManager && (
                         canApproveManager ? (
                             <>
                                 <Button
@@ -655,7 +733,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     color="success"
                                     variant="contained"
                                     startIcon={<ApproveIcon />}
-                                    onClick={handleApprove}
+                                    onClick={() => handleApprove()}
                                     disabled={loading}
                                     size={isMobile ? "medium" : "large"}
                                     fullWidth={isMobile}
@@ -674,7 +752,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                     )}
 
                     {/* İşletme Sahibi Onayı (Bekleyen) */}
-                    {quote.status === QuoteStatus.PendingOwner && (
+                    {isPendingOwner && (
                         canApproveOwner ? (
                             <>
                                 <Button
@@ -693,7 +771,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     color="success"
                                     variant="contained"
                                     startIcon={<ApproveIcon />}
-                                    onClick={handleApprove}
+                                    onClick={() => handleApprove()}
                                     disabled={loading}
                                     size={isMobile ? "medium" : "large"}
                                     fullWidth={isMobile}
@@ -711,7 +789,8 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                         )
                     )}
 
-                    {/* Sözleşmeye Çevir butonu (Onaylandı) */}
+                    {/* Sözleşmeye Çevir butonu (Onaylandı) - KALDIRILDI (Otomatik Oluşuyor) */}
+                    {/* 
                     {quote.status === QuoteStatus.Approved && !quote.isConvertedToContract && (
                         <Button
                             variant="contained"
@@ -722,6 +801,22 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                             fullWidth={isMobile}
                         >
                             Sözleşmeye Çevir
+                        </Button>
+                    )} 
+                    */}
+
+                    {/* Revize Et Butonu (Onay sürecinde veya Onaylanmış ama henüz ödeme alınmamış) */}
+                    {(isApproved || isPendingSalesManager || isPendingOwner) && (
+                        <Button
+                            variant="outlined"
+                            color="warning"
+                            startIcon={<EditIcon />}
+                            onClick={handleRevise}
+                            disabled={loading}
+                            size={isMobile ? "medium" : "large"}
+                            fullWidth={isMobile}
+                        >
+                            Revize Et (Düzenle)
                         </Button>
                     )}
                 </Stack>

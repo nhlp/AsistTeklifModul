@@ -14,6 +14,12 @@ public class NebimStoreOrderRequest
     public string OfficeCode { get; set; } = "M";
     public string OrderDate { get; set; } = string.Empty; // dd-MM-yyyy
     public string WarehouseCode { get; set; } = "M";
+    
+    // FIX: Nebim Model 11 için de bu alanlar ZORUNLU!
+    // Eksik olduğunda "ShippingPostalAddressID Boş Olamaz" hatası veriyor.
+    public Guid? ShippingPostalAddressID { get; set; }
+    public Guid? BillingPostalAddressID { get; set; }
+    
     public List<NebimStoreOrderLine> Lines { get; set; } = new();
 }
 
@@ -32,6 +38,8 @@ public class CreateStoreOrderDto
     public string OrderDate { get; set; } = string.Empty;
     public string TaxTypeCode { get; set; } = "4"; // Varsayılan
     public string CurrencyCode { get; set; } = "EUR"; // Varsayılan
+    public Guid? ContractId { get; set; } // Contract Reference
+    public string? ContractNumber { get; set; }
     public List<CreateStoreOrderLineDto> Lines { get; set; }
 }
 
@@ -42,6 +50,12 @@ public class CreateStoreOrderLineDto
     public string? ItemDescription { get; set; }
     public double Quantity { get; set; }
     public decimal? UnitPrice { get; set; }
+    
+    // Line Details
+    public string? ColorCode { get; set; }
+    public string? ColorDescription { get; set; }
+    public string? ItemDim1Code { get; set; } // Beden
+    public string? LotCode { get; set; }
 }
 // Nebim'den Dönecek Cevap Modeli
 public class NebimStoreOrderResponse

@@ -46,7 +46,7 @@ public class OrderService : IOrderService
                 CurrAccCode = dto.CustomerCode,
                 CurrAccDescription = !string.IsNullOrEmpty(dto.CustomerName) ? dto.CustomerName : dto.CustomerCode,
                 CustomerType = CustomerTypeCode.ToptanMusteri, // Varsayılan
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow.AddHours(3),
                 IsActive = true,
                 IsSyncedWithNebim = true // Zaten Nebim'den geldiği varsayılıyor
             };
@@ -89,18 +89,60 @@ public class OrderService : IOrderService
                 
                 if (contractLine != null)
                 {
+                    // YENİ: Aşım Kontrolü ve Aksiyon Yönetimi
                     if (contractLine.RemainingQty < orderLine.Qty)
                     {
-                        throw new InvalidOperationException(
-                            $"Sipariş miktarı sözleşme limitini aşıyor! Ürün: {orderLine.ItemCode}, " +
-                            $"Talep: {orderLine.Qty}, Kalan: {contractLine.RemainingQty}");
+                        var excessQty = orderLine.Qty - contractLine.RemainingQty;
+
+                        if (dto.OverLimitAction == OrderOverLimitAction.None)
+                        {
+                             throw new InvalidOperationException(
+                                $"Sipariş miktarı sözleşme limitini aşıyor! Ürün: {orderLine.ItemCode}, " +
+                                $"Talep: {orderLine.Qty}, Kalan: {contractLine.RemainingQty}. " +
+                                $"Aksiyon seçiniz: Münferit Satış veya Konsinye Beklet.");
+                        }
+                        else if (dto.OverLimitAction == OrderOverLimitAction.SeparateSale)
+                        {
+                            // MÜNFERİT SATIŞ:
+                            // Kalanı tüket, üstüne dokunma (veya hepsini ayrı sat - burada kalanı tüketiyoruz)
+                            _logger.LogWarning("Order Over Limit (SeparateSale): Item {ItemCode} exceeded by {Excess}. Using remaining {Remaining}.", 
+                                orderLine.ItemCode, excessQty, contractLine.RemainingQty);
+
+                            // Sözleşmeden düşülecek miktar = Kalan (Tamamını bitiriyoruz)
+                            contractLine.UsedQty += contractLine.RemainingQty;
+                            contractLine.RemainingQty = 0; 
+                            // OrderLine'a özel bir işaret koymuyoruz, çünkü Header bazlı çalışıyoruz. 
+                            // Raporlamada "Sözleşme Dışı" ayrımı istenirse buraya OrderLine.IsOutOfContract gibi bir alan eklenebilir.
+                        }
+                        else if (dto.OverLimitAction == OrderOverLimitAction.WaitConsignment)
+                        {
+                            // KONSİNYE BEKLET:
+                            // Sözleşmeden HİÇBİR ŞEY düşme. Sipariş "PendingContract" olacak.
+                            _logger.LogWarning("Order Over Limit (WaitConsignment): Item {ItemCode}. Marking order as PendingContract.", orderLine.ItemCode);
+                            // Stok/Sözleşme güncellemesi yapma (break veya continue ile diğer kontrollere geç)
+                            // Aşağıdaki "contractLine.UsedQty" güncellemesini atlamalıyız.
+                            continue; 
+                        }
                     }
-                    contractLine.UsedQty += orderLine.Qty;
-                    contractLine.RemainingQty -= orderLine.Qty;
-                    contractLine.UpdatedAt = DateTime.UtcNow;
+                    else
+                    {
+                        // Normal akış: Limiti aşmıyor
+                        contractLine.UsedQty += orderLine.Qty;
+                        contractLine.RemainingQty -= orderLine.Qty;
+                    }
+                    
+                    contractLine.UpdatedAt = DateTime.UtcNow.AddHours(3);
                 }
                 else
                 {
+                   // Sözleşmede hiç yoksa -> Münferit Satış gibi davran
+                   // Veya WaitConsignment ise yine PendingContract
+                   if (dto.OverLimitAction == OrderOverLimitAction.WaitConsignment)
+                   {
+                        _logger.LogWarning("Item {ItemCode} not in contract. Marking order as PendingContract.", orderLine.ItemCode);
+                        continue;
+                   }
+                   
                    _logger.LogWarning("Sipariş edilen ürün sözleşmede bulunamadı: {ItemCode}. Münferit işlem görülecek.", orderLine.ItemCode);
                 }
 
@@ -108,7 +150,8 @@ public class OrderService : IOrderService
                 // "Veri Kaynağı: Sipariş girişi sırasında güncel stok ... doğrudan Nebim V3 ERP üzerinden çekilir."
                 try 
                 {
-                    var stockResult = await _nebimService.GetProductStockAsync(orderLine.ItemCode, orderLine.ColorCode, orderLine.ItemDim1Code, dto.WarehouseCode);
+                    // FIX: Seri numarası (LotCode) kontrolü eklendi
+                    var stockResult = await _nebimService.GetProductStockAsync(orderLine.ItemCode, orderLine.ColorCode, orderLine.ItemDim1Code, dto.WarehouseCode, orderLine.LotCode);
                     // Hata kontrolü
                     if (stockResult.Success && stockResult.AvailableStock < (double)orderLine.Qty)
                     {
@@ -168,7 +211,7 @@ public class OrderService : IOrderService
             IsDiscountPercentage = dto.IsDiscountPercentage,
 
             Description = dto.Description,
-            Status = OrderStatus.Pending,
+            Status = dto.OverLimitAction == OrderOverLimitAction.WaitConsignment ? OrderStatus.PendingContract : OrderStatus.Pending,
             IsCompleted = false,
 
             //  Sözleşme referansları
@@ -177,7 +220,7 @@ public class OrderService : IOrderService
 
 
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow.AddHours(3),
 
             NebimModelType = dto.NebimModelType, // 5 veya 11
             CustomerWarehouseCode = dto.CustomerWarehouseCode, // Model 11 için
@@ -230,7 +273,7 @@ public class OrderService : IOrderService
                 MinPrice = lineDto.MinPrice,
                 LineDescription = lineDto.LineDescription,
 
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
             };
 
             order.OrderLines.Add(orderLine);
@@ -298,6 +341,31 @@ public class OrderService : IOrderService
             rejectedByName = rejecter?.UserName ?? order.RejectedBy;
         }
 
+        // Fetch shipped quantities from local WaybillLines
+        var orderLineIds = order.OrderLines.Select(l => l.Id).ToList();
+        
+        var shippedQuantities = await _context.WaybillLines
+            .Where(wl => orderLineIds.Contains(wl.OrderLineId))
+            .GroupBy(wl => wl.OrderLineId)
+            .Select(g => new { OrderLineId = g.Key, ShippedQty = g.Sum(x => x.Quantity) })
+            .ToDictionaryAsync(x => x.OrderLineId, x => x.ShippedQty);
+
+        var orderLineDtos = new List<OrderLineDto>();
+        
+        foreach (var line in order.OrderLines)
+        {
+            decimal shippedQty = 0;
+            if (shippedQuantities.TryGetValue(line.Id, out var qty))
+            {
+                shippedQty = qty;
+            }
+            
+            decimal remainingQty = line.Qty - shippedQty;
+            if (remainingQty < 0) remainingQty = 0; // Should not happen but safe guard
+
+            orderLineDtos.Add(MapToOrderLineDto(line, shippedQty, remainingQty));
+        }
+
         // DTO'ya dönüştür
         return new OrderDetailDto(
             order.Id,
@@ -342,7 +410,7 @@ public class OrderService : IOrderService
             order.UpdatedAt,
             updatedByName,       //  Güncelleyen KULLANICI ADI
 
-            order.OrderLines.Select(MapToOrderLineDto).ToList()
+            orderLineDtos
         );
     }
     public async Task<OrderSearchResultDto> SearchOrdersAsync(OrderSearchFilterDto filter)
@@ -417,6 +485,7 @@ public class OrderService : IOrderService
                 o.TotalAmount,
                 o.Status,
                 o.IsSyncedWithNebim,
+                o.NebimOrderId, // Map NebimOrderId
                 o.OrderLines.Count,
                 o.CreatedAt
             ))
@@ -530,13 +599,13 @@ public class OrderService : IOrderService
                 TotalAmount = lineCalculation.TotalAmount,
                 MinPrice = lineDto.MinPrice,
                 LineDescription = lineDto.LineDescription,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow.AddHours(3)
             };
 
             _context.OrderLines.Add(orderLine); // ✅ Context'e ekle
         }
 
-        order.UpdatedAt = DateTime.UtcNow;
+        order.UpdatedAt = DateTime.UtcNow.AddHours(3);
         order.UpdatedBy = userId;
 
         // ✅ TEK SaveChanges - hem silme hem ekleme birlikte
@@ -567,7 +636,7 @@ public class OrderService : IOrderService
 
         // Soft delete
         order.IsDeleted = true;
-        order.DeletedAt = DateTime.UtcNow;
+        order.DeletedAt = DateTime.UtcNow.AddHours(3);
         order.UpdatedBy = userId;
 
         await _context.SaveChangesAsync();
@@ -598,12 +667,12 @@ public class OrderService : IOrderService
         var oldStatus = order.Status;
 
         order.Status = dto.NewStatus;
-        order.UpdatedAt = DateTime.UtcNow;
+        order.UpdatedAt = DateTime.UtcNow.AddHours(3);
         order.UpdatedBy = userId;
         //  Eğer Approved'a geçiş yapılıyorsa, onay bilgilerini kaydet
         if (dto.NewStatus == OrderStatus.Approved && oldStatus != OrderStatus.Approved)
         {
-            order.ApprovedAt = DateTime.UtcNow;
+            order.ApprovedAt = DateTime.UtcNow.AddHours(3);
             order.ApprovedBy = userId;
 
             _logger.LogInformation("Order {OrderId} approved by {UserId}", order.Id, userId);
@@ -611,7 +680,7 @@ public class OrderService : IOrderService
         // Eğer Cancelled'a geçiş yapılıyorsa, red bilgilerini kaydet
         if (dto.NewStatus == OrderStatus.Cancelled && oldStatus != OrderStatus.Cancelled)
         {
-            order.RejectedAt = DateTime.UtcNow;
+            order.RejectedAt = DateTime.UtcNow.AddHours(3);
             order.RejectedBy = userId;
             order.RejectionReason = dto.Reason;
 
@@ -622,6 +691,20 @@ public class OrderService : IOrderService
 
         _logger.LogInformation("Order status changed: {OrderId} from {OldStatus} to {NewStatus} by {UserId}",
             order.Id, order.Status, dto.NewStatus, userId);
+
+        // OTOMATİK NEBİM SENKRONİZASYONU (Sadece Approved'a geçişte)
+        if (dto.NewStatus == OrderStatus.Approved)
+        {
+            try
+            {
+                await SyncOrderToNebimAsync(order.Id);
+            }
+            catch (Exception exSync)
+            {
+                _logger.LogError(exSync, "Auto-sync to Nebim failed for Order {OrderId}", order.Id);
+                // Hata olsa bile işlem başarılı döner, kullanıcı "Nebim Bekliyor" görür.
+            }
+        }
 
         return await GetOrderByIdAsync(order.Id);
     }
@@ -640,13 +723,15 @@ public class OrderService : IOrderService
         if (order.Customer == null)
             throw new InvalidOperationException($"Siparişin müşterisi bulunamadı: {orderId}");
 
-        if (order.Status != OrderStatus.Approved)
+        // FIX: Eğer sipariş 'Processing' (İşlemde) durumundaysa ve henüz Nebim'e gitmediyse de izin ver.
+        // (Örn: Hazırlık yapılmış, seri no eklenmiş ama gönderilmemiş siparişler için)
+        if (order.Status != OrderStatus.Approved && !(order.Status == OrderStatus.Processing && !order.IsSyncedWithNebim))
         {
             return new NebimOrderResponseDto(
                 false,
                 $"Sipariş durumu Nebim'e göndermeye uygun değil: {order.Status}",
                 null, null,
-                new List<string> { "Sadece 'Onaylandı' durumundaki siparişler gönderilebilir." }
+                new List<string> { "Sadece 'Onaylandı' veya gönderilmemiş 'İşlemde' durumundaki siparişler gönderilebilir." }
             );
         }
         // Eğer bu bir Mağaza Siparişi (Model 11) ise özel metoda git
@@ -747,7 +832,7 @@ public class OrderService : IOrderService
             if (result.Success)
             {
                 order.IsSyncedWithNebim = true;
-                order.LastNebimSyncAt = DateTime.UtcNow;
+                order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
                 // FIX: Eğer Nebim'den sipariş numarası boş gelirse, yereldeki TMP numarasını koru
                 if (!string.IsNullOrWhiteSpace(result.OrderNumber))
                 {
@@ -799,7 +884,7 @@ public class OrderService : IOrderService
             else
             {
                 order.LastNebimSyncError = result.Message;
-                order.LastNebimSyncAt = DateTime.UtcNow;
+                order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
                 _logger.LogError("Order sync failed: {Error}", result.Message);
             }
 
@@ -810,7 +895,7 @@ public class OrderService : IOrderService
         {
             _logger.LogError(ex, "Exception during order sync for OrderId: {OrderId}", orderId);
             order.LastNebimSyncError = ex.Message;
-            order.LastNebimSyncAt = DateTime.UtcNow;
+            order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
             await _context.SaveChangesAsync();
 
             return new NebimOrderResponseDto(false, ex.Message, null, null, new List<string> { ex.Message });
@@ -829,6 +914,50 @@ public class OrderService : IOrderService
             .ToListAsync();
 
         return orders.Select(MapToOrderListItemDto).ToList();
+    }
+
+    public async Task<(int Checked, int Updated)> CheckNebimStatusAsync()
+    {
+        // 1. Nebim'e gönderilmemiş ama Onaylı olan siparişleri çek (Bunlar "Nebim Bekliyor" görünenler)
+        var ordersToCheck = await _context.Orders
+            .Where(o => !o.IsDeleted && !o.IsSyncedWithNebim && o.Status == OrderStatus.Approved && !string.IsNullOrEmpty(o.OrderNumber))
+            .ToListAsync();
+
+        int updatedCount = 0;
+
+        foreach (var order in ordersToCheck)
+        {
+            try
+            {
+                // 2. Nebim'de bu numarayı sorgula
+                // NOT: "TMP-" ile başlayanları sorgulama, çünkü onlar kesin yok veya numara değişmeli.
+                if (order.OrderNumber.StartsWith("TMP-")) continue;
+
+                var nebimOrder = await _nebimService.GetOrderDetailsFromNebimAsync(order.OrderNumber);
+
+                if (nebimOrder != null)
+                {
+                    // 3. Bulunduysa güncelle
+                    order.IsSyncedWithNebim = true;
+                    order.NebimOrderId = nebimOrder.HeaderId;
+                    order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
+                    updatedCount++;
+                    
+                     _logger.LogInformation("Legacy Order Fixed: {OrderNumber} marked as Synced.", order.OrderNumber);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error checking legacy status for order {OrderNumber}", order.OrderNumber);
+            }
+        }
+
+        if (updatedCount > 0)
+        {
+            await _context.SaveChangesAsync();
+        }
+
+        return (ordersToCheck.Count, updatedCount);
     }
 
     public async Task<OrderCalculationDto> CalculateOrderAsync(CreateOrderDto dto)
@@ -925,23 +1054,56 @@ public class OrderService : IOrderService
     {
         try
         {
+            // FIX: Müşterinin Nebim adresini al - ShippingPostalAddressID için ZORUNLU!
+            var defaultAddress = order.Customer?.Addresses
+                .Where(a => a.NebimPostalAddressId.HasValue && a.NebimPostalAddressId != Guid.Empty)
+                .OrderBy(a => a.AddressTypeCode == "2" ? 0 : 1) // İş adresi öncelikli
+                .FirstOrDefault();
+
+            if (defaultAddress?.NebimPostalAddressId == null)
+            {
+                _logger.LogError(
+                    "Customer {CustomerCode} has no Nebim PostalAddressID. Cannot create store order (Model 11).",
+                    order.CustomerCode
+                );
+                return new NebimOrderResponseDto(
+                    false,
+                    "Müşterinin Nebim adres bilgisi eksik. Lütfen müşteriyi güncelleyip tekrar deneyin.",
+                    null, null,
+                    new List<string> { "NebimPostalAddressId bulunamadı - ShippingPostalAddressID zorunludur!" }
+                );
+            }
+
+            _logger.LogInformation(
+                "Using PostalAddressID: {AddressId} for Store Order {OrderId}, Customer: {CustomerCode}",
+                defaultAddress.NebimPostalAddressId.Value,
+                order.Id,
+                order.CustomerCode
+            );
+
             // 1. Nebim Request Modelini Hazırla
             // Local DB'deki verileri Nebim'in istediği formata çeviriyoruz
             var request = new NebimStoreOrderRequest
             {
                 ModelType = 11,
+                CompanyCode = 1, // SABİT 1 olarak eklendi
                 CustomerCode = order.CustomerCode,
-                CustomerWarehouseCode = order.CustomerWarehouseCode ?? "IO_001", // Yoksa default
+                CustomerWarehouseCode = !string.IsNullOrWhiteSpace(order.CustomerWarehouseCode) ? order.CustomerWarehouseCode : "IO_001", // Eğer boşsa default IO_001
                 OrderDate = order.OrderDate.ToString("dd.MM.yyyy"), // Nebim formatı
                 IsCompleted = true,
                 IsCreditSale = order.IsCreditSale,
                 OfficeCode = order.OfficeCode,
                 WarehouseCode = order.WarehouseCode,
+                
+                // FIX: Nebim Model 11 için de ShippingPostalAddressID ZORUNLU!
+                ShippingPostalAddressID = defaultAddress.NebimPostalAddressId.Value,
+                BillingPostalAddressID = defaultAddress.NebimPostalAddressId.Value,
 
                 // Sadece Nebim'in ihtiyacı olan Barkod ve Miktarı alıyoruz
                 Lines = order.OrderLines.Select(line => new NebimStoreOrderLine
                 {
-                    UsedBarcode = line.Barcode ?? "",
+                    // FIX: Barkod boşsa ItemCode'u kullan (Nebim genelde ItemCode'u da kabul eder veya ItemCode=Barkod'dur)
+                    UsedBarcode = !string.IsNullOrEmpty(line.Barcode) ? line.Barcode : line.ItemCode, 
               
                     Qty1 = (double)line.Qty
                 }).ToList()
@@ -954,7 +1116,7 @@ public class OrderService : IOrderService
             if (result.Success)
             {
                 order.IsSyncedWithNebim = true;
-                order.LastNebimSyncAt = DateTime.UtcNow;
+                order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
                 order.LastNebimSyncError = null;
 
                 // Dönen Fiş Numarasını ve ID'yi kaydet
@@ -1008,7 +1170,7 @@ public class OrderService : IOrderService
             else
             {
                 order.LastNebimSyncError = result.Message;
-                order.LastNebimSyncAt = DateTime.UtcNow;
+                order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
                 _logger.LogError("Store Order sync failed: {Error}", result.Message);
             }
 
@@ -1028,7 +1190,7 @@ public class OrderService : IOrderService
             _logger.LogError(ex, "Exception during store order sync for OrderId: {OrderId}", order.Id);
 
             order.LastNebimSyncError = ex.Message;
-            order.LastNebimSyncAt = DateTime.UtcNow;
+            order.LastNebimSyncAt = DateTime.UtcNow.AddHours(3);
             await _context.SaveChangesAsync();
 
             return new NebimOrderResponseDto(false, ex.Message, null, null, new List<string> { ex.Message });
@@ -1098,6 +1260,11 @@ public class OrderService : IOrderService
     }
     private OrderLineDto MapToOrderLineDto(OrderLine line)
     {
+        return MapToOrderLineDto(line, 0, line.Qty);
+    }
+
+    private OrderLineDto MapToOrderLineDto(OrderLine line, decimal shippedQty, decimal remainingQty)
+    {
         return new OrderLineDto(
             line.Id,
             line.LineNumber,
@@ -1111,6 +1278,8 @@ public class OrderService : IOrderService
             line.LotCode,
             line.LotQty,
             line.Qty,
+            shippedQty,
+            remainingQty,
             line.UnitPrice,
             line.DiscountRate,
             line.DiscountAmount,
@@ -1140,6 +1309,7 @@ public class OrderService : IOrderService
             order.TotalAmount,
             order.Status,
             order.IsSyncedWithNebim,
+            order.NebimOrderId,
             order.OrderLines.Count,
             order.CreatedAt
         );
@@ -1189,7 +1359,7 @@ public class OrderService : IOrderService
             OrderLineId = orderLineId,
             SerialNumber = serialNumber,
             ScannedBy = userId,
-            ScannedAt = DateTime.UtcNow,
+            ScannedAt = DateTime.UtcNow.AddHours(3),
             IsScanned = true
         };
 
@@ -1252,7 +1422,7 @@ public class OrderService : IOrderService
             Status = "Pending", // Kurye bekliyor
             TrackingNumber = trackingNumber, // Nebim'den dönen İrsaliye No
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow.AddHours(3)
         };
         _context.Shipments.Add(shipment);
 
@@ -1321,5 +1491,65 @@ public class OrderService : IOrderService
             throw new Exception($"Nebim hatası: {result.Message}");
 
         return result.Data?.ShippingNumber ?? "";
+    }
+
+    public async Task<List<OrderListItemDto>> GetOrdersForWaybillAsync(string customerCode)
+    {
+        if (string.IsNullOrWhiteSpace(customerCode))
+        {
+            return new List<OrderListItemDto>();
+        }
+
+        // 1. Fetch Approved Orders from local DB
+        var orders = await _context.Orders
+            .Include(o => o.OrderLines)
+             .Where(o => !o.IsDeleted && o.CustomerCode == customerCode)
+            .OrderByDescending(o => o.OrderDate)
+            .ToListAsync();
+
+        if (!orders.Any())
+        {
+            return new List<OrderListItemDto>();
+        }
+
+        // 2. Collect NebimLineIds
+        var nebimLineIds = orders.SelectMany(o => o.OrderLines)
+                                 .Where(l => !string.IsNullOrEmpty(l.NebimLineId))
+                                 .Select(l => l.NebimLineId!)
+                                 .ToList();
+
+        if (!nebimLineIds.Any())
+        {
+            // If no lines have Nebim ID, then none exist in stOrder.
+            return new List<OrderListItemDto>();
+        }
+
+        // 3. Check in Nebim
+        var existingIds = await _nebimService.CheckOrderLinesExistInNebimAsync(nebimLineIds);
+        
+        // FIX: Case-insensitive hashset for robust checking
+        var existingIdsSet = new HashSet<string>(existingIds, StringComparer.OrdinalIgnoreCase);
+
+        // 4. Filter Orders
+        var result = orders
+            .Where(o => o.OrderLines.Any(l => !string.IsNullOrEmpty(l.NebimLineId) && existingIdsSet.Contains(l.NebimLineId!)))
+            .Select(o => new OrderListItemDto(
+                o.Id,
+                o.OrderNumber,
+                o.CustomerCode,
+                o.CustomerName,
+                o.OrderDate,
+                o.DeliveryDate,
+                o.CurrencyCode,
+                o.TotalAmount,
+                o.Status,
+                o.IsSyncedWithNebim,
+                o.NebimOrderId,
+                o.OrderLines.Count,
+                o.CreatedAt
+            ))
+            .ToList();
+
+        return result;
     }
 }

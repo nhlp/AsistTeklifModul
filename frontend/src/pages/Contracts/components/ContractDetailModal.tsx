@@ -2,7 +2,7 @@
 // DOSYA 2: src/pages/Contracts/components/ContractDetailModal.tsx
 // ===============================================================================
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
     Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography,
     Grid, Card, CardContent, Divider, Stack, List, ListItem, ListItemText,
@@ -16,6 +16,8 @@ import {
 import { ContractDetailDto } from '../../../api/contractApi';
 import ContractStatusChip from '../../../components/ContractStatusChip';
 import { PermissionGuard } from '../../../auth/PermissionGuard';
+import ContractCancelModal from './ContractCancelModal';
+import ContractReviseModal from './ContractReviseModal';
 
 
 interface ContractDetailModalProps {
@@ -55,7 +57,32 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
+    // Modal state'leri
+    const [cancelModalOpen, setCancelModalOpen] = useState(false);
+    const [reviseModalOpen, setReviseModalOpen] = useState(false);
+
     if (!contract) return null;
+
+    // Backend'den string olarak gelen enum değerlerini kontrol için helper
+    const statusStr = String(contract.status);
+    const isPending = statusStr === '1' || statusStr === 'Pending';
+    const isActive = statusStr === '0' || statusStr === 'Active';
+    const isCompleted = statusStr === '3' || statusStr === 'Completed';
+    const isCancelled = statusStr === '2' || statusStr === 'Cancelled';
+
+    // Ödeme girilmiş mi?
+    const hasPayment = contract.isPaymentDocumentEntered || (contract.paidAmount && contract.paidAmount > 0);
+
+    // Modal başarılı callback
+    const handleCancelSuccess = () => {
+        onRefresh();
+        onClose();
+    };
+
+    const handleReviseSuccess = () => {
+        onRefresh();
+        onClose();
+    };
 
     return (
         <Dialog
@@ -93,7 +120,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: isMobile ? 1 : 0 }}>
                         <ContractStatusChip status={contract.status} size="medium" />
-                        {contract.isPaymentDocumentEntered && (
+                        {hasPayment && (
                             <Chip
                                 icon={<CheckCircle />}
                                 label="Ödeme Girildi"
@@ -220,6 +247,35 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                 </CardContent>
                             </Card>
 
+                            {/* Ödeme Durumu */}
+                            <Card sx={{ mb: 2, boxShadow: 2 }}>
+                                <CardContent>
+                                    <Typography variant="overline" color="text.secondary" fontWeight="bold">
+                                        💰 ÖDEME DURUMU
+                                    </Typography>
+                                    <Divider sx={{ my: 1 }} />
+                                    <Stack spacing={1}>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                            <Typography variant="body2" color="text.secondary">Toplam Tutar:</Typography>
+                                            <Typography variant="body2" fontWeight="bold">{formatPrice(contract.totalAmount)} {contract.currencyCode}</Typography>
+                                        </Box>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                            <Typography variant="body2" color="text.secondary">Ödenen:</Typography>
+                                            <Typography variant="body2" fontWeight="bold" color="success.main">{formatPrice(contract.paidAmount || 0)} {contract.currencyCode}</Typography>
+                                        </Box>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                            <Typography variant="body2" color="text.secondary">Kalan:</Typography>
+                                            <Typography variant="body2" fontWeight="bold" color="error.main">{formatPrice(contract.remainingAmount || contract.totalAmount)} {contract.currencyCode}</Typography>
+                                        </Box>
+                                        <LinearProgress
+                                            variant="determinate"
+                                            value={contract.totalAmount > 0 ? Math.min(((contract.paidAmount || 0) / contract.totalAmount) * 100, 100) : 0}
+                                            color={contract.paidAmount && contract.paidAmount >= contract.totalAmount ? 'success' : 'primary'}
+                                            sx={{ height: 8, borderRadius: 1, mt: 1 }}
+                                        />
+                                    </Stack>
+                                </CardContent>
+                            </Card>
 
                             {/* Sipariş Bilgileri */}
                             {contract.isConvertedToOrder && (
@@ -312,7 +368,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                                         bgcolor: 'action.hover',
                                                         color: 'text.primary' // Metin rengi temadan çekiliyor
                                                     }}>
-                                                        Kalan
+                                                        Kalan Miktar
                                                     </TableCell>
                                                     <TableCell sx={{
                                                         fontWeight: 'bold',
@@ -320,7 +376,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                                         bgcolor: 'action.hover',
                                                         color: 'text.primary' // Metin rengi temadan çekiliyor
                                                     }}>
-                                                        Kullanılan
+                                                        Kullanılan Miktar
                                                     </TableCell>
                                                     <TableCell sx={{
                                                         fontWeight: 'bold',
@@ -328,7 +384,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                                         bgcolor: 'action.hover',
                                                         color: 'text.primary' // Metin rengi temadan çekiliyor
                                                     }}>
-                                                        Birim Fiyat
+                                                        Net Fiyat
                                                     </TableCell>
                                                     <TableCell sx={{
                                                         fontWeight: 'bold',
@@ -381,7 +437,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                                         </TableCell>
                                                         <TableCell align="right">
                                                             <Typography variant="body2">
-                                                                {formatPrice(line.unitPrice)}
+                                                                {formatPrice(line.qty > 0 ? line.netAmount / line.qty : 0)}
                                                             </Typography>
                                                         </TableCell>
                                                         <TableCell align="right">
@@ -498,10 +554,11 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                 </Box>
 
                 <Stack direction={isMobile ? "column" : "row"} spacing={2} sx={{ width: isMobile ? '100%' : 'auto' }}>
-                    {contract.status === 1 && !contract.isPaymentDocumentEntered && (
+                    {/* Ödeme evrakı girişi - Sadece Pending durumda */}
+                    {isPending && (
                         <PermissionGuard
                             permission="Permissions.Finance.EnterPayment"
-                            fallback={<Alert severity="info">Ödeme girişi yetkiniz yok.</Alert>}
+                            fallback={null}
                         >
                             <Button
                                 variant="contained"
@@ -516,20 +573,96 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                         </PermissionGuard>
                     )}
 
-                    {contract.status === 0 && contract.isPaymentDocumentEntered && (
-                        <Button
-                            variant="contained"
-                            color="primary"
-                            startIcon={<ShoppingCart />}
-                            onClick={() => onConvertToOrder(contract.id, contract.contractNumber)}
-                            size={isMobile ? "medium" : "large"}
-                            fullWidth={isMobile}
+                    {/* Ek ödeme girişi - Aktif durumda ve kalan tutar varsa */}
+                    {isActive && contract.remainingAmount && contract.remainingAmount > 0 && (
+                        <PermissionGuard
+                            permission="Permissions.Finance.EnterPayment"
+                            fallback={null}
                         >
-                            Siparişe Çevir
-                        </Button>
+                            <Button
+                                variant="contained"
+                                color="success"
+                                startIcon={<AttachMoney />}
+                                onClick={() => onEnterPayment(contract.id)}
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                            >
+                                Ek Ödeme Gir
+                            </Button>
+                        </PermissionGuard>
+                    )}
+
+                    {/* Siparişe çevir - Aktif veya Tamamlanmış durumda (ödeme alınmış) */}
+                    {(isActive || isCompleted) && !contract.isConvertedToOrder && !isCancelled && (
+                        <PermissionGuard
+                            permission="Permissions.Orders.Create"
+                            fallback={null}
+                        >
+                            <Button
+                                variant="contained"
+                                color="primary"
+                                startIcon={<ShoppingCart />}
+                                onClick={() => onConvertToOrder(contract.id, contract.contractNumber || '')}
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                            >
+                                Siparişe Çevir
+                            </Button>
+                        </PermissionGuard>
+                    )}
+
+                    {/* Revize/İptal butonları - Ödeme sonrası sadece Finans Müdürü */}
+                    {hasPayment && !isCancelled && !isCompleted && (
+                        <PermissionGuard
+                            permission="Permissions.Finance.ReviseAfterPayment"
+                            fallback={null}
+                        >
+                            <Button
+                                variant="outlined"
+                                color="warning"
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                                onClick={() => setReviseModalOpen(true)}
+                            >
+                                ✏️ Revize Et
+                            </Button>
+                        </PermissionGuard>
+                    )}
+
+                    {hasPayment && !isCancelled && (
+                        <PermissionGuard
+                            permission="Permissions.Finance.ReviseAfterPayment"
+                            fallback={null}
+                        >
+                            <Button
+                                variant="outlined"
+                                color="error"
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                                onClick={() => setCancelModalOpen(true)}
+                            >
+                                🚫 İptal Et
+                            </Button>
+                        </PermissionGuard>
                     )}
                 </Stack>
             </DialogActions>
+
+            {/* İptal Modalı */}
+            <ContractCancelModal
+                open={cancelModalOpen}
+                onClose={() => setCancelModalOpen(false)}
+                contract={contract}
+                onSuccess={handleCancelSuccess}
+            />
+
+            {/* Revize Modalı */}
+            <ContractReviseModal
+                open={reviseModalOpen}
+                onClose={() => setReviseModalOpen(false)}
+                contract={contract}
+                onSuccess={handleReviseSuccess}
+            />
         </Dialog>
     );
 };

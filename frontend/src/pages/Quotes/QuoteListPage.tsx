@@ -25,13 +25,7 @@ import { PermissionGuard } from '../../auth/PermissionGuard';
 import { useDebounce } from '../../hooks/useDebounce';
 import { exportToCSV, printTable } from '../../utils/exportHelper';
 // Utility Functions
-const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('tr-TR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-    });
-};
+import { formatDateTimeShort } from '../../utils/dateUtils';
 
 // formatDateForAPI fonksiyonu
 const formatDateForAPI = (dateString: string) => {
@@ -55,7 +49,7 @@ const getQuoteColumns = () => [
     { header: 'Müşteri Adı', accessor: (q: QuoteListItemDto) => q.customerName },
     { header: 'Ürün Grubu', accessor: (q: QuoteListItemDto) => q.productGroupDescription },
     { header: 'Model', accessor: (q: QuoteListItemDto) => q.modelDescription },
-    { header: 'Tarih', accessor: (q: QuoteListItemDto) => formatDate(q.quoteDate) },
+    { header: 'Tarih', accessor: (q: QuoteListItemDto) => formatDateTimeShort(q.quoteDate) },
     { header: 'Tutar', accessor: (q: QuoteListItemDto) => formatPrice(q.totalAmount), align: 'right' as const },
     { header: 'Durum', accessor: (q: QuoteListItemDto) => getQuoteStatusText(q.status) }
 ];
@@ -109,15 +103,16 @@ export default function QuoteListPage() {
     const [filtersExpanded, setFiltersExpanded] = useState(false);
 
     const stats = useMemo(() => {
-        const total = quotes.length;
-        const draft = quotes.filter(q => q.status === QuoteStatus.Draft).length;
-        const pendingSalesManager = quotes.filter(q => q.status === QuoteStatus.PendingSalesManager).length;
-        const pendingOwner = quotes.filter(q => q.status === QuoteStatus.PendingOwner).length;
-        const approved = quotes.filter(q => q.status === QuoteStatus.Approved).length;
-        const rejected = quotes.filter(q => q.status === QuoteStatus.Rejected).length;
-        const converted = quotes.filter(q => q.isConvertedToContract).length;
+        // const total = quotes.length;
+        // const draft = quotes.filter(q => q.status === QuoteStatus.Draft).length;
+        // const pendingSalesManager = quotes.filter(q => q.status === QuoteStatus.PendingSalesManager).length;
+        // const pendingOwner = quotes.filter(q => q.status === QuoteStatus.PendingOwner).length;
+        // const approved = quotes.filter(q => q.status === QuoteStatus.Approved).length;
+        // const rejected = quotes.filter(q => q.status === QuoteStatus.Rejected).length;
+        // const converted = quotes.filter(q => q.isConvertedToContract).length;
 
-        return { total, draft, pendingSalesManager, pendingOwner, approved, rejected, converted };
+        // return { total, draft, pendingSalesManager, pendingOwner, approved, rejected, converted };
+        return { total: 0, draft: 0, pendingSalesManager: 0, pendingOwner: 0, approved: 0, rejected: 0, converted: 0 };
     }, [quotes]);
 
     // --- SERVER SIDE STATE ---
@@ -276,13 +271,13 @@ export default function QuoteListPage() {
                         Teklif Yönetimi
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Toplam {stats.total} teklif • {stats.approved} onaylandı • {stats.converted} sözleşmeye çevrildi
+                        Toplam {totalCount} teklif {/* • {stats.approved} onaylandı • {stats.converted} sözleşmeye çevrildi */}
                     </Typography>
                 </Box>
                 <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' }, justifyContent: 'flex-end' }}>
-                    <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadQuotes} sx={{ display: { xs: 'none', sm: 'flex' } }}>
+                    {/* <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadQuotes} sx={{ display: { xs: 'none', sm: 'flex' } }}>
                         Yenile
-                    </Button>
+                    </Button> */}
                     <PermissionGuard permission="Permissions.Quotes.Create">
                         <Button
                             variant="contained"
@@ -325,7 +320,7 @@ export default function QuoteListPage() {
                                     `"${q.customerName}"`,
                                     `"${q.productGroupDescription}"`,
                                     `"${q.modelDescription}"`,
-                                    formatDate(q.quoteDate),
+                                    formatDateTimeShort(q.quoteDate),
                                     q.totalAmount.toFixed(2),
                                     getQuoteStatusText(q.status)
                                 ],
@@ -348,6 +343,7 @@ export default function QuoteListPage() {
             </Box>
 
             {/* İstatistikler */}
+            {/* 
             <Box sx={{ overflowX: 'auto', pb: 1, mb: 2, display: { xs: 'none', md: 'block' } }}>
                 <Grid container spacing={2} sx={{ mb: 3 }}>
                     <Grid item xs={6} sm={4} md={2}>
@@ -424,6 +420,7 @@ export default function QuoteListPage() {
                     </Grid>
                 </Grid>
             </Box>
+            */}
             {/* Filtreler */}
             <Paper sx={{ p: 2, mb: 3 }}>
                 <Grid container spacing={2} alignItems="center">
@@ -606,7 +603,7 @@ export default function QuoteListPage() {
                                             {quote.customerName}
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary" gutterBottom>
-                                            {formatDate(quote.quoteDate)}
+                                            {formatDateTimeShort(quote.quoteDate)}
                                         </Typography>
                                         <Typography variant="body2" fontWeight="bold" sx={{ mt: 1 }}>
                                             {formatPrice(quote.totalAmount)}
@@ -692,7 +689,7 @@ export default function QuoteListPage() {
 
                                             <TableCell>
                                                 <Typography variant="body2">
-                                                    {formatDate(quote.quoteDate)}
+                                                    {formatDateTimeShort(quote.quoteDate)}
                                                 </Typography>
                                             </TableCell>
                                             <TableCell>
@@ -710,7 +707,14 @@ export default function QuoteListPage() {
                                                         color="success"
                                                         size="small"
                                                         icon={<ContractIcon />}
-                                                        sx={{ ml: 1 }}
+                                                        sx={{ ml: 1, cursor: 'pointer' }}
+                                                        clickable
+                                                        onClick={(e) => {
+                                                            e.stopPropagation(); // Satır tıklamasını engelle
+                                                            if (quote.contractId) {
+                                                                navigate(`/contracts/${quote.contractId}`);
+                                                            }
+                                                        }}
                                                     />
                                                 )}
                                             </TableCell>

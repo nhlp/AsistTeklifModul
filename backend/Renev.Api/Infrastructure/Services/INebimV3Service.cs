@@ -45,10 +45,18 @@ public interface INebimV3Service
     Task<NebimFetchedOrderDto?> GetOrderDetailsFromNebimAsync(string orderNumber);
 
     // Stok Sorgulama
-    Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null);
+    Task<NebimStockResult> GetProductStockAsync(string itemCode, string? colorCode = null, string? itemDim1Code = null, string? warehouseCode = null, string? lotCode = null);
+    
+    // Toplu Veri Çekme (Sync Jobs)
+    Task<List<NebimStockDto>> GetBatchStockAsync(string warehouseCode);
+    Task<List<NebimBalanceDto>> GetBatchCustomerBalancesAsync();
 
     // === Test Metodu ===
+
     Task<string> SendRawJsonToNebimAsync(Dictionary<string, object> payload);
+
+    // === Kontrol Metodları ===
+    Task<List<string>> CheckOrderLinesExistInNebimAsync(List<string> orderLineIds);
 
     
 
