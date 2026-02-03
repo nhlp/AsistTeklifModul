@@ -55,13 +55,19 @@ export default function DeliveryDetailModal({ open, onClose, shipmentId }: Props
         }
     };
 
-    const statusMap: Record<string, string> = {
+    const statusMap: Record<string | number, string> = {
         'ReadyForShipment': 'Hazır',
         'Assigned': 'Atandı',
         'InCustody': 'Zimmette',
         'Delivered': 'Teslim Edildi',
         'DeliveryFailed': 'Teslim Edilemedi',
-        'Returned': 'İade'
+        'Returned': 'İade',
+        10: 'Hazır',
+        20: 'Atandı',
+        30: 'Zimmette',
+        40: 'Teslim Edildi',
+        50: 'Teslim Edilemedi',
+        60: 'İade'
     };
 
     if (!open) return null;
@@ -93,6 +99,12 @@ export default function DeliveryDetailModal({ open, onClose, shipmentId }: Props
                                         <Chip label={detail.sourceType === 'Waybill' ? 'Sipariş' : 'Toptan'} size="small" />
                                         <Chip label={statusMap[detail.status] || detail.status} color="primary" variant="outlined" sx={{ ml: 1 }} />
                                     </Box>
+                                    {detail.failureReason && (
+                                        <Alert severity="error" sx={{ mt: 2 }}>
+                                            <Typography variant="subtitle2" fontWeight="bold">Teslim Edilemedi:</Typography>
+                                            {detail.failureReason}
+                                        </Alert>
+                                    )}
                                 </Paper>
                             </Box>
 

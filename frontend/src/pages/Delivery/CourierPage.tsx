@@ -121,17 +121,24 @@ export default function CourierPage() {
         setFailModalOpen(true);
     };
 
-    const statusMap: Record<string, string> = {
+    const statusMap: Record<string | number, string> = {
         'ReadyForShipment': 'Hazır',
         'Assigned': 'Atandı',
         'InCustody': 'Zimmette',
         'Delivered': 'Teslim Edildi',
         'DeliveryFailed': 'Teslim Edilemedi',
-        'Returned': 'İade'
+        'Returned': 'İade',
+        10: 'Hazır',
+        20: 'Atandı',
+        30: 'Zimmette',
+        40: 'Teslim Edildi',
+        50: 'Teslim Edilemedi',
+        60: 'İade'
     };
 
     const renderActionButtons = (job: DeliveryShipmentDto) => {
-        if (job.status === 'Assigned') {
+        // Status can be string or integer (20 = Assigned, 30 = InCustody, 40 = Delivered)
+        if (job.status === 'Assigned' || job.status === 20) {
             return (
                 <Button
                     variant="contained"
@@ -145,7 +152,7 @@ export default function CourierPage() {
                 </Button>
             );
         }
-        if (job.status === 'InCustody') {
+        if (job.status === 'InCustody' || job.status === 30) {
             return (
                 <Button
                     variant="contained"
@@ -159,7 +166,7 @@ export default function CourierPage() {
                 </Button>
             );
         }
-        if (job.status === 'Delivered') {
+        if (job.status === 'Delivered' || job.status === 40) {
             return (
                 <Chip
                     icon={<CheckCircleIcon />}

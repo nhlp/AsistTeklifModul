@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { DataGrid, GridColDef, GridRowSelectionModel, GridRenderCellParams } from '@mui/x-data-grid';
 import {
     Button,
@@ -15,7 +15,10 @@ import {
     Snackbar,
     Stack,
     Typography,
-    Chip
+    Chip,
+    Grid,
+    Card,
+    CardContent
 } from '@mui/material';
 import { deliveryService, DeliveryShipmentDto } from '../../services/deliveryService';
 import { userService, UserDto } from '../../services/userService';
@@ -45,25 +48,29 @@ export default function DeliveryAdminPage() {
         page: 0,
     });
 
-    const statusMap: Record<string, string> = {
+    const statusMap: Record<string | number, string> = {
         'ReadyForShipment': 'Hazır',
         'Assigned': 'Atandı',
         'InCustody': 'Zimmette',
         'Delivered': 'Teslim Edildi',
         'DeliveryFailed': 'Teslim Edilemedi',
-        'Returned': 'İade'
+        'Returned': 'İade',
+        10: 'Hazır',
+        20: 'Atandı',
+        30: 'Zimmette',
+        40: 'Teslim Edildi',
+        50: 'Teslim Edilemedi',
+        60: 'İade'
     };
 
-    const getStatusColor = (status: string): "default" | "primary" | "secondary" | "error" | "info" | "success" | "warning" => {
-        switch (status) {
-            case 'ReadyForShipment': return 'info';
-            case 'Assigned': return 'warning';
-            case 'InCustody': return 'primary';
-            case 'Delivered': return 'success';
-            case 'DeliveryFailed': return 'error';
-            case 'Returned': return 'error';
-            default: return 'default';
-        }
+    const getStatusColor = (status: string | number): "default" | "primary" | "secondary" | "error" | "info" | "success" | "warning" => {
+        // Handle both string and number status
+        if (status === 'ReadyForShipment' || status === 10) return 'info';
+        if (status === 'Assigned' || status === 20) return 'warning';
+        if (status === 'InCustody' || status === 30) return 'primary';
+        if (status === 'Delivered' || status === 40) return 'success';
+        if (status === 'DeliveryFailed' || status === 'Returned' || status === 50 || status === 60) return 'error';
+        return 'default';
     };
 
     const columns: GridColDef[] = [
@@ -140,11 +147,11 @@ export default function DeliveryAdminPage() {
             headerAlign: 'center',
             renderCell: (params: GridRenderCellParams) => (
                 <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center" width="100%" height="100%">
-                    {(params.row.status === 'ReadyForShipment' || params.row.status === 'Assigned') && (
+                    {((params.row.status === 'ReadyForShipment' || params.row.status === 10) || (params.row.status === 'Assigned' || params.row.status === 20)) && (
                         <Button
                             size="small"
                             variant="contained"
-                            color={params.row.status === 'Assigned' ? 'warning' : 'info'}
+                            color={(params.row.status === 'Assigned' || params.row.status === 20) ? 'warning' : 'info'}
                             sx={{ minWidth: '30px', px: 1, py: 0.2, fontSize: '0.7rem' }}
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -152,7 +159,7 @@ export default function DeliveryAdminPage() {
                                 setOpenAssignModal(true);
                             }}
                         >
-                            {params.row.status === 'Assigned' ? 'Değiştir' : 'Kurye Ata'}
+                            {(params.row.status === 'Assigned' || params.row.status === 20) ? 'Değiştir' : 'Kurye Ata'}
                         </Button>
                     )}
                     <Button
@@ -248,9 +255,19 @@ export default function DeliveryAdminPage() {
         }
     };
 
+    const stats = useMemo(() => ({
+        ready: deliveries.filter(d => d.status === 'ReadyForShipment').length,
+        assigned: deliveries.filter(d => d.status === 'Assigned').length,
+        inCustody: deliveries.filter(d => d.status === 'InCustody').length,
+        delivered: deliveries.filter(d => d.status === 'Delivered').length,
+        failed: deliveries.filter(d => ['DeliveryFailed', 'Returned'].includes(d.status)).length
+    }), [deliveries]);
+
     return (
         <Box sx={{
-            height: 600,
+            height: 'calc(100vh - 120px)',
+            display: 'flex',
+            flexDirection: 'column',
             width: '100%',
             p: 2,
             // Custom styles for row colors
@@ -276,22 +293,43 @@ export default function DeliveryAdminPage() {
                 </Button>
             </Stack>
 
-            <DataGrid
-                rows={deliveries}
-                columns={columns}
-                checkboxSelection
-                onRowSelectionModelChange={(newSelection) => setSelectionModel(newSelection)}
-                rowSelectionModel={selectionModel}
-                loading={loading}
-                disableRowSelectionOnClick
-                pageSizeOptions={[5, 10, 25]}
-                paginationModel={paginationModel}
-                onPaginationModelChange={setPaginationModel}
-                getRowId={(row) => row.id}
-                getRowClassName={(params) =>
-                    params.row.sourceType === 'WholesaleWaybill' ? 'wholesale-row' : 'order-row'
-                }
-            />
+            <Grid container spacing={2} sx={{ mb: 2 }}>
+                {[
+                    { label: 'Hazır', val: stats.ready, color: 'info.main' },
+                    { label: 'Atandı', val: stats.assigned, color: 'warning.main' },
+                    { label: 'Zimmette', val: stats.inCustody, color: 'primary.main' },
+                    { label: 'Teslim Edildi', val: stats.delivered, color: 'success.main' },
+                    { label: 'Sorunlu', val: stats.failed, color: 'error.main' }
+                ].map((s, i) => (
+                    <Grid item xs={6} sm={4} md={2.4} key={i}>
+                        <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                                <Typography variant="h5" sx={{ color: s.color, fontWeight: 'bold' }}>{s.val}</Typography>
+                                <Typography variant="caption" color="text.secondary">{s.label}</Typography>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                ))}
+            </Grid>
+
+            <Box sx={{ flexGrow: 1, width: '100%' }}>
+                <DataGrid
+                    rows={deliveries}
+                    columns={columns}
+                    checkboxSelection
+                    onRowSelectionModelChange={(newSelection) => setSelectionModel(newSelection)}
+                    rowSelectionModel={selectionModel}
+                    loading={loading}
+                    disableRowSelectionOnClick
+                    pageSizeOptions={[5, 10, 25]}
+                    paginationModel={paginationModel}
+                    onPaginationModelChange={setPaginationModel}
+                    getRowId={(row) => row.id}
+                    getRowClassName={(params) =>
+                        params.row.sourceType === 'WholesaleWaybill' ? 'wholesale-row' : 'order-row'
+                    }
+                />
+            </Box>
 
             {/* Assign Modal */}
             <Dialog open={openAssignModal} onClose={() => setOpenAssignModal(false)} fullWidth maxWidth="sm">

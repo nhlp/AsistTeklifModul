@@ -209,7 +209,7 @@ public class DeliveryService : IDeliveryService
         // Generate Code
         var code = Random.Shared.Next(100000, 999999).ToString();
         shipment.DeliveryCode = code;
-        shipment.DeliveryCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
+        shipment.DeliveryCodeExpiresAt = DateTime.UtcNow.AddHours(3).AddMinutes(15);
         shipment.CustomerEmail = email;
 
         await _context.SaveChangesAsync();
@@ -231,12 +231,12 @@ public class DeliveryService : IDeliveryService
         if (shipment.DeliveryCode != request.OtpCode)
              throw new Exception("Hatalı doğrulama kodu!");
 
-        if (shipment.DeliveryCodeExpiresAt < DateTime.UtcNow)
+        if (shipment.DeliveryCodeExpiresAt < DateTime.UtcNow.AddHours(3))
              throw new Exception("Doğrulama kodu süresi dolmuş. Yeniden kod isteyiniz.");
 
          var oldStatus = shipment.Status;
          shipment.Status = DeliveryStatus.Delivered;
-         shipment.DeliveredAt = DateTime.UtcNow;
+         shipment.DeliveredAt = DateTime.UtcNow.AddHours(3);
          shipment.DeliveryLatitude = request.Latitude;
          shipment.DeliveryLongitude = request.Longitude;
 
@@ -364,6 +364,7 @@ public class DeliveryService : IDeliveryService
             WaybillNumber = shipment.Waybill?.WaybillNumber ?? shipment.WholesaleWaybill?.WaybillNumber ?? "",
             CustomerName = shipment.Waybill?.Customer?.CurrAccDescription ?? shipment.WholesaleWaybill?.Customer?.CurrAccDescription ?? "",
             AddressText = shipment.Waybill?.ShippingAddressText ?? shipment.WholesaleWaybill?.ShippingAddressText ?? "",
+            FailureReason = shipment.DeliveryFailureReason
         };
 
         // ITEMS mapping

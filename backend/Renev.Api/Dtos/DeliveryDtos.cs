@@ -84,6 +84,7 @@ public class DeliveryDetailDto
     
     public List<DeliveryTimelineEventDto> Timeline { get; set; } = new();
     public List<DeliveryItemDto> Items { get; set; } = new();
+    public string? FailureReason { get; set; }
 }
 
 public class DeliveryTimelineEventDto

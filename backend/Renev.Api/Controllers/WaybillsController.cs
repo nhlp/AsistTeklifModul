@@ -173,7 +173,7 @@ public class WaybillsController : ControllerBase
                     ShippingPostalAddressId = dto.ShippingPostalAddressId,
                     BillingPostalAddressId = dto.BillingPostalAddressId,
                     Description = dto.Description,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = DateTime.UtcNow.AddHours(3),
                 };
 
                 foreach (var lineDto in dto.Lines)

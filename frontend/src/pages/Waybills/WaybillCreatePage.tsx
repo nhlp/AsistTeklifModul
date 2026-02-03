@@ -23,6 +23,7 @@ import {
 import CustomerSelect, { Customer } from '../../components/CustomerSelect';
 import api from '../../api/apiClient';
 import { useNavigate } from 'react-router-dom';
+import { toLocalISOString, formatDateTimeShort } from '../../utils/dateUtils';
 
 // --- Types ---
 interface WaybillLine {
@@ -32,6 +33,7 @@ interface WaybillLine {
     itemCode: string;
     itemDescription: string;
     orderQty: number;
+    remainingQty: number;
     shipQty: number;
     unitPrice: number;
     currencyCode: string;
@@ -125,28 +127,57 @@ const WaybillCreatePage: React.FC = () => {
 
     const loadAddresses = async (customerId: string) => {
         try {
+            console.log('[WaybillCreate] Loading addresses for customerId:', customerId);
             const res = await api.get(`/api/NebimTest/customer/${customerId}/addresses`);
+            console.log('[WaybillCreate] Address API response:', res.data);
+
             if (res.data && res.data.addresses) {
                 const addrList = res.data.addresses;
+                console.log('[WaybillCreate] Address list:', addrList);
                 setAddresses(addrList);
 
                 // Smart Auto-Selection logic
                 // Type 1: Fatura (Invoice), Type 2: Sevk (Shipping) - This varies by Nebim setup but common standard
                 // If specific type not found, fallback to any valid address
-                const shipAddr = addrList.find((a: any) => a.addressTypeCode === '2' && a.hasNebimId);
-                const billAddr = addrList.find((a: any) => a.addressTypeCode === '1' && a.hasNebimId);
+                // AddressTypeCode might come as number or string, normalize comparison
+                const shipAddr = addrList.find((a: any) => String(a.addressTypeCode) === '2' && a.hasNebimId);
+                const billAddr = addrList.find((a: any) => String(a.addressTypeCode) === '1' && a.hasNebimId);
                 const defaultAddr = addrList.find((a: any) => a.hasNebimId);
 
-                if (shipAddr) setShippingAddressId(shipAddr.nebimPostalAddressId);
-                else if (defaultAddr) setShippingAddressId(defaultAddr.nebimPostalAddressId);
-                else setShippingAddressId('');
+                console.log('[WaybillCreate] Found addresses - Ship:', shipAddr, 'Bill:', billAddr, 'Default:', defaultAddr);
 
-                if (billAddr) setBillingAddressId(billAddr.nebimPostalAddressId);
-                else if (defaultAddr) setBillingAddressId(defaultAddr.nebimPostalAddressId);
-                else setBillingAddressId('');
+                // Convert nebimPostalAddressId to string to ensure consistent comparison
+                if (shipAddr) {
+                    const shipId = String(shipAddr.nebimPostalAddressId);
+                    console.log('[WaybillCreate] Setting shipping address ID:', shipId);
+                    setShippingAddressId(shipId);
+                } else if (defaultAddr) {
+                    const defaultId = String(defaultAddr.nebimPostalAddressId);
+                    console.log('[WaybillCreate] Setting shipping address ID (default):', defaultId);
+                    setShippingAddressId(defaultId);
+                } else {
+                    console.log('[WaybillCreate] No valid shipping address found');
+                    setShippingAddressId('');
+                }
+
+                if (billAddr) {
+                    const billId = String(billAddr.nebimPostalAddressId);
+                    console.log('[WaybillCreate] Setting billing address ID:', billId);
+                    setBillingAddressId(billId);
+                } else if (defaultAddr) {
+                    const defaultId = String(defaultAddr.nebimPostalAddressId);
+                    console.log('[WaybillCreate] Setting billing address ID (default):', defaultId);
+                    setBillingAddressId(defaultId);
+                } else {
+                    console.log('[WaybillCreate] No valid billing address found');
+                    setBillingAddressId('');
+                }
+            } else {
+                console.log('[WaybillCreate] No addresses in response or response is null');
+                setAddresses([]);
             }
         } catch (err) {
-            console.error('Adres yükleme hatası:', err);
+            console.error('[WaybillCreate] Adres yükleme hatası:', err);
             setAddresses([]);
         }
     };
@@ -161,20 +192,16 @@ const WaybillCreatePage: React.FC = () => {
         setLoadingOrders(true);
         try {
             // Fetch Active Orders (Status 2 = Approved)
-            const res = await api.get('/api/Orders/search', {
+            // Fetch Active Orders (Status 2 = Approved) AND Verified in Nebim stOrder
+            const res = await api.get('/api/Orders/for-waybill', {
                 params: {
-                    searchTerm: selectedCustomer.currAccCode, // Filter by customer
-                    status: 2, // Approved only
-                    isSyncedWithNebim: false, // Only locally ready orders? Or synced ones can be shipped too? Usually approved ones.
-                    take: 50
+                    customerCode: selectedCustomer.currAccCode
                 }
             });
             console.log("Orders response:", res.data); // Debug
 
-            // Filter manually by customer ID just in case search is broad
-            const customerOrders = (res.data.orders || []).filter((o: any) =>
-                o.customerCode === selectedCustomer.currAccCode || o.customerName === selectedCustomer.currAccDescription
-            );
+            // Filter manually by customer ID just in case (backend filters by code)
+            const customerOrders = (res.data.orders || []);
 
             setActiveOrders(customerOrders);
         } catch (err) {
@@ -196,7 +223,8 @@ const WaybillCreatePage: React.FC = () => {
                 itemCode: ol.itemCode,
                 itemDescription: ol.itemDescription,
                 orderQty: ol.qty,
-                shipQty: ol.qty, // Default to full qty
+                remainingQty: ol.remainingQty,
+                shipQty: ol.remainingQty, // Default to remaining qty
                 unitPrice: ol.unitPrice,
                 currencyCode: orderDetail.currencyCode,
                 serialNumber: ''
@@ -228,11 +256,11 @@ const WaybillCreatePage: React.FC = () => {
         if (isNaN(qty)) return;
 
         const newLines = [...lines];
-        if (qty > newLines[index].orderQty) {
+        if (qty > newLines[index].remainingQty) {
             // Validation warn
-            setSnackbar({ open: true, message: 'Sevk miktarı sipariş miktarından fazla olamaz!', severity: 'warning' });
+            setSnackbar({ open: true, message: 'Sevk miktarı kalan miktardan fazla olamaz!', severity: 'warning' });
             // Allow it visually but show error? Or clamp? Clamp for safety
-            newLines[index].shipQty = newLines[index].orderQty;
+            newLines[index].shipQty = newLines[index].remainingQty;
         } else {
             newLines[index].shipQty = qty;
         }
@@ -274,8 +302,8 @@ const WaybillCreatePage: React.FC = () => {
                 targetWarehouseName: targetWhName,
                 shippingPostalAddressId: shippingAddressId,
                 billingPostalAddressId: billingAddressId,
-                operationDate: operationDate ? operationDate.toISOString() : new Date().toISOString(),
-                shippingDate: shippingDate ? shippingDate.toISOString() : new Date().toISOString(),
+                operationDate: operationDate ? toLocalISOString(operationDate) : toLocalISOString(new Date()),
+                shippingDate: shippingDate ? toLocalISOString(shippingDate) : toLocalISOString(new Date()),
                 description,
                 lines: lines.map(l => ({
                     orderLineId: l.orderLineId,
@@ -332,8 +360,8 @@ const WaybillCreatePage: React.FC = () => {
                             <FormControl fullWidth size="small" sx={{ mb: 2 }}>
                                 <InputLabel>Sevk Adresi</InputLabel>
                                 <Select value={shippingAddressId} label="Sevk Adresi" onChange={(e) => setShippingAddressId(e.target.value)}>
-                                    {addresses.map(a => (
-                                        <MenuItem key={a.localId + '_ship'} value={a.nebimPostalAddressId} disabled={!a.hasNebimId}>
+                                    {addresses.map((a, idx) => (
+                                        <MenuItem key={`ship_${String(a.nebimPostalAddressId) || idx}`} value={String(a.nebimPostalAddressId)} disabled={!a.hasNebimId}>
                                             {a.addressTypeCode} - {a.address} {!a.hasNebimId && "(Nebim ID Yok!)"}
                                         </MenuItem>
                                     ))}
@@ -343,8 +371,8 @@ const WaybillCreatePage: React.FC = () => {
                             <FormControl fullWidth size="small" sx={{ mb: 2 }}>
                                 <InputLabel>Fatura Adresi</InputLabel>
                                 <Select value={billingAddressId} label="Fatura Adresi" onChange={(e) => setBillingAddressId(e.target.value)}>
-                                    {addresses.map(a => (
-                                        <MenuItem key={a.localId + '_bill'} value={a.nebimPostalAddressId} disabled={!a.hasNebimId}>
+                                    {addresses.map((a, idx) => (
+                                        <MenuItem key={`bill_${String(a.nebimPostalAddressId) || idx}`} value={String(a.nebimPostalAddressId)} disabled={!a.hasNebimId}>
                                             {a.addressTypeCode} - {a.address}
                                         </MenuItem>
                                     ))}
@@ -453,6 +481,7 @@ const WaybillCreatePage: React.FC = () => {
                                             <TableCell>Sipariş No</TableCell>
                                             <TableCell>Ürün</TableCell>
                                             <TableCell align="right">Sip. Adet</TableCell>
+                                            <TableCell align="right">Kalan Adet</TableCell>
                                             <TableCell align="right" sx={{ minWidth: 100 }}>Sevk Adet</TableCell>
                                             <TableCell sx={{ minWidth: 200 }}>Seri No / Barkod</TableCell>
                                             <TableCell width={50}></TableCell>
@@ -474,13 +503,14 @@ const WaybillCreatePage: React.FC = () => {
                                                     <Typography variant="caption">{line.itemDescription}</Typography>
                                                 </TableCell>
                                                 <TableCell align="right">{line.orderQty}</TableCell>
+                                                <TableCell align="right">{line.remainingQty}</TableCell>
                                                 <TableCell align="right">
                                                     <TextField
                                                         type="number"
                                                         size="small"
                                                         value={line.shipQty}
                                                         onChange={(e) => handleQtyChange(index, e.target.value)}
-                                                        inputProps={{ min: 1, max: line.orderQty, style: { textAlign: 'right', width: '80px' } }}
+                                                        inputProps={{ min: 1, max: line.remainingQty, style: { textAlign: 'right', width: '80px' } }}
                                                     />
                                                 </TableCell>
                                                 <TableCell>
@@ -545,10 +575,14 @@ const WaybillCreatePage: React.FC = () => {
                                             <CardContent>
                                                 <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                                                     <Typography variant="subtitle1" fontWeight="bold">{order.orderNumber}</Typography>
-                                                    <Chip label={order.status === 2 ? 'Onaylı' : 'Diğer'} color="success" size="small" />
+                                                    <Chip
+                                                        label={order.status === 2 ? 'Onaylı' : order.status === 3 ? 'İşleniyor' : 'Diğer'}
+                                                        color={order.status === 2 || order.status === 3 ? 'success' : 'default'}
+                                                        size="small"
+                                                    />
                                                 </Box>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    Tarih: {new Date(order.orderDate).toLocaleDateString()}
+                                                    Tarih: {formatDateTimeShort(order.orderDate)}
                                                 </Typography>
                                                 <Typography variant="h6" color="primary" sx={{ mt: 1 }}>
                                                     {order.totalAmount} {order.currencyCode}

@@ -2,10 +2,11 @@ import apiClient from '../api/apiClient';
 
 export interface DeliveryShipmentDto {
     id: string; // Changed to string (Guid)
-    waybillNumber: string;
+    waybillNumber: string | null;
+    wholesaleWaybillNumber?: string | null;
     customerName: string;
     deliveryAddress: string;
-    status: 'ReadyForShipment' | 'Assigned' | 'InCustody' | 'Delivered' | 'DeliveryFailed'; // Updated enums to match backend
+    status: 'ReadyForShipment' | 'Assigned' | 'InCustody' | 'Delivered' | 'DeliveryFailed' | number; // Updated enums to match backend
     sourceType: 'Waybill' | 'WholesaleWaybill';
     courierId?: string; // Guid is string
     assignedDatetTime?: string;
@@ -57,9 +58,10 @@ export interface DeliveryDetailDto {
     customerName: string;
     addressText: string;
     sourceType: string;
-    status: string; // DeliveryStatus enum string
+    status: string | number; // DeliveryStatus enum string or number
     timeline: DeliveryTimelineEventDto[];
     items: DeliveryItemDto[];
+    failureReason?: string;
 }
 
 export const deliveryService = {

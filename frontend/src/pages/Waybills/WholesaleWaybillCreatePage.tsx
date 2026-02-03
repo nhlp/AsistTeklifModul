@@ -19,6 +19,7 @@ import {
 import CustomerSelect, { Customer } from '../../components/CustomerSelect';
 import api from '../../api/apiClient';
 import { useNavigate } from 'react-router-dom';
+import { toLocalISOString } from '../../utils/dateUtils';
 
 interface WholesaleLine {
     serialNumber: string;
@@ -80,15 +81,17 @@ const WholesaleWaybillCreatePage: React.FC = () => {
                 const addrList = res.data.addresses;
                 setAddresses(addrList);
 
-                const shipAddr = addrList.find((a: any) => a.addressTypeCode === '2' && a.hasNebimId);
-                const billAddr = addrList.find((a: any) => a.addressTypeCode === '1' && a.hasNebimId);
+                // Normalize addressTypeCode comparison (might be number or string)
+                const shipAddr = addrList.find((a: any) => String(a.addressTypeCode) === '2' && a.hasNebimId);
+                const billAddr = addrList.find((a: any) => String(a.addressTypeCode) === '1' && a.hasNebimId);
                 const defaultAddr = addrList.find((a: any) => a.hasNebimId);
 
-                if (shipAddr) setShippingAddressId(shipAddr.nebimPostalAddressId);
-                else if (defaultAddr) setShippingAddressId(defaultAddr.nebimPostalAddressId);
+                // Convert to string for consistent comparison
+                if (shipAddr) setShippingAddressId(String(shipAddr.nebimPostalAddressId));
+                else if (defaultAddr) setShippingAddressId(String(defaultAddr.nebimPostalAddressId));
 
-                if (billAddr) setBillingAddressId(billAddr.nebimPostalAddressId);
-                else if (defaultAddr) setBillingAddressId(defaultAddr.nebimPostalAddressId);
+                if (billAddr) setBillingAddressId(String(billAddr.nebimPostalAddressId));
+                else if (defaultAddr) setBillingAddressId(String(defaultAddr.nebimPostalAddressId));
             }
         } catch (err) {
             console.error('Adres yükleme hatası:', err);
@@ -97,24 +100,37 @@ const WholesaleWaybillCreatePage: React.FC = () => {
     };
 
     const handleAddSerial = async () => {
-        const serial = currentSerial.trim();
-        if (!serial) return;
+        const serialInput = currentSerial.trim();
+        if (!serialInput) return;
 
         // Check duplicates
-        if (lines.some(l => l.serialNumber === serial)) {
+        if (lines.some(l => l.serialNumber === serialInput)) {
             setSnackbar({ open: true, message: 'Bu seri numarası zaten listede var!', severity: 'warning' });
             return;
         }
 
+        let searchQuery = serialInput;
+        // Frontend GS1-128 Parsing (GTIN Extraction)
+        // Format: 01 + 14 digits (GTIN) + other data
+        if (serialInput.startsWith('01') && serialInput.length > 16) {
+            const gtin14 = serialInput.substring(2, 16); // Extract 14 digits after 01
+            // Convert to EAN-13 if starts with 0
+            if (gtin14.startsWith('0')) {
+                searchQuery = gtin14.substring(1);
+            } else {
+                searchQuery = gtin14;
+            }
+        }
+
         setResolving(true);
         try {
-            // BACKEND'E SOR - Seri/barkod çöz
-            const res = await api.get('/api/Products/resolve-serial', { params: { serial } });
+            // Send extracted barcode/GTIN to backend for resolution
+            const res = await api.get('/api/Products/resolve-serial', { params: { serial: searchQuery } });
 
             const product = res.data;
             // Success
             setLines([...lines, {
-                serialNumber: serial,
+                serialNumber: serialInput, // Keep original full serial string
                 itemCode: product.itemCode,
                 itemDescription: product.itemDescription,
                 barcode: product.barcode
@@ -124,7 +140,7 @@ const WholesaleWaybillCreatePage: React.FC = () => {
         } catch (err: any) {
             console.error(err);
             // Fail fallback
-            setLines([...lines, { serialNumber: serial, itemDescription: 'Bilinmeyen Ürün (Manuel)' }]);
+            setLines([...lines, { serialNumber: serialInput, itemDescription: 'Bilinmeyen Ürün (Manuel)' }]);
             setSnackbar({ open: true, message: 'Ürün bulunamadı, sadece seri no eklendi.', severity: 'warning' });
         } finally {
             setResolving(false);
@@ -178,8 +194,8 @@ const WholesaleWaybillCreatePage: React.FC = () => {
                 targetWarehouseName: '',
                 shippingPostalAddressId: shippingAddressId,
                 billingPostalAddressId: billingAddressId,
-                operationDate: operationDate ? operationDate.toISOString() : new Date().toISOString(),
-                shippingDate: shippingDate ? shippingDate.toISOString() : new Date().toISOString(),
+                operationDate: operationDate ? toLocalISOString(operationDate) : toLocalISOString(new Date()),
+                shippingDate: shippingDate ? toLocalISOString(shippingDate) : toLocalISOString(new Date()),
                 description,
                 lines: lines.map(l => ({
                     serialNumber: l.serialNumber,
@@ -235,8 +251,8 @@ const WholesaleWaybillCreatePage: React.FC = () => {
                             <FormControl fullWidth size="small" sx={{ mb: 2 }}>
                                 <InputLabel>Sevk Adresi</InputLabel>
                                 <Select value={shippingAddressId} label="Sevk Adresi" onChange={(e) => setShippingAddressId(e.target.value)}>
-                                    {addresses.map(a => (
-                                        <MenuItem key={a.localId + '_ship'} value={a.nebimPostalAddressId} disabled={!a.hasNebimId}>
+                                    {addresses.map((a, idx) => (
+                                        <MenuItem key={`ship_${String(a.nebimPostalAddressId) || idx}`} value={String(a.nebimPostalAddressId)} disabled={!a.hasNebimId}>
                                             {a.addressTypeCode} - {a.address} {!a.hasNebimId && "(Nebim ID Yok!)"}
                                         </MenuItem>
                                     ))}
@@ -246,8 +262,8 @@ const WholesaleWaybillCreatePage: React.FC = () => {
                             <FormControl fullWidth size="small" sx={{ mb: 2 }}>
                                 <InputLabel>Fatura Adresi</InputLabel>
                                 <Select value={billingAddressId} label="Fatura Adresi" onChange={(e) => setBillingAddressId(e.target.value)}>
-                                    {addresses.map(a => (
-                                        <MenuItem key={a.localId + '_bill'} value={a.nebimPostalAddressId} disabled={!a.hasNebimId}>
+                                    {addresses.map((a, idx) => (
+                                        <MenuItem key={`bill_${String(a.nebimPostalAddressId) || idx}`} value={String(a.nebimPostalAddressId)} disabled={!a.hasNebimId}>
                                             {a.addressTypeCode} - {a.address}
                                         </MenuItem>
                                     ))}

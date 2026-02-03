@@ -208,7 +208,7 @@ const AllWaybillsListPage: React.FC = () => {
                                             Kod: {w.customerCode}
                                         </Typography>
                                         <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 1 }}>
-                                            {format(new Date(w.operationDate), 'dd MMM yyyy HH:mm', { locale: tr })}
+                                            {format(new Date(w.operationDate), 'dd.MM.yyyy HH:mm')}
                                         </Typography>
                                         <Typography variant="caption" display="block" color="text.secondary">
                                             {w.warehouseName || w.warehouseCode} → {w.targetWarehouseName || w.targetWarehouseCode}
