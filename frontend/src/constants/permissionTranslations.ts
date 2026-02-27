@@ -13,6 +13,7 @@ export const PERMISSION_TRANSLATIONS: Record<string, { label: string; desc: stri
     "Permissions.Contracts.View": { label: "Sözleşme Görüntüleme", desc: "Sözleşmeleri görebilir." },
     "Permissions.Contracts.Activate": { label: "Sözleşme Aktifleştirme", desc: "Ödeme sonrası sözleşmeyi aktif yapabilir." },
     "Permissions.Contracts.ReviseFinancial": { label: "Finansal Revize", desc: "Ödeme girilmiş sözleşmeyi revize edebilir (Sadece Finans)." },
+    "Permissions.Contracts.Edit": { label: "Sözleşme Düzenleme", desc: "Revize istenen sözleşmeyi düzenleyebilir." },
 
     // --- SİPARİŞ ---
     // src/constants/permissionTranslations.ts içine:

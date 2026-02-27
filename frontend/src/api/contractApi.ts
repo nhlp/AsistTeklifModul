@@ -51,6 +51,7 @@ export interface ContractDetailDto {
   status: ContractStatus;
   description?: string;
   notes?: string;
+  revisionNote?: string;
   createdAt: string;
   createdBy: string;
   updatedAt?: string;
@@ -207,7 +208,8 @@ export enum ContractStatus {
   Pending = 1,
   Cancelled = 2,
   Completed = 3,
-  Expired = 4
+  Expired = 4,
+  RevisionRequested = 5
 }
 export enum PaymentMethodType {
   Cash = 99,
@@ -228,6 +230,11 @@ export interface CancelContractDto {
 export interface ReviseContractDto {
   contractId: string;
   revisionReason: string;
+}
+
+export interface RequestRevisionDto {
+  contractId: string;
+  revisionNote: string;
 }
 
 // ==================== API METHODS ====================
@@ -466,6 +473,14 @@ export const contractApi = {
     const response = await api.post(`/api/Contracts/${data.contractId}/revise`, data);
     return response.data;
   },
+
+  /**
+   * Sözleşme için revize iste (Yönetici Onayı)
+   */
+  requestRevision: async (data: RequestRevisionDto): Promise<ContractDetailDto> => {
+    const response = await api.post(`/api/Contracts/${data.contractId}/request-revision`, data);
+    return response.data;
+  },
 };
 
 // ==================== HELPER FUNCTIONS ====================
@@ -483,6 +498,7 @@ export const getContractStatusText = (status: ContractStatus | string | number):
   if (statusStr === '2' || statusStr === 'Cancelled') return 'İptal';
   if (statusStr === '3' || statusStr === 'Completed') return 'Tamamlandı';
   if (statusStr === '4' || statusStr === 'Expired') return 'Süresi Doldu';
+  if (statusStr === '5' || statusStr === 'RevisionRequested') return 'Düzeltme İsteniyor';
 
   return 'Bilinmeyen: ' + statusStr;
 };
@@ -499,6 +515,7 @@ export const getContractStatusColor = (status: ContractStatus | string | number)
   if (statusStr === '2' || statusStr === 'Cancelled') return 'error';
   if (statusStr === '3' || statusStr === 'Completed') return 'info';
   if (statusStr === '4' || statusStr === 'Expired') return 'default';
+  if (statusStr === '5' || statusStr === 'RevisionRequested') return 'error';
 
   return 'default';
 };

@@ -65,6 +65,7 @@ export interface QuoteDetailDto {
   paymentPlan?: PaymentPlanItemDto[];
   currencyCode: string;
   vatRate: string;
+  revisionNote?: string; // Sözleşme revizyon isteğiyle Draft'a döndüğünde dolu gelir
 }
 
 export interface QuoteLineDto {
@@ -293,6 +294,14 @@ export const quoteApi = {
    */
   sendEmail: async (data: SendQuoteEmailDto): Promise<void> => {
     await api.post(`/api/Quotes/${data.quoteId}/send-email`, data);
+  },
+
+  /**
+   * Revize özeti: orijinal sözleşme satırları vs güncel teklif satırları
+   */
+  getRevisionDiff: async (quoteId: string): Promise<RevisionDiffDto> => {
+    const response = await api.get(`/api/contracts/revision-diff/${quoteId}`);
+    return response.data;
   }
 };
 
