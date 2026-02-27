@@ -64,8 +64,8 @@ packages/
 # Dotnet artefacts (bazı projelerde)
 artifacts/
 
-# IIS Publish / yerel yayın çıktıları (opsiyonel)
-# publish/
+# IIS Publish / yerel yayın çıktıları
+publish/
 # wwwroot/lib/   # (Bower/NPM ile üretiliyorsa ignore edebilirsin)
 
 # ==== Proje özel (opsiyonel) ====
@@ -73,3 +73,9 @@ frontend_eski/
 # Eğer bu klasörü repoda tutmak istersen yukarıdaki satırı sil.
 
 publish_iis/
+
+# Yüklenen dosyalar (kullanıcı yükleri - repoda tutulmamalı)
+uploads/
+
+# Yedek dosyalar
+*.bak
