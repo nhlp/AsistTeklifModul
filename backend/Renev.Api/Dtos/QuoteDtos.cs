@@ -142,9 +142,10 @@ public record QuoteDetailDto(
     DateTime? UpdatedAt,
     string? UpdatedBy,
     List<QuoteLineDto> QuoteLines,
-    List<PaymentPlanItemDto>? PaymentPlan  // Ödeme planı
-                                           // CurrencyCode KALDIRILDI (satır bazında)
-                                           // TaxTypeCode KALDIRILDI (her zaman dahil)
+    List<PaymentPlanItemDto>? PaymentPlan,  // Ödeme planı
+    string? RevisionNote                     // Düzeltme istendiğinde gelen not
+                                             // CurrencyCode KALDIRILDI (satır bazında)
+                                             // TaxTypeCode KALDIRILDI (her zaman dahil)
 );
 
 public record QuoteListItemDto(
