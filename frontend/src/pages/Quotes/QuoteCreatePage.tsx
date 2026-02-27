@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/apiClient';
 import { quoteApi, CreateQuoteDto, CreateQuoteLineDto, CreatePaymentPlanItemDto } from '../../api/quoteApi';
+import { productGroupPriceApi } from '../../api/productGroupPriceApi';
 import ProductGroupSelector from '../../components/ProductGroupSelector';
 import ModelSelector from '../../components/ModelSelector';
 import { useTheme } from '../../contexts/ThemeContext';
 import { alpha, createTheme, ThemeProvider } from '@mui/material/styles';
 import CustomerSelect, { Customer } from '../../components/CustomerSelect';
 import { getTodayLocalDate, toLocalISOString } from '../../utils/dateUtils';
+import RevisionDiffPanel from '../../components/RevisionDiffPanel';
 
 // ==================== INTERFACES ====================
 
@@ -43,7 +45,7 @@ interface PaymentPlanItem {
   amountInTRY: number;
 }
 
-const VAT_RATE = 20;
+const VAT_RATE = 10;
 
 const QuoteCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -101,6 +103,7 @@ const QuoteCreatePage: React.FC = () => {
   const [loadingQuote, setLoadingQuote] = useState(isEditMode);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [revisionNote, setRevisionNote] = useState<string | null>(null);
 
 
   const quoteDateRef = useRef<HTMLInputElement>(null);
@@ -148,6 +151,7 @@ const QuoteCreatePage: React.FC = () => {
       setValidUntil(quote.validUntil ? formatDateForInput(quote.validUntil) : '');
       setDescription(quote.description || '');
       setNotes(quote.notes || '');
+      setRevisionNote(quote.revisionNote || null);
 
       const lines: QuoteLine[] = quote.quoteLines
         .slice()
@@ -251,6 +255,33 @@ const QuoteCreatePage: React.FC = () => {
     setPaymentPlanBalance(balance);
 
   }, [totalAmount, generatedPaymentPlan]);
+
+  // Yeni Özellik: Ürün Grubu Seçildiğinde Fiyat Getir
+  useEffect(() => {
+    if (newLineProductGroupCode) {
+      const fetchPrice = async () => {
+        try {
+          // Model seçimi fiyatı etkilemez, sadece Grup bazlı
+          const priceDto = await productGroupPriceApi.getByCode(newLineProductGroupCode);
+          if (priceDto) {
+            setNewLineUnitPrice(priceDto.price);
+            // Kullanıcı isteği: Sadece birim fiyat listeden gelsin.
+            // Diğer alanları (Net Fiyat, Para Birimi) manuel bırakıyoruz veya kullanıcının seçimine dokunmuyoruz.
+
+            // setNewLineNetPrice(priceDto.price); 
+            setNewLineCurrencyCode(priceDto.currencyCode || 'TRY');
+            if (priceDto.currencyCode === 'TRY') {
+              setNewLineExchangeRate(1);
+            }
+          }
+        } catch (error) {
+          console.log("Fiyat bulunamadı, manuel giriş bekleniyor.", error);
+          // Fiyat bulunamazsa sıfırlamıyoruz, kullanıcının girmesine izin veriyoruz.
+        }
+      };
+      fetchPrice();
+    }
+  }, [newLineProductGroupCode]);
 
   // ==================== LINE ACTIONS ====================
   const selectCustomer = (customer: Customer) => {
@@ -910,6 +941,11 @@ const QuoteCreatePage: React.FC = () => {
         `}
       </style>
 
+      {/* REVİZE ÖZET PANELİ — sadece edit modunda ve revizyon notu varsa */}
+      {isEditMode && id && revisionNote && (
+        <RevisionDiffPanel quoteId={id} />
+      )}
+
       {/* HEADER */}
       <div style={styles.header}>
         <h1 style={styles.title}>
@@ -924,7 +960,66 @@ const QuoteCreatePage: React.FC = () => {
         </button>
       </div>
 
-      {/* ALERTS */}
+      {/* REVİZE NOTU BANNER'I */}
+      {isEditMode && revisionNote && (
+        <div style={{
+          padding: '20px 24px',
+          background: 'linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%)',
+          borderRadius: '12px',
+          marginBottom: '20px',
+          border: '2px solid #ff9800',
+          boxShadow: '0 4px 12px rgba(255, 152, 0, 0.15)',
+          position: 'relative',
+          overflow: 'hidden',
+        }}>
+          <div style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '6px',
+            height: '100%',
+            backgroundColor: '#ff9800',
+            borderRadius: '12px 0 0 12px',
+          }} />
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', paddingLeft: '10px' }}>
+            <span style={{ fontSize: '28px', flexShrink: 0, lineHeight: 1 }}>📋</span>
+            <div style={{ flex: 1 }}>
+              <div style={{
+                fontSize: '16px',
+                fontWeight: '700',
+                color: '#e65100',
+                marginBottom: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}>
+                ⚠️ Düzeltme İstendi
+              </div>
+              <div style={{
+                fontSize: '15px',
+                fontWeight: '500',
+                color: '#bf360c',
+                lineHeight: '1.6',
+                padding: '12px 16px',
+                backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                borderRadius: '8px',
+                border: '1px solid rgba(255, 152, 0, 0.3)',
+                whiteSpace: 'pre-wrap',
+              }}>
+                {revisionNote}
+              </div>
+              <div style={{
+                marginTop: '10px',
+                fontSize: '13px',
+                color: '#9e6b00',
+                fontStyle: 'italic',
+              }}>
+                Lütfen yukarıdaki düzeltme notuna göre teklifi güncelleyip tekrar onaya sunun.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {error && (
         <div style={{
           padding: '16px 20px',
@@ -1136,287 +1231,87 @@ const QuoteCreatePage: React.FC = () => {
       </div>
 
       {/* 3. ÜRÜN LİSTESİ */}
-      {quoteLines.length > 0 && (
-        <div style={styles.card}>
-          <h3 style={styles.sectionTitle}>
-            📋 Teklif Satırları ({quoteLines.length})
-          </h3>
+      {
+        quoteLines.length > 0 && (
+          <div style={styles.card}>
+            <h3 style={styles.sectionTitle}>
+              📋 Teklif Satırları ({quoteLines.length})
+            </h3>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>#</th>
-                  <th style={styles.th}>Ürün Grubu</th>
-                  <th style={styles.th}>Model</th>
-                  <th style={styles.th} align="right">Miktar</th>
-                  <th style={styles.th} align="right">Birim Fiyat</th>
-                  <th style={styles.th} align="right">Net Fiyat</th>
-                  <th style={styles.th} align="right">İsk %</th>
-                  <th style={styles.th}>Döviz Kuru</th>
-                  <th style={styles.th} align="right">Kur</th>
-                  <th style={styles.th} align="right">KDV %</th>
-                  <th style={styles.th} align="right">Toplam Tutar</th>
-                  <th style={styles.th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {quoteLines.map(line => (
-                  <tr key={line.id}>
-                    <td style={styles.td}>{line.lineNumber}</td>
-                    <td style={styles.td}>{line.productGroupDescription || '-'}</td>
-                    <td style={styles.td}>{line.modelDescription || '-'}</td>
-
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.qty}
-                        onChange={(e) => updateLine(line.id, 'qty', e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                        style={styles.tdInput}
-                        className="table-input"
-                        min="0.01" step="1"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.unitPrice}
-                        onChange={(e) => updateLine(line.id, 'unitPrice', e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                        style={{ ...styles.tdInput, minWidth: '100px' }}
-                        className="table-input"
-                        step="0.01"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <input
-                        type="number"
-                        value={line.netPrice}
-                        onChange={(e) => updateLine(line.id, 'netPrice', e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                        style={{ ...styles.tdInput, minWidth: '100px', borderColor: '#198754' }}
-                        className="table-input"
-                        step="0.01"
-                      />
-                    </td>
-                    <td style={styles.td} align="right">
-                      <div style={{
-                        padding: '4px 8px',
-                        backgroundColor: '#fff3cd',
-                        borderRadius: '6px',
-                        color: '#856404',
-                        fontWeight: '700',
-                        fontSize: '13px'
-                      }}>
-                        {formatPrice(line.discountRate)}%
-                      </div>
-                    </td>
-                    <td style={styles.td}>
-                      <select
-                        value={line.currencyCode}
-                        onChange={(e) => updateLine(line.id, 'currencyCode', e.target.value)}
-                        style={{ ...styles.tdInput, width: '90px', minWidth: '90px', textAlign: 'left', padding: '8px 4px' }}
-                        className="table-input"
-                      >
-                        <option value="TRY">TRY</option>
-                        <option value="EUR">EUR</option>
-                        <option value="USD">USD</option>
-                      </select>
-                    </td>
-                    <td style={styles.td} align="right">
-                      {line.currencyCode !== 'TRY' ? (
-                        <input
-                          type="number"
-                          value={line.exchangeRate}
-                          onChange={(e) => updateLine(line.id, 'exchangeRate', e.target.value)}
-                          onFocus={(e) => e.target.select()}
-                          style={{ ...styles.tdInput, minWidth: '90px' }}
-                          className="table-input"
-                          step="0.0001"
-                        />
-                      ) : (
-                        <span style={{ color: '#6c757d', fontSize: '13px' }}>1.00</span>
-                      )}
-                    </td>
-                    <td style={styles.td} align="right">
-                      <div style={{ ...styles.tdInput, border: 'none', backgroundColor: '#e7f3ff', color: '#0d6efd', fontWeight: '700', padding: '8px 0' }}>
-                        {line.vatRate}%
-                      </div>
-                    </td>
-                    <td style={{ ...styles.td, fontWeight: '700', color: '#198754', fontSize: '16px', minWidth: '150px' }} align="right">
-                      {formatPrice(line.totalAmount)} {line.currencyCode}
-                    </td>
-                    <td style={styles.td}>
-                      <button
-                        onClick={() => removeLine(line.id)}
-                        style={{ ...styles.btn, backgroundColor: '#dc3545', color: 'white', padding: '8px 14px', fontSize: '13px' }}
-                      >
-                        🗑️ Sil
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* TOTALS */}
-          <div style={styles.totalsContainer}>
-            <div style={styles.totalsRow}>
-              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Brüt Tutar (TL Karşılığı):</span>
-              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(grossAmount)} TRY
-              </span>
-            </div>
-            <div style={styles.totalsRow}>
-              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Toplam İskonto (TL Karşılığı):</span>
-              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(discountAmount)} TRY
-              </span>
-            </div>
-            <div style={styles.totalsRow}>
-              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Ara Toplam (TL Karşılığı):</span>
-              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(netAmount)} TRY
-              </span>
-            </div>
-            <div style={styles.totalsRow}>
-              <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>
-                KDV Tutarı ({VAT_RATE}%) (TL Karşılığı):
-              </span>
-              <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
-                {formatPrice(vatAmount)} TRY
-              </span>
-            </div>
-            <div style={styles.grandTotalRow}>
-              <span style={{ fontWeight: '700', color: theme.palette.text.primary }}>
-                Genel Toplam (TL Karşılığı):
-              </span>
-              <span style={{ fontWeight: '800', color: '#0d6efd', fontSize: '24px' }}>
-                {formatPrice(totalAmount)} TRY
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. ÖDEME PLANI */}
-      {totalAmount > 0 && (
-        <div style={styles.card}>
-          <h3 style={styles.sectionTitle}>4. Ödeme Planı (Opsiyonel)</h3>
-
-          <div style={styles.grid4}>
-            <div>
-              <label style={styles.label}>Taksit Sayısı</label>
-              <input
-                type="number"
-                value={paymentInstallmentCount}
-                onChange={(e) => setPaymentInstallmentCount(parseInt(e.target.value) || 1)}
-                onFocus={(e) => e.target.select()}
-                style={styles.input}
-                min="1"
-                step="1"
-              />
-            </div>
-            <div>
-              <label style={styles.label}>İlk Vade Tarihi</label>
-              <input
-                type="date"
-                value={paymentFirstDate}
-                onChange={(e) => setPaymentFirstDate(e.target.value)}
-                style={styles.dateInput}
-              />
-            </div>
-            <div>
-              <label style={styles.label}>Ödeme Günü (Ayın)</label>
-              <input
-                type="number"
-                value={paymentDayOfMonth}
-                onChange={(e) => setPaymentDayOfMonth(parseInt(e.target.value) || 1)}
-                onFocus={(e) => e.target.select()}
-                style={styles.input}
-                min="1" max="31"
-              />
-            </div>
-            <div>
-              <label style={styles.label}>Ödeme Metodu</label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                style={styles.select}
-              >
-                <option value="Çek">Çek</option>
-                <option value="Havale/EFT">Havale/EFT</option>
-                <option value="Kredi Kartı">Kredi Kartı</option>
-                <option value="Nakit">Nakit</option>
-                <option value="Senet">Senet</option>
-                <option value="Diğer">Diğer</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
-            <button
-              onClick={handleGeneratePaymentPlan}
-              style={{ ...styles.btn, backgroundColor: '#0d6efd', color: 'white', padding: '12px 32px' }}
-              className="responsive-btn"
-            >
-              🔄 Ödeme Planını Otomatik Oluştur / Sıfırla
-            </button>
-          </div>
-
-          {generatedPaymentPlan.length > 0 && (
-            <div style={{ marginTop: '24px', overflowX: 'auto' }}>
-              <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#343a40' }}>
-                Oluşturulan Plan (Tutarları manuel düzenleyebilirsiniz)
-              </h4>
+            <div style={{ overflowX: 'auto' }}>
               <table style={styles.table}>
                 <thead>
                   <tr>
                     <th style={styles.th}>#</th>
-                    <th style={styles.th}>Vade Tarihi</th>
-                    <th style={{ ...styles.th, textAlign: 'right' }}>Tutar</th>
-                    <th style={styles.th}>P.B.</th>
-                    <th style={{ ...styles.th, textAlign: 'right' }}>Döviz Kuru</th>
-                    <th style={{ ...styles.th, textAlign: 'right' }}>Tutar (TRY)</th>
+                    <th style={styles.th}>Ürün Grubu</th>
+                    <th style={styles.th}>Model</th>
+                    <th style={styles.th} align="right">Miktar</th>
+                    <th style={styles.th} align="right">Birim Fiyat</th>
+                    <th style={styles.th} align="right">Net Fiyat</th>
+                    <th style={styles.th} align="right">İsk %</th>
+                    <th style={styles.th}>Döviz Kuru</th>
+                    <th style={styles.th} align="right">Kur</th>
+                    <th style={styles.th} align="right">KDV %</th>
+                    <th style={styles.th} align="right">Toplam Tutar</th>
+                    <th style={styles.th}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {generatedPaymentPlan.map(item => (
-                    <tr key={item.installmentNumber}>
-                      {/* # */}
-                      <td style={styles.td}>{item.installmentNumber}</td>
+                  {quoteLines.map(line => (
+                    <tr key={line.id}>
+                      <td style={styles.td}>{line.lineNumber}</td>
+                      <td style={styles.td}>{line.productGroupDescription || '-'}</td>
+                      <td style={styles.td}>{line.modelDescription || '-'}</td>
 
-                      {/* Vade Tarihi (Düzenlenebilir) */}
-                      <td style={{ ...styles.td, padding: '4px' }}>
-                        <input
-                          type="date"
-                          value={item.dueDate}
-                          onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'dueDate', e.target.value)}
-                          style={{ ...styles.tdInput, minWidth: '130px', textAlign: 'left' }}
-                          className="table-input"
-                        />
-                      </td>
-
-                      {/* Tutar (Düzenlenebilir) */}
-                      <td style={{ ...styles.td, padding: '4px' }}>
+                      <td style={styles.td} align="right">
                         <input
                           type="number"
-                          value={item.amount}
-                          onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'amount', e.target.value)}
+                          value={line.qty}
+                          onChange={(e) => updateLine(line.id, 'qty', e.target.value)}
                           onFocus={(e) => e.target.select()}
-                          style={{ ...styles.tdInput, minWidth: '120px', borderColor: '#0d6efd' }}
+                          style={styles.tdInput}
+                          className="table-input"
+                          min="0.01" step="1"
+                        />
+                      </td>
+                      <td style={styles.td} align="right">
+                        <input
+                          type="number"
+                          value={line.unitPrice}
+                          onChange={(e) => updateLine(line.id, 'unitPrice', e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          style={{ ...styles.tdInput, minWidth: '100px' }}
                           className="table-input"
                           step="0.01"
                         />
                       </td>
-
-                      {/* Para Birimi (Düzenlenebilir) */}
-                      <td style={{ ...styles.td, padding: '4px' }}>
+                      <td style={styles.td} align="right">
+                        <input
+                          type="number"
+                          value={line.netPrice}
+                          onChange={(e) => updateLine(line.id, 'netPrice', e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          style={{ ...styles.tdInput, minWidth: '100px', borderColor: '#198754' }}
+                          className="table-input"
+                          step="0.01"
+                        />
+                      </td>
+                      <td style={styles.td} align="right">
+                        <div style={{
+                          padding: '4px 8px',
+                          backgroundColor: '#fff3cd',
+                          borderRadius: '6px',
+                          color: '#856404',
+                          fontWeight: '700',
+                          fontSize: '13px'
+                        }}>
+                          {formatPrice(line.discountRate)}%
+                        </div>
+                      </td>
+                      <td style={styles.td}>
                         <select
-                          value={item.currencyCode}
-                          onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'currencyCode', e.target.value)}
+                          value={line.currencyCode}
+                          onChange={(e) => updateLine(line.id, 'currencyCode', e.target.value)}
                           style={{ ...styles.tdInput, width: '90px', minWidth: '90px', textAlign: 'left', padding: '8px 4px' }}
                           className="table-input"
                         >
@@ -1425,87 +1320,291 @@ const QuoteCreatePage: React.FC = () => {
                           <option value="USD">USD</option>
                         </select>
                       </td>
-
-                      {/* Döviz Kuru (Düzenlenebilir) */}
-                      <td style={{ ...styles.td, padding: '4px' }}>
-                        {item.currencyCode !== 'TRY' ? (
+                      <td style={styles.td} align="right">
+                        {line.currencyCode !== 'TRY' ? (
                           <input
                             type="number"
-                            value={item.exchangeRate}
-                            onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'exchangeRate', e.target.value)}
+                            value={line.exchangeRate}
+                            onChange={(e) => updateLine(line.id, 'exchangeRate', e.target.value)}
                             onFocus={(e) => e.target.select()}
                             style={{ ...styles.tdInput, minWidth: '90px' }}
                             className="table-input"
                             step="0.0001"
                           />
                         ) : (
-                          <span style={{ ...styles.tdInput, border: 'none', backgroundColor: 'transparent', color: theme.palette.text.secondary }}>1.00</span>
+                          <span style={{ color: '#6c757d', fontSize: '13px' }}>1.00</span>
                         )}
                       </td>
-
-                      {/* Tutar (TRY) (Sadece Gösterim) */}
-                      <td style={{ ...styles.td, fontWeight: '700', color: '#198754', fontSize: '15px' }} align="right">
-                        {formatPrice(item.amountInTRY)}
+                      <td style={styles.td} align="right">
+                        <div style={{ ...styles.tdInput, border: 'none', backgroundColor: '#e7f3ff', color: '#0d6efd', fontWeight: '700', padding: '8px 0' }}>
+                          {line.vatRate}%
+                        </div>
                       </td>
-
+                      <td style={{ ...styles.td, fontWeight: '700', color: '#198754', fontSize: '16px', minWidth: '150px' }} align="right">
+                        {formatPrice(line.totalAmount)} {line.currencyCode}
+                      </td>
+                      <td style={styles.td}>
+                        <button
+                          onClick={() => removeLine(line.id)}
+                          style={{ ...styles.btn, backgroundColor: '#dc3545', color: 'white', padding: '8px 14px', fontSize: '13px' }}
+                        >
+                          🗑️ Sil
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
-
-                {/* ✅ BAKIYE KONTROL (DENETÇİ) ARAYÜZÜ */}
-                <tfoot>
-                  <tr style={{ backgroundColor: '#f8f9fa' }}>
-                    <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
-                      Plan Toplamı:
-                    </td>
-                    <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
-                      {formatPrice(paymentPlanTotal)} TRY
-                    </td>
-                  </tr>
-
-                  {/* DENETÇİ RAPORU */}
-                  <tr style={{
-                    backgroundColor: paymentPlanBalance === 0 ? '#d1f2eb' : '#f8d7da',
-                    borderTop: '2px solid #6c757d'
-                  }}>
-                    <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
-                      Teklif Toplamı (Hedef):
-                    </td>
-                    <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
-                      {formatPrice(totalAmount)} TRY
-                    </td>
-                  </tr>
-                  <tr style={{
-                    backgroundColor: paymentPlanBalance === 0 ? '#d1f2eb' : '#f8d7da',
-                  }}>
-                    <td colSpan={2} style={{
-                      ...styles.td,
-                      fontWeight: '800',
-                      textAlign: 'right',
-                      padding: '16px',
-                      fontSize: '18px',
-                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
-                    }}>
-                      DAĞITILACAK BAKİYE:
-                    </td>
-                    <td style={{
-                      ...styles.td,
-                      fontWeight: '800',
-                      textAlign: 'right',
-                      padding: '16px',
-                      fontSize: '18px',
-                      color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
-                    }}>
-                      {formatPrice(paymentPlanBalance)} TRY
-                    </td>
-                  </tr>
-                </tfoot>
-
               </table>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* TOTALS */}
+            <div style={styles.totalsContainer}>
+              <div style={styles.totalsRow}>
+                <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Brüt Tutar (TL Karşılığı):</span>
+                <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
+                  {formatPrice(grossAmount)} TRY
+                </span>
+              </div>
+              <div style={styles.totalsRow}>
+                <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Toplam İskonto (TL Karşılığı):</span>
+                <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
+                  {formatPrice(discountAmount)} TRY
+                </span>
+              </div>
+              <div style={styles.totalsRow}>
+                <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>Ara Toplam (TL Karşılığı):</span>
+                <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
+                  {formatPrice(netAmount)} TRY
+                </span>
+              </div>
+              <div style={styles.totalsRow}>
+                <span style={{ color: theme.palette.text.secondary, fontWeight: '500' }}>
+                  KDV Tutarı ({VAT_RATE}%) (TL Karşılığı):
+                </span>
+                <span style={{ color: theme.palette.text.primary, fontWeight: '700', fontSize: '17px' }}>
+                  {formatPrice(vatAmount)} TRY
+                </span>
+              </div>
+              <div style={styles.grandTotalRow}>
+                <span style={{ fontWeight: '700', color: theme.palette.text.primary }}>
+                  Genel Toplam (TL Karşılığı):
+                </span>
+                <span style={{ fontWeight: '800', color: '#0d6efd', fontSize: '24px' }}>
+                  {formatPrice(totalAmount)} TRY
+                </span>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* 4. ÖDEME PLANI */}
+      {
+        totalAmount > 0 && (
+          <div style={styles.card}>
+            <h3 style={styles.sectionTitle}>4. Ödeme Planı (Opsiyonel)</h3>
+
+            <div style={styles.grid4}>
+              <div>
+                <label style={styles.label}>Taksit Sayısı</label>
+                <input
+                  type="number"
+                  value={paymentInstallmentCount}
+                  onChange={(e) => setPaymentInstallmentCount(parseInt(e.target.value) || 1)}
+                  onFocus={(e) => e.target.select()}
+                  style={styles.input}
+                  min="1"
+                  step="1"
+                />
+              </div>
+              <div>
+                <label style={styles.label}>İlk Vade Tarihi</label>
+                <input
+                  type="date"
+                  value={paymentFirstDate}
+                  onChange={(e) => setPaymentFirstDate(e.target.value)}
+                  style={styles.dateInput}
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Ödeme Günü (Ayın)</label>
+                <input
+                  type="number"
+                  value={paymentDayOfMonth}
+                  onChange={(e) => setPaymentDayOfMonth(parseInt(e.target.value) || 1)}
+                  onFocus={(e) => e.target.select()}
+                  style={styles.input}
+                  min="1" max="31"
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Ödeme Metodu</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  style={styles.select}
+                >
+                  <option value="Çek">Çek</option>
+                  <option value="Havale/EFT">Havale/EFT</option>
+                  <option value="Kredi Kartı">Kredi Kartı</option>
+                  <option value="Nakit">Nakit</option>
+                  <option value="Senet">Senet</option>
+                  <option value="Diğer">Diğer</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
+              <button
+                onClick={handleGeneratePaymentPlan}
+                style={{ ...styles.btn, backgroundColor: '#0d6efd', color: 'white', padding: '12px 32px' }}
+                className="responsive-btn"
+              >
+                🔄 Ödeme Planını Otomatik Oluştur / Sıfırla
+              </button>
+            </div>
+
+            {generatedPaymentPlan.length > 0 && (
+              <div style={{ marginTop: '24px', overflowX: 'auto' }}>
+                <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#343a40' }}>
+                  Oluşturulan Plan (Tutarları manuel düzenleyebilirsiniz)
+                </h4>
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>#</th>
+                      <th style={styles.th}>Vade Tarihi</th>
+                      <th style={{ ...styles.th, textAlign: 'right' }}>Tutar</th>
+                      <th style={styles.th}>P.B.</th>
+                      <th style={{ ...styles.th, textAlign: 'right' }}>Döviz Kuru</th>
+                      <th style={{ ...styles.th, textAlign: 'right' }}>Tutar (TRY)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {generatedPaymentPlan.map(item => (
+                      <tr key={item.installmentNumber}>
+                        {/* # */}
+                        <td style={styles.td}>{item.installmentNumber}</td>
+
+                        {/* Vade Tarihi (Düzenlenebilir) */}
+                        <td style={{ ...styles.td, padding: '4px' }}>
+                          <input
+                            type="date"
+                            value={item.dueDate}
+                            onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'dueDate', e.target.value)}
+                            style={{ ...styles.tdInput, minWidth: '130px', textAlign: 'left' }}
+                            className="table-input"
+                          />
+                        </td>
+
+                        {/* Tutar (Düzenlenebilir) */}
+                        <td style={{ ...styles.td, padding: '4px' }}>
+                          <input
+                            type="number"
+                            value={item.amount}
+                            onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'amount', e.target.value)}
+                            onFocus={(e) => e.target.select()}
+                            style={{ ...styles.tdInput, minWidth: '120px', borderColor: '#0d6efd' }}
+                            className="table-input"
+                            step="0.01"
+                          />
+                        </td>
+
+                        {/* Para Birimi (Düzenlenebilir) */}
+                        <td style={{ ...styles.td, padding: '4px' }}>
+                          <select
+                            value={item.currencyCode}
+                            onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'currencyCode', e.target.value)}
+                            style={{ ...styles.tdInput, width: '90px', minWidth: '90px', textAlign: 'left', padding: '8px 4px' }}
+                            className="table-input"
+                          >
+                            <option value="TRY">TRY</option>
+                            <option value="EUR">EUR</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </td>
+
+                        {/* Döviz Kuru (Düzenlenebilir) */}
+                        <td style={{ ...styles.td, padding: '4px' }}>
+                          {item.currencyCode !== 'TRY' ? (
+                            <input
+                              type="number"
+                              value={item.exchangeRate}
+                              onChange={(e) => handlePaymentPlanLineChange(item.installmentNumber, 'exchangeRate', e.target.value)}
+                              onFocus={(e) => e.target.select()}
+                              style={{ ...styles.tdInput, minWidth: '90px' }}
+                              className="table-input"
+                              step="0.0001"
+                            />
+                          ) : (
+                            <span style={{ ...styles.tdInput, border: 'none', backgroundColor: 'transparent', color: theme.palette.text.secondary }}>1.00</span>
+                          )}
+                        </td>
+
+                        {/* Tutar (TRY) (Sadece Gösterim) */}
+                        <td style={{ ...styles.td, fontWeight: '700', color: '#198754', fontSize: '15px' }} align="right">
+                          {formatPrice(item.amountInTRY)}
+                        </td>
+
+                      </tr>
+                    ))}
+                  </tbody>
+
+                  {/* ✅ BAKIYE KONTROL (DENETÇİ) ARAYÜZÜ */}
+                  <tfoot>
+                    <tr style={{ backgroundColor: '#f8f9fa' }}>
+                      <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
+                        Plan Toplamı:
+                      </td>
+                      <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
+                        {formatPrice(paymentPlanTotal)} TRY
+                      </td>
+                    </tr>
+
+                    {/* DENETÇİ RAPORU */}
+                    <tr style={{
+                      backgroundColor: paymentPlanBalance === 0 ? '#d1f2eb' : '#f8d7da',
+                      borderTop: '2px solid #6c757d'
+                    }}>
+                      <td colSpan={2} style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px' }}>
+                        Teklif Toplamı (Hedef):
+                      </td>
+                      <td style={{ ...styles.td, fontWeight: '700', textAlign: 'right', padding: '16px', fontSize: '16px' }}>
+                        {formatPrice(totalAmount)} TRY
+                      </td>
+                    </tr>
+                    <tr style={{
+                      backgroundColor: paymentPlanBalance === 0 ? '#d1f2eb' : '#f8d7da',
+                    }}>
+                      <td colSpan={2} style={{
+                        ...styles.td,
+                        fontWeight: '800',
+                        textAlign: 'right',
+                        padding: '16px',
+                        fontSize: '18px',
+                        color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
+                      }}>
+                        DAĞITILACAK BAKİYE:
+                      </td>
+                      <td style={{
+                        ...styles.td,
+                        fontWeight: '800',
+                        textAlign: 'right',
+                        padding: '16px',
+                        fontSize: '18px',
+                        color: paymentPlanBalance === 0 ? '#0f5132' : '#721c24'
+                      }}>
+                        {formatPrice(paymentPlanBalance)} TRY
+                      </td>
+                    </tr>
+                  </tfoot>
+
+                </table>
+              </div>
+            )}
+          </div>
+        )
+      }
 
       {/* 5. NOTLAR (EN AŞAĞIYA TAŞINDI, ACCORDION YAPILDI) */}
       <div style={styles.card}>
@@ -1612,7 +1711,7 @@ const QuoteCreatePage: React.FC = () => {
         </div>
       </div>
 
-    </div>
+    </div >
   );
 };
 

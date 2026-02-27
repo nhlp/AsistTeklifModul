@@ -17,6 +17,12 @@ export default defineConfig({
         target: 'http://localhost:5183', //'https://localhost:5183'   prod 'https://localhost:8088'
         secure: false,
         changeOrigin: true
+      },
+      '/hubs': {
+        target: 'http://localhost:5183',
+        secure: false,
+        ws: true,
+        changeOrigin: true
       }
     }
   }

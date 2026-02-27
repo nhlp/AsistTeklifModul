@@ -401,6 +401,40 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                     </Card>
                                 )}
 
+                                {/* 🔴 REVİZYON UYARISI — Sözleşme revizyonu sonrası Draft'a döndüyse göster */}
+                                {isDraft && quote.revisionNote && (
+                                    <Card sx={{ mb: 2, boxShadow: 2, border: 2, borderColor: 'warning.main' }}>
+                                        <CardContent sx={{ p: 2 }}>
+                                            <Alert
+                                                severity="warning"
+                                                variant="filled"
+                                                sx={{ mb: 1.5 }}
+                                                icon={<EditIcon />}
+                                            >
+                                                <Typography variant="subtitle2" fontWeight="bold">
+                                                    ⚠️ Sözleşme Düzeltme İstendi
+                                                </Typography>
+                                            </Alert>
+                                            <Typography variant="body2" color="text.primary" sx={{ mb: 1.5, whiteSpace: 'pre-wrap' }}>
+                                                <strong>Düzeltme Notu:</strong> {quote.revisionNote}
+                                            </Typography>
+                                            <Button
+                                                variant="contained"
+                                                color="warning"
+                                                size="small"
+                                                startIcon={<EditIcon />}
+                                                fullWidth
+                                                onClick={() => {
+                                                    navigate(`/quotes/edit/${quote.id}`);
+                                                    onClose();
+                                                }}
+                                            >
+                                                Teklifi Düzenle
+                                            </Button>
+                                        </CardContent>
+                                    </Card>
+                                )}
+
                                 {/* Notlar */}
                                 {(quote.description || quote.notes) && (
                                     <Card sx={{ boxShadow: 2 }}>

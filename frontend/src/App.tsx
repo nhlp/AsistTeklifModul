@@ -36,6 +36,7 @@ import RolesPage from './pages/Settings/RolesPage';
 import UsersPage from './pages/Settings/UsersPage';
 import PermissionRoute from './auth/PermissionRoute';
 import ProfilePage from './pages/Settings/ProfilePage';
+import ProductGroupPriceListPage from './pages/Settings/ProductGroupPriceListPage';
 import { TitleWrapper } from './components/TitleWrapper';
 
 export default function App() {
@@ -582,6 +583,20 @@ export default function App() {
                 <MainLayout>
                   <TitleWrapper title="Bildirim Ayarları">
                     <div>Bildirim Ayarları Sayfası</div>
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/settings/prices"
+            element={
+              <ProtectedRoute>
+                {/* İleride permission eklenebilir: Permissions.Settings.ManagePrices */}
+                <MainLayout>
+                  <TitleWrapper title="Ürün Grubu Fiyat Listesi">
+                    <ProductGroupPriceListPage />
                   </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>

@@ -11,14 +11,17 @@ import {
 } from '@mui/material';
 import {
     Assignment, Event, AttachMoney, ShoppingCart, Email as EmailIcon,
-    Description, CheckCircle, Close as CloseIcon
+    Description, CheckCircle, Close as CloseIcon, Edit as EditIcon,
+    Cancel as CancelIcon, NoteAdd as RevisionIcon
 } from '@mui/icons-material';
 import { ContractDetailDto } from '../../../api/contractApi';
 import ContractStatusChip from '../../../components/ContractStatusChip';
 import { PermissionGuard } from '../../../auth/PermissionGuard';
 import ContractCancelModal from './ContractCancelModal';
 import ContractReviseModal from './ContractReviseModal';
-
+import RequestRevisionModal from './RequestRevisionModal';
+import { useNavigate } from 'react-router-dom';
+import RevisionTimeline from '../../../components/RevisionTimeline';
 
 interface ContractDetailModalProps {
     open: boolean;
@@ -56,10 +59,12 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
 }) => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const navigate = useNavigate();
 
     // Modal state'leri
     const [cancelModalOpen, setCancelModalOpen] = useState(false);
     const [reviseModalOpen, setReviseModalOpen] = useState(false);
+    const [requestRevisionModalOpen, setRequestRevisionModalOpen] = useState(false);
 
     if (!contract) return null;
 
@@ -69,9 +74,10 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
     const isActive = statusStr === '0' || statusStr === 'Active';
     const isCompleted = statusStr === '3' || statusStr === 'Completed';
     const isCancelled = statusStr === '2' || statusStr === 'Cancelled';
+    const isRevisionRequested = statusStr === '5' || statusStr === 'RevisionRequested';
 
     // Ödeme girilmiş mi?
-    const hasPayment = contract.isPaymentDocumentEntered || (contract.paidAmount && contract.paidAmount > 0);
+    const hasPayment = !!(contract.isPaymentDocumentEntered || (contract.paidAmount && contract.paidAmount > 0));
 
     // Modal başarılı callback
     const handleCancelSuccess = () => {
@@ -80,6 +86,11 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
     };
 
     const handleReviseSuccess = () => {
+        onRefresh();
+        onClose();
+    };
+
+    const handleRequestRevisionSuccess = () => {
         onRefresh();
         onClose();
     };
@@ -194,12 +205,29 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                             📋 TEKLİF REFERANSI
                                         </Typography>
                                         <Divider sx={{ my: 1 }} />
-                                        <Alert severity="info" variant="outlined">
+                                        <Alert
+                                            severity="info"
+                                            variant="outlined"
+                                            onClick={() => {
+                                                navigate(`/quotes/edit/${contract.quoteId}`);
+                                                onClose();
+                                            }}
+                                            sx={{
+                                                cursor: 'pointer',
+                                                '&:hover': {
+                                                    bgcolor: 'action.hover',
+                                                    borderColor: 'primary.main',
+                                                    transform: 'translateY(-2px)',
+                                                    transition: 'all 0.2s',
+                                                    boxShadow: 1
+                                                }
+                                            }}
+                                        >
                                             <Typography variant="body2" fontWeight="bold">
                                                 {contract.quoteNumber}
                                             </Typography>
                                             <Typography variant="caption">
-                                                Bu sözleşme tekliften oluşturuldu
+                                                Bu sözleşme tekliften oluşturuldu (Detay için tıkla)
                                             </Typography>
                                         </Alert>
                                     </CardContent>
@@ -294,13 +322,23 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                             )}
 
                             {/* Notlar */}
-                            {(contract.description || contract.notes) && (
+                            {(contract.description || contract.notes || contract.revisionNote) && (
                                 <Card sx={{ mt: 2, boxShadow: 2 }}>
                                     <CardContent>
                                         <Typography variant="overline" color="text.secondary" fontWeight="bold">
                                             💬 NOTLAR
                                         </Typography>
                                         <Divider sx={{ my: 1 }} />
+                                        {contract.revisionNote && (
+                                            <Alert severity="warning" sx={{ mb: 1 }}>
+                                                <Typography variant="subtitle2" fontWeight="bold">
+                                                    Revize İsteği:
+                                                </Typography>
+                                                <Typography variant="body2">
+                                                    {contract.revisionNote}
+                                                </Typography>
+                                            </Alert>
+                                        )}
                                         {contract.description && (
                                             <Typography variant="body2" sx={{ mb: 1 }}>
                                                 {contract.description}
@@ -314,6 +352,11 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                     </CardContent>
                                 </Card>
                             )}
+
+                            {/* Revizyon Zaman Çizelgesi */}
+                            <Box sx={{ mt: 2 }}>
+                                <RevisionTimeline entityId={contract.id} />
+                            </Box>
                         </Box>
                     </Grid>
 
@@ -547,8 +590,9 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                         variant="outlined"
                         size={isMobile ? "medium" : "large"}
                         fullWidth={isMobile}
+                        startIcon={<CloseIcon />}
                     >
-                        ❌ Kapat
+                        Kapat
                     </Button>
 
                 </Box>
@@ -574,7 +618,7 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                     )}
 
                     {/* Ek ödeme girişi - Aktif durumda ve kalan tutar varsa */}
-                    {isActive && contract.remainingAmount && contract.remainingAmount > 0 && (
+                    {isActive && (contract.remainingAmount ?? 0) > 0 && (
                         <PermissionGuard
                             permission="Permissions.Finance.EnterPayment"
                             fallback={null}
@@ -622,13 +666,37 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                 color="warning"
                                 size={isMobile ? "medium" : "large"}
                                 fullWidth={isMobile}
+                                startIcon={<EditIcon />}
                                 onClick={() => setReviseModalOpen(true)}
                             >
-                                ✏️ Revize Et
+                                Revize Et
                             </Button>
                         </PermissionGuard>
                     )}
 
+                    {/* Teklifi Düzenle butonu - Düzeltme İsteniyor (RevisionRequested) Durumunda */}
+                    {isRevisionRequested && contract.quoteId && (
+                        <PermissionGuard
+                            permission="Permissions.Contracts.Edit"
+                            fallback={null}
+                        >
+                            <Button
+                                variant="contained"
+                                color="warning"
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                                startIcon={<EditIcon />}
+                                onClick={() => {
+                                    navigate(`/quotes/edit/${contract.quoteId}`);
+                                    onClose();
+                                }}
+                            >
+                                Teklifi Düzenle
+                            </Button>
+                        </PermissionGuard>
+                    )}
+
+                    {/* İptal Butonu */}
                     {hasPayment && !isCancelled && (
                         <PermissionGuard
                             permission="Permissions.Finance.ReviseAfterPayment"
@@ -639,9 +707,29 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                                 color="error"
                                 size={isMobile ? "medium" : "large"}
                                 fullWidth={isMobile}
+                                startIcon={<CancelIcon />}
                                 onClick={() => setCancelModalOpen(true)}
                             >
-                                🚫 İptal Et
+                                İptal Et
+                            </Button>
+                        </PermissionGuard>
+                    )}
+
+                    {/* Düzeltme İste Butonu - Beklemede ise ve Yetkili ise */}
+                    {isPending && (
+                        <PermissionGuard
+                            permission="Permissions.Contracts.RequestRevision"
+                            fallback={null}
+                        >
+                            <Button
+                                variant="outlined"
+                                color="warning"
+                                size={isMobile ? "medium" : "large"}
+                                fullWidth={isMobile}
+                                startIcon={<RevisionIcon />}
+                                onClick={() => setRequestRevisionModalOpen(true)}
+                            >
+                                Düzeltme İste
                             </Button>
                         </PermissionGuard>
                     )}
@@ -663,7 +751,16 @@ const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                 contract={contract}
                 onSuccess={handleReviseSuccess}
             />
-        </Dialog>
+
+            {/* Revize İsteği Modalı */}
+            <RequestRevisionModal
+                open={requestRevisionModalOpen}
+                onClose={() => setRequestRevisionModalOpen(false)}
+                contractId={contract.id}
+                contractNumber={contract.contractNumber}
+                onSuccess={handleRequestRevisionSuccess}
+            />
+        </Dialog >
     );
 };
 

@@ -12,10 +12,11 @@ import {
     Assignment, Description, Settings, AccountCircle, Security,
     LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft,
     LocalShipping, AccountBalance, CreditCard, Assessment,
-    Inventory, Search
+    Inventory, Search, AttachMoney
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import NotificationBell from '../components/NotificationBell';
 
 const drawerWidth = 240;
 const collapsedDrawerWidth = 65; // Kapalıyken genişlik
@@ -87,7 +88,8 @@ const MENU_ITEMS_CONFIG = [
         subItems: [
             { text: 'Profil', path: '/profile', icon: <AccountCircle />, permission: '' },
             { text: 'Kullanıcılar', path: '/settings/users', icon: <AccountCircle />, permission: 'Permissions.Auth.ManageUsers' },
-            { text: 'Roller', path: '/settings/roles', icon: <Security />, permission: 'Permissions.Auth.ViewRoles' }
+            { text: 'Roller', path: '/settings/roles', icon: <Security />, permission: 'Permissions.Auth.ViewRoles' },
+            { text: 'Ürün Grubu Fiyatları', path: '/settings/prices', icon: <AttachMoney />, permission: 'Permissions.Products.ManagePrices' }
         ]
     }
 ];
@@ -273,13 +275,16 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                         </Tooltip>
 
                         {user && (
-                            <Box sx={{ display: 'flex', alignItems: 'center', ml: 2 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', ml: 1 }}>
+                                <NotificationBell />
+
                                 <Tooltip title="Profilim">
                                     <Box
                                         onClick={() => navigate('/profile')}
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
+                                            ml: 2,
                                             mr: 2,
                                             cursor: 'pointer',
                                             '&:hover': { opacity: 0.8 }
