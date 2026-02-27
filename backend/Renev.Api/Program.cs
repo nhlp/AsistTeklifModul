@@ -73,6 +73,8 @@ try
     
     // SignalR ekleniyor
     builder.Services.AddSignalR();
+    // Custom UserIdProvider: JWT 'sub'/'nameidentifier' claim mapping sorununu çözer
+    builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, Renev.Api.Hubs.JwtUserIdProvider>();
 
     builder.Services.AddScoped<IEmailService, EmailService>();
     builder.Services.AddScoped<IAuditService, AuditService>();
@@ -153,6 +155,18 @@ try
 
             options.Events = new JwtBearerEvents
             {
+                // SignalR WebSocket bağlantıları token'ı query string ile gönderir
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+                    var path = context.HttpContext.Request.Path;
+                    if (!string.IsNullOrEmpty(accessToken) &&
+                        path.StartsWithSegments("/hubs"))
+                    {
+                        context.Token = accessToken;
+                    }
+                    return Task.CompletedTask;
+                },
                 OnAuthenticationFailed = context =>
                 {
                     Log.Error("Authentication failed: {Error}", context.Exception?.Message);
@@ -208,6 +222,8 @@ try
     builder.Services.AddScoped<IContractService, ContractService>();
     builder.Services.AddScoped<IFinanceService, FinanceService>();
     builder.Services.AddScoped<IItemAttributeService, ItemAttributeService>();
+    builder.Services.AddScoped<IProductGroupPriceService, ProductGroupPriceService>();
+    builder.Services.AddScoped<INotificationService, NotificationService>();
 
     builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
     builder.Services.AddScoped<IDeliveryService, DeliveryService>();

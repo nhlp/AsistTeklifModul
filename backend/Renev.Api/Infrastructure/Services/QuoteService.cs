@@ -29,6 +29,7 @@ public class QuoteService : IQuoteService
     private readonly RenevDbContext _context;
     private readonly IEmailService _emailService; // Bu servisin güncellendiği varsayıldı
     private readonly IContractService _contractService; // ✅ YENİ: Sözleşme işlemleri için servisi enjekte ediyoruz
+    private readonly INotificationService _notificationService;
     private readonly ILogger<QuoteService> _logger;
     // ✅ YENİ: KDV Oranı
     private const decimal VAT_RATE_PERCENT = 20m;
@@ -37,11 +38,13 @@ public class QuoteService : IQuoteService
       RenevDbContext context,
       IEmailService emailService,
       IContractService contractService,
+      INotificationService notificationService,
       ILogger<QuoteService> logger)
     {
         _context = context;
         _emailService = emailService;
         _contractService = contractService;
+        _notificationService = notificationService;
         _logger = logger;
     }
     // ✅ YENİ: Otomatik plan oluşturmayı kaldırıp sadece kaydetme metodunu kullanacağız
@@ -241,7 +244,8 @@ public class QuoteService : IQuoteService
                 p.CurrencyCode,
                 p.ExchangeRate,
                 p.AmountInTRY
-            )).ToList()
+            )).ToList(),
+      quote.RevisionNote
     );
     }
 
@@ -351,9 +355,20 @@ public class QuoteService : IQuoteService
             throw new KeyNotFoundException($"Teklif bulunamadı: {dto.Id}");
         }
 
-        if (quote.Status != QuoteStatus.Draft)
+        // Revize akışı: ConvertedToContract statüsündeki teklif, 
+        // bağlı sözleşmeden revize isteği geldiğinde düzenlenebilir olmalı
+        bool isRevisionEdit = quote.Status == QuoteStatus.ConvertedToContract 
+                              && !string.IsNullOrEmpty(quote.RevisionNote);
+        
+        if (quote.Status != QuoteStatus.Draft && !isRevisionEdit)
         {
             throw new InvalidOperationException($"Sadece taslak teklifler düzenlenebilir. Mevcut durum: {quote.Status}");
+        }
+
+        // Revize akışında düzenleme yapılıyorsa, statüyü Draft'a çek
+        if (isRevisionEdit)
+        {
+            quote.Status = QuoteStatus.Draft;
         }
 
         await _context.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM [PaymentPlanItems] WHERE [QuoteId] = {dto.Id}");
@@ -502,16 +517,126 @@ public class QuoteService : IQuoteService
                 break;
 
             case QuoteStatus.Approved:
-                // İşletme sahibi onayladı
-                quote.OwnerApprovedAt = DateTime.UtcNow.AddHours(3);
+                // İşletme sahibi onayladı
+                quote.OwnerApprovedAt = DateTime.UtcNow.AddHours(3);
                 quote.OwnerApprovedBy = userId;
+                // RevisionNote korunuyor - geçmiş revizelerin görünmesi için temizlenmeyecek
 
-                // ✅ YENİ: Otomatik Sözleşme Oluşturma
-                // Not: Eğer zaten sözleşmesi varsa tekrar oluşturma
-                if (!quote.IsConvertedToContract)
+                if (quote.IsConvertedToContract && quote.ContractId.HasValue)
                 {
-                    // Değişiklikleri önce kaydetmemiz gerekebilir çünkü ContractService veriyi DB'den okuyacak
-                    // Ancak aynı context ise sorun olmaz. Garanti olsun diye kaydedelim.
+                    // ===== SYNC & LOCK: Mevcut Sözleşmeyi Güncelle =====
+                    // Bu teklif daha önce sözleşmeye çevrilmişti ve revizyon istenmiş
+                    // Yeni onaylı satırları/toplamları mevcut sözleşmeye senkronize et
+                    var existingContract = await _context.CustomerContracts
+                        .Include(c => c.ContractLines)
+                        .FirstOrDefaultAsync(c => c.Id == quote.ContractId && !c.IsDeleted);
+
+                    if (existingContract != null && existingContract.Status == ContractStatus.RevisionRequested)
+                    {
+                        // Sözleşme header toplamlarını güncelle
+                        existingContract.GrossAmount = quote.GrossAmount;
+                        existingContract.DiscountAmount = quote.DiscountAmount;
+                        existingContract.NetAmount = quote.NetAmount;
+                        existingContract.VatAmount = quote.VatAmount;
+                        existingContract.TotalAmount = quote.TotalAmount;
+                        existingContract.DiscountRate = quote.DiscountRate;
+                        existingContract.DiscountTypeCode = quote.DiscountTypeCode;
+                        existingContract.IsDiscountPercentage = quote.IsDiscountPercentage;
+                        existingContract.Description = quote.Description;
+                        existingContract.RevisionNote = null;
+                        existingContract.UpdatedAt = DateTime.UtcNow.AddHours(3);
+                        existingContract.UpdatedBy = userId;
+
+                        // UNIQUE CONSTRAINT veya DbUpdateConcurrencyException hatasını önlemek için doğrudan veritabanından siliyoruz.
+                        await _context.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM [CustomerContractLines] WHERE [ContractId] = {existingContract.Id}");
+                        // Change Tracker'dan temizle (Detach) ki EF, zaten silinmiş satırları `SaveChanges` sırasında silmeye çalışıp hata vermesin.
+                        foreach(var cl in existingContract.ContractLines.ToList())
+                        {
+                            _context.Entry(cl).State = EntityState.Detached;
+                        }
+                        existingContract.ContractLines.Clear();
+
+                        int lineNum = 1;
+                        foreach (var ql in quote.QuoteLines)
+                        {
+                            var newContractLine = new CustomerContractLine
+                            {
+                                ContractId = existingContract.Id,
+                                LineNumber = lineNum++,
+                                ItemDescription = $"{ql.ProductGroupDescription} - {ql.ModelDescription}",
+                                ProductGroupCode = ql.ProductGroupCode,
+                                ProductGroupDescription = ql.ProductGroupDescription,
+                                ModelCode = ql.ModelCode,
+                                ModelDescription = ql.ModelDescription,
+                                Qty = ql.Qty,
+                                RemainingQty = ql.Qty,
+                                UsedQty = 0,
+                                UnitPrice = ql.UnitPrice,
+                                DiscountRate = ql.DiscountRate,
+                                DiscountAmount = ql.DiscountAmount,
+                                LineAmount = ql.LineAmount,
+                                NetAmount = ql.NetAmount,
+                                VatRate = ql.VatRate,
+                                VatAmount = ql.VatAmount,
+                                TotalAmount = ql.TotalAmount,
+                                CreatedAt = DateTime.UtcNow.AddHours(3)
+                            };
+                            _context.CustomerContractLines.Add(newContractLine);
+                        }
+
+                        existingContract.Status = ContractStatus.Pending;
+
+                        // ✅ Teklif alanlarını doğru set et
+                        quote.Status = QuoteStatus.ConvertedToContract;
+                        quote.IsConvertedToContract = true;
+                        quote.ContractId = existingContract.Id;
+
+                        _context.RevisionHistories.Add(new RevisionHistory
+                        {
+                            EntityId = existingContract.Id,
+                            EntityType = "ContractSynced",
+                            RevisionNote = $"Teklif yeniden onaylandı, sözleşme senkronize edildi.",
+                            RequestedBy = userId,
+                            CreatedAt = DateTime.UtcNow.AddHours(3)
+                        });
+
+                        _logger.LogInformation(
+                            "Contract {ContractId} synced from re-approved Quote {QuoteId}. Status -> Pending.",
+                            existingContract.Id, quote.Id);
+
+                        try
+                        {
+                            if (!string.IsNullOrEmpty(existingContract.CreatedBy))
+                            {
+                                var deepLink = $"/contracts/{existingContract.Id}";
+                                await _notificationService.CreateNotificationAsync(
+                                    existingContract.CreatedBy,
+                                    "Sözleşme Güncellendi",
+                                    $"'{existingContract.ContractNumber}' ({existingContract.CustomerName}) sözleşmesi, teklif revizyonu sonrası otomatik güncellendi. Ödeme evrakı girebilirsiniz.",
+                                    deepLink
+                                );
+                            }
+                        }
+                        catch (Exception notifEx)
+                        {
+                            _logger.LogWarning(notifEx, "Contract sync notification failed for {ContractId}", existingContract.Id);
+                        }
+                    }
+                    else if (existingContract != null)
+                    {
+                        // Sözleşme RevisionRequested dışında bir durumda — yine de teklif durumunu düzelt
+                        quote.Status = QuoteStatus.ConvertedToContract;
+                        quote.IsConvertedToContract = true;
+                        quote.ContractId = existingContract.Id;
+                        _logger.LogWarning(
+                            "Contract {ContractId} was not in RevisionRequested state (was {Status}). Quote status corrected to ConvertedToContract.",
+                            existingContract.Id, existingContract.Status);
+                    }
+                }
+                else if (!quote.IsConvertedToContract)
+                {
+                    // ===== YENİ SÖZLEŞME OLUŞTURma (İlk onay) =====
+                    // Önce quote değişikliklerini kaydet, sonra sözleşme oluştur
                     await _context.SaveChangesAsync();
 
                     var contractDto = new ConvertQuoteToContractDto(
@@ -521,11 +646,11 @@ public class QuoteService : IQuoteService
                         null  // Notes
                     );
                     await _contractService.CreateContractFromQuoteAsync(contractDto, userId);
-
-                    // CreateContractFromQuoteAsync quote'u tekrar güncellediği için buradaki referansı yenilememiz gerekebilir
-                    // veya context bunu halleder.
+                    // Bu path için erken çıkıyoruz, alttaki SaveChanges gereksiz
+                    return await GetQuoteByIdAsync(dto.QuoteId);
                 }
                 break;
+
 
             case QuoteStatus.Draft:
                 // ✅ YENİ: Revize işlemi

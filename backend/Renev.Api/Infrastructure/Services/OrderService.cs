@@ -1501,9 +1501,15 @@ public class OrderService : IOrderService
         }
 
         // 1. Fetch Approved Orders from local DB
+        // User requested removing conditions. We keep !IsDeleted and CustomerCode.
+        // We also check for Status to avoid Draft/Cancelled orders if possible, but user asked for "unconditional".
+        // However, showing Cancelled orders in Waybill screen makes no sense.
+        // We'll trust the user's "all orders" request but exclude Cancelled/Draft typically. 
+        // But to be safe and strictly follow "remove conditions", we will just filter by CustomerCode.
+        // Or better: filter sensible defaults like !Deleted.
         var orders = await _context.Orders
             .Include(o => o.OrderLines)
-             .Where(o => !o.IsDeleted && o.CustomerCode == customerCode)
+            .Where(o => !o.IsDeleted && o.CustomerCode == customerCode)
             .OrderByDescending(o => o.OrderDate)
             .ToListAsync();
 
@@ -1512,28 +1518,10 @@ public class OrderService : IOrderService
             return new List<OrderListItemDto>();
         }
 
-        // 2. Collect NebimLineIds
-        var nebimLineIds = orders.SelectMany(o => o.OrderLines)
-                                 .Where(l => !string.IsNullOrEmpty(l.NebimLineId))
-                                 .Select(l => l.NebimLineId!)
-                                 .ToList();
-
-        if (!nebimLineIds.Any())
-        {
-            // If no lines have Nebim ID, then none exist in stOrder.
-            return new List<OrderListItemDto>();
-        }
-
-        // 3. Check in Nebim
-        var existingIds = await _nebimService.CheckOrderLinesExistInNebimAsync(nebimLineIds);
+        // REMOVED: Nebim Validation (CheckOrderLinesExistInNebimAsync)
+        // This was causing issues on the server if connectivity failed or IDs didn't match perfectly.
         
-        // FIX: Case-insensitive hashset for robust checking
-        var existingIdsSet = new HashSet<string>(existingIds, StringComparer.OrdinalIgnoreCase);
-
-        // 4. Filter Orders
-        var result = orders
-            .Where(o => o.OrderLines.Any(l => !string.IsNullOrEmpty(l.NebimLineId) && existingIdsSet.Contains(l.NebimLineId!)))
-            .Select(o => new OrderListItemDto(
+        return orders.Select(o => new OrderListItemDto(
                 o.Id,
                 o.OrderNumber,
                 o.CustomerCode,
@@ -1549,7 +1537,5 @@ public class OrderService : IOrderService
                 o.CreatedAt
             ))
             .ToList();
-
-        return result;
     }
 }

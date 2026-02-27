@@ -519,9 +519,16 @@ public class ContractsController : ControllerBase
     /// Sözleşme revize et - Teklifi düzenleme moduna döndürür
     /// </summary>
     [HttpPost("{id}/revise")]
-    [Authorize(Policy = Permissions.Finance.ReviseAfterPayment)]
+    [Authorize]
     public async Task<ActionResult<ContractDetailDto>> ReviseContract(Guid id, [FromBody] ReviseContractDto dto)
     {
+        var hasFinancePerm = User.HasClaim("permission", Permissions.Finance.ReviseAfterPayment);
+        var hasContractsEditPerm = User.HasClaim("permission", Permissions.Contracts.Edit);
+
+        if (!hasFinancePerm && !hasContractsEditPerm)
+        {
+            return Forbid();
+        }
         try
         {
             if (id != dto.ContractId)
@@ -551,4 +558,75 @@ public class ContractsController : ControllerBase
         }
     }
 
+
+
+    /// <summary>
+    /// Sözleşme onay sürecinde revize iste
+    /// </summary>
+    [HttpPost("{id}/request-revision")]
+    [Authorize(Policy = Permissions.Contracts.RequestRevision)]
+    public async Task<ActionResult<ContractDetailDto>> RequestRevision(Guid id, [FromBody] RequestRevisionDto dto)
+    {
+        try
+        {
+            if (id != dto.ContractId)
+            {
+                return BadRequest(new { message = "ID uyumsuzluğu." });
+            }
+
+            var userId = GetUserId();
+            var contract = await _contractService.RequestRevisionAsync(dto, userId);
+
+            return Ok(contract);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error requesting revision for contract {ContractId}", id);
+            return StatusCode(500, new { message = "Revize isteği sırasında hata oluştu.", detail = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Revize edilen teklif için orijinal sözleşme satırları vs güncel teklif satırları karşılaştırması
+    /// </summary>
+    [HttpGet("revision-diff/{quoteId}")]
+    public async Task<ActionResult<RevisionDiffDto>> GetRevisionDiff(Guid quoteId)
+    {
+        try
+        {
+            var diff = await _contractService.GetRevisionDiffAsync(quoteId);
+            if (diff == null)
+                return NotFound(new { message = "Bu teklif için revizyon geçmişi bulunamadı." });
+
+            return Ok(diff);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting revision diff for quote {QuoteId}", quoteId);
+            return StatusCode(500, new { message = "Revizyon karşılaştırması alınırken hata oluştu." });
+        }
+    }
+
+    [HttpGet("{id}/revisions")]
+    public async Task<ActionResult<List<RevisionHistoryListItemDto>>> GetRevisionHistory(Guid id)
+    {
+        try
+        {
+            var history = await _contractService.GetRevisionHistoryAsync(id);
+            return Ok(history);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting revision history for {Id}", id);
+            return StatusCode(500, new { message = "Revizyon geçmişi alınırken hata oluştu." });
+        }
+    }
 }

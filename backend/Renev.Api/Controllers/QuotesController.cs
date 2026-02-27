@@ -160,11 +160,10 @@ public class QuotesController : ControllerBase
     }
 
     // Statü Değiştirme (Onaylama vs.)
-    // Eğer sadece müdür onaylasın istiyorsak:
+    // Bu endpoint hem SatışMüdürü hem İşletmeSahibi tarafından kullanıldığı için
+    // temel yetki kontrolü (View) yapılır, iş kuralları service katmanında kontrol edilir.
     [HttpPost("change-status")]
-    [Authorize(Policy = Permissions.Quotes.ApproveManager)] //MÜDÜR ONAYI
-    // VEYA daha basit bir yapı için Edit yetkisi de yeterli olabilir:
-    // [Authorize(Policy = Permissions.Quotes.Edit)]
+    [Authorize(Policy = Permissions.Quotes.View)]
     public async Task<ActionResult<QuoteDetailDto>> ChangeStatus([FromBody] ChangeQuoteStatusDto dto)
     {
       

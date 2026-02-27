@@ -8,6 +8,8 @@ using Renev.Api.Services;
 using Renev.Api.Integration.NebimV3.Models;
 using Microsoft.Extensions.Configuration;
 using System.Globalization;
+using System.Text.Json;
+
 
 namespace Renev.Api.Services;
 
@@ -59,6 +61,21 @@ public interface IContractService
     /// Sözleşme revize et - Teklif düzenleme moduna döner
     /// </summary>
     Task<ContractDetailDto> ReviseContractAsync(ReviseContractDto dto, string userId);
+
+    /// <summary>
+    /// Sözleşme onay sürecinde revize iste (Sözleşme silinmez, durum değişir)
+    /// </summary>
+    Task<ContractDetailDto> RequestRevisionAsync(RequestRevisionDto dto, string userId);
+
+    /// <summary>
+    /// Revize edilen teklif için fark özeti — orijinal sözleşme satırları vs güncel teklif satırları
+    /// </summary>
+    Task<RevisionDiffDto?> GetRevisionDiffAsync(Guid quoteId);
+
+    /// <summary>
+    /// Bir kayda ait tüm revizyon geçmişini (timeline) getir
+    /// </summary>
+    Task<List<RevisionHistoryListItemDto>> GetRevisionHistoryAsync(Guid entityId);
 }
 
 public class ContractService : IContractService
@@ -69,6 +86,7 @@ public class ContractService : IContractService
     private readonly IFileStorageService _fileStorageService;
     private readonly INebimV3Service _nebimService;
     private readonly IConfiguration _configuration;
+    private readonly INotificationService _notificationService;
 
     public ContractService(
         RenevDbContext context,
@@ -76,7 +94,8 @@ public class ContractService : IContractService
         ILogger<ContractService> logger,
         IFileStorageService fileStorageService,
         INebimV3Service nebimService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        INotificationService notificationService)
     {
         _context = context;
         _emailService = emailService;
@@ -84,6 +103,7 @@ public class ContractService : IContractService
         _fileStorageService = fileStorageService;
         _nebimService = nebimService;
         _configuration = configuration;
+        _notificationService = notificationService;
     }
     // ============= BANKA / ŞUBE METOTLARI EKLENİYOR =============
 
@@ -1509,7 +1529,351 @@ public class ContractService : IContractService
         _logger.LogInformation("Contract {ContractId} revised and converted back to draft quote. Reason: {Reason}", 
             contract.Id, dto.RevisionReason);
 
-        // Revize sonrası güncel durumu döndür
+        // Revize sonrası sözleşme silindiği için (IsDeleted = true),
+        // GetContractByIdAsync çağrılamaz. Minimal DTO döndürüyoruz.
+        string? createdByName = await GetUserNameAsync(contract.CreatedBy);
+        string? updatedByName = await GetUserNameAsync(contract.UpdatedBy);
+
+        return new ContractDetailDto(
+            contract.Id,
+            contract.ContractNumber,
+            contract.QuoteId,
+            contract.QuoteNumber,
+            contract.CustomerId,
+            contract.CustomerCode,
+            contract.CustomerName,
+            contract.ContractDate,
+            contract.StartDate,
+            contract.EndDate,
+            contract.CurrencyCode,
+            contract.TaxTypeCode,
+            contract.GrossAmount,
+            contract.DiscountAmount,
+            contract.NetAmount,
+            contract.VatAmount,
+            contract.TotalAmount,
+            contract.DiscountTypeCode,
+            contract.DiscountRate,
+            contract.IsDiscountPercentage,
+            contract.Description,
+            contract.Notes,
+            ContractStatus.Cancelled, // Artık silinmiş durum
+            false, // isPaymentDocumentEntered
+            0,     // paidAmount
+            contract.TotalAmount, // remainingAmount
+            false, // isConvertedToOrder
+            0,     // convertedOrderCount
+            null,  // rejectedAt
+            null,  // rejectedBy
+            null,  // rejectionReason
+            false, // isEmailSent
+            null,  // emailSentAt
+            null,  // emailSentTo
+            contract.CreatedAt,
+            createdByName ?? contract.CreatedBy,
+            contract.UpdatedAt,
+            updatedByName,
+            contract.ContractLines.Select(MapToContractLineDto).ToList()
+        );
+    }
+
+    public async Task<ContractDetailDto> RequestRevisionAsync(RequestRevisionDto dto, string userId)
+    {
+        // ============= SYNC & LOCK: Sözleşmeyi kilitlenmiş tut, Teklifi Draft'a çek =============
+        var contract = await _context.CustomerContracts
+            .FirstOrDefaultAsync(c => c.Id == dto.ContractId && !c.IsDeleted);
+
+        if (contract == null)
+            throw new KeyNotFoundException($"Sözleşme bulunamadı: {dto.ContractId}");
+
+        if (contract.Status == ContractStatus.Cancelled || contract.Status == ContractStatus.Completed)
+            throw new InvalidOperationException($"Bu durumdaki sözleşme ({contract.Status}) için revize istenemez.");
+
+        if (contract.IsConvertedToOrder)
+            throw new InvalidOperationException("Sipariş oluşturulmuş sözleşmeler için revize istenemez.");
+
+        // 1. Sözleşmeyi RevisionRequested durumuna getir (doğrudan düzenleme YOK)
+        contract.Status = ContractStatus.RevisionRequested;
+        contract.RevisionNote = dto.RevisionNote;
+        contract.UpdatedAt = DateTime.UtcNow.AddHours(3);
+        contract.UpdatedBy = userId;
+
+        // 2. (Sync & Lock) Bağlı Teklifi Draft'a çek ve RevisionNote'u aktar
+        Quote? linkedQuote = null;
+        if (contract.QuoteId != Guid.Empty)
+        {
+            linkedQuote = await _context.Quotes
+                .FirstOrDefaultAsync(q => q.Id == contract.QuoteId && !q.IsDeleted);
+
+            if (linkedQuote != null)
+            {
+                linkedQuote.Status = QuoteStatus.Draft;
+                linkedQuote.RevisionNote = dto.RevisionNote;
+                linkedQuote.UpdatedAt = DateTime.UtcNow.AddHours(3);
+                linkedQuote.UpdatedBy = userId;
+                _logger.LogInformation(
+                    "Quote {QuoteId} reverted to Draft due to contract revision request on {ContractId}",
+                    linkedQuote.Id, contract.Id);
+            }
+        }
+
+        // 3. RevisionHistory audit kaydı ekle
+        var requestingUser = await _context.Users.FindAsync(Guid.Parse(userId));
+        var revisionHistory = new RevisionHistory
+        {
+            EntityId = contract.Id,
+            EntityType = "Contract",
+            RevisionNote = dto.RevisionNote,
+            RequestedBy = userId,
+            RequestedByName = requestingUser?.UserName ?? requestingUser?.Email ?? userId,
+            CreatedAt = DateTime.UtcNow.AddHours(3),
+            // Sözleşme satırlarının anlık kopyasını kaydet
+            OriginalLinesSnapshot = JsonSerializer.Serialize(
+                contract.ContractLines.Select(l => new
+                {
+                    l.ModelCode,
+                    l.ModelDescription,
+                    l.ProductGroupCode,
+                    l.ProductGroupDescription,
+                    l.Qty,
+                    l.UnitPrice,
+                    l.NetAmount,
+                    l.LineNumber
+                })),
+            MetadataSnapshot = JsonSerializer.Serialize(new
+            {
+                contract.EndDate,
+                contract.Description,
+                contract.Notes,
+                // Quote meta verilerini de kaydedelim (eğer varsa)
+                ValidUntil = linkedQuote?.ValidUntil
+            })
+        };
+        _context.RevisionHistories.Add(revisionHistory);
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Contract {ContractId} -> RevisionRequested. Linked Quote {QuoteId} -> Draft. RevisionHistory added.",
+            contract.Id, linkedQuote?.Id);
+
+        // 4. Teklif oluşturucusuna Deep Link bildirimi gönder
+        try
+        {
+            var contractCreatorId = linkedQuote?.CreatedBy ?? contract.CreatedBy;
+            if (!string.IsNullOrEmpty(contractCreatorId))
+            {
+                var creatorUser = await _context.Users.FindAsync(Guid.Parse(contractCreatorId));
+                if (creatorUser != null)
+                {
+                    // Deep link: /quotes/edit/{quoteId} sayfasına yönlendir (App.tsx route'u)
+                    var deepLinkQuoteId = linkedQuote?.Id ?? contract.QuoteId;
+                    var deepLink = $"/quotes/edit/{deepLinkQuoteId}";
+
+
+                    var notificationMessage =
+                        $"'{contract.ContractNumber}' ({contract.CustomerName}) numaralı sözleşme için düzeltme istendi. " +
+                        $"Not: {dto.RevisionNote} | Teklifi düzenlemek için tıklayın.";
+
+                    await _notificationService.CreateNotificationAsync(
+                        creatorUser.Id.ToString(),
+                        "Sözleşme Düzeltme İsteği",
+                        notificationMessage,
+                        deepLink
+                    );
+
+                    // E-posta da gönder
+                    if (!string.IsNullOrEmpty(creatorUser.Email))
+                    {
+                        var subject = $"Sözleşme Düzeltme İsteği: {contract.ContractNumber}";
+                        var body = $@"
+                            <h3>Sözleşmeniz İçin Düzeltme İstendi</h3>
+                            <p><strong>Sözleşme No:</strong> {contract.ContractNumber}</p>
+                            <p><strong>Müşteri:</strong> {contract.CustomerName}</p>
+                            <p><strong>Düzeltme Notu:</strong><br/><i>{dto.RevisionNote}</i></p>
+                            <br/>
+                            <p>İlgili teklifi güncelleyip tekrar onaya sunabilirsiniz.</p>
+                        ";
+                        await _emailService.SendCustomEmailAsync(creatorUser.Email, subject, body);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Revision notification/email could not be sent for contract {ContractId}", contract.Id);
+        }
+
         return await GetContractByIdAsync(contract.Id);
+    }
+
+    public async Task<RevisionDiffDto?> GetRevisionDiffAsync(Guid quoteId)
+    {
+        // 1. Teklif bilgilerini al
+        var quote = await _context.Quotes
+            .Include(q => q.QuoteLines)
+            .FirstOrDefaultAsync(q => q.Id == quoteId && !q.IsDeleted);
+
+        if (quote == null) return null;
+
+        // 2. Bu teklifin bağlı sözleşmesi için en son RevisionHistory'i bul
+        var contract = await _context.CustomerContracts
+            .Where(c => c.QuoteId == quoteId && !c.IsDeleted)
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (contract == null) return null;
+
+        var revisionHistory = await _context.RevisionHistories
+            .Where(r => r.EntityId == contract.Id && r.EntityType == "Contract")
+            .OrderByDescending(r => r.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (revisionHistory == null) return null;
+
+        // 3. Snapshot'ı deserialize et
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        List<SnapshotLine> originalLines;
+        try
+        {
+            originalLines = string.IsNullOrEmpty(revisionHistory.OriginalLinesSnapshot)
+                ? new List<SnapshotLine>()
+                : JsonSerializer.Deserialize<List<SnapshotLine>>(revisionHistory.OriginalLinesSnapshot, options)
+                  ?? new List<SnapshotLine>();
+        }
+        catch
+        {
+            originalLines = new List<SnapshotLine>();
+        }
+
+        // 3.1 Metadata snapshot'ı deserialize et
+        DateTime? oldValidUntil = null;
+        try
+        {
+            if (!string.IsNullOrEmpty(revisionHistory.MetadataSnapshot))
+            {
+                using var doc = JsonDocument.Parse(revisionHistory.MetadataSnapshot);
+                if (doc.RootElement.TryGetProperty("ValidUntil", out var vuProp) && vuProp.ValueKind != JsonValueKind.Null)
+                {
+                    oldValidUntil = vuProp.GetDateTime();
+                }
+                else if (doc.RootElement.TryGetProperty("EndDate", out var edProp) && edProp.ValueKind != JsonValueKind.Null)
+                {
+                    oldValidUntil = edProp.GetDateTime();
+                }
+            }
+        }
+        catch { }
+
+        // 4. Güncel teklif satırları
+        var currentLines = quote.QuoteLines.ToList();
+
+        var diffLines = new List<RevisionLineDiffDto>();
+
+        // Orijinal satırların model → satır haritası
+        var originalByModel = originalLines.ToDictionary(l => l.ModelCode, l => l);
+        var currentByModel  = currentLines .ToDictionary(l => l.ModelCode, l => l);
+
+        // Eklenen satırlar (güncel'de var, orijinal'de yok)
+        foreach (var cur in currentLines)
+        {
+            if (!originalByModel.ContainsKey(cur.ModelCode))
+            {
+                diffLines.Add(new RevisionLineDiffDto(
+                    cur.ModelCode, cur.ModelDescription, cur.ProductGroupDescription,
+                    "Added",
+                    null, cur.Qty,
+                    null, cur.UnitPrice,
+                    null, cur.NetPrice,
+                    null, cur.CurrencyCode));
+            }
+        }
+
+        // Silinen satırlar (orijinal'de var, güncel'de yok)
+        foreach (var orig in originalLines)
+        {
+            if (!currentByModel.ContainsKey(orig.ModelCode))
+            {
+                diffLines.Add(new RevisionLineDiffDto(
+                    orig.ModelCode, orig.ModelDescription, orig.ProductGroupDescription,
+                    "Removed",
+                    orig.Qty, null,
+                    orig.UnitPrice, null,
+                    orig.NetAmount, null,
+                    null, null));
+            }
+        }
+
+        // Değişen veya değişmeyen satırlar
+        foreach (var orig in originalLines)
+        {
+            if (!currentByModel.TryGetValue(orig.ModelCode, out var cur)) continue;
+
+            bool qtyChanged   = orig.Qty       != cur.Qty;
+            bool priceChanged = orig.UnitPrice  != cur.UnitPrice;
+            bool netChanged   = Math.Abs((orig.NetAmount / Math.Max(orig.Qty,1)) - cur.NetPrice) > 0.01m;
+
+            var changeType = (qtyChanged || priceChanged || netChanged) ? "Changed" : "Unchanged";
+
+            diffLines.Add(new RevisionLineDiffDto(
+                orig.ModelCode, orig.ModelDescription, orig.ProductGroupDescription,
+                changeType,
+                orig.Qty,      cur.Qty,
+                orig.UnitPrice, cur.UnitPrice,
+                orig.NetAmount / Math.Max(orig.Qty, 1), cur.NetPrice,
+                null, cur.CurrencyCode));
+        }
+
+        bool hasChanges = diffLines.Any(l => l.ChangeType != "Unchanged");
+
+        return new RevisionDiffDto(
+            quoteId,
+            revisionHistory.RevisionNote ?? string.Empty,
+            revisionHistory.RequestedByName ?? revisionHistory.RequestedBy,
+            revisionHistory.CreatedAt,
+            diffLines.OrderBy(l => l.ChangeType == "Removed" ? 0 : l.ChangeType == "Added" ? 1 : l.ChangeType == "Changed" ? 2 : 3)
+                     .ThenBy(l => l.ModelCode)
+                     .ToList(),
+            hasChanges,
+            OldValidUntil: oldValidUntil,
+            NewValidUntil: quote.ValidUntil);
+    }
+
+    public async Task<List<RevisionHistoryListItemDto>> GetRevisionHistoryAsync(Guid entityId)
+    {
+        // QuoteId veya ContractId ile kayıtlı olabilir
+        // Eğer paramız QuoteId ise önce sözleşmesini de düşünebiliriz ama genelde EntityId ile sorgulanır.
+        
+        // Bu entityId hem Quote hem Contract tarafında geçebilir. 
+        // Genellikle sözleşme üzerinden revize istendiği için ContractId saklanır.
+        // Ama biz her ikisini de kontrol eden bir OR yapısı kurabiliriz.
+        
+        var history = await _context.RevisionHistories
+            .Where(r => r.EntityId == entityId)
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new RevisionHistoryListItemDto(
+                r.Id,
+                r.RevisionNote ?? string.Empty,
+                r.RequestedBy,
+                r.RequestedByName ?? "Bilinmiyor",
+                r.CreatedAt
+            ))
+            .ToListAsync();
+
+        return history;
+    }
+
+    // JSON snapshot için yardımcı sınıf
+    private class SnapshotLine
+    {
+        public string ModelCode { get; set; } = string.Empty;
+        public string ModelDescription { get; set; } = string.Empty;
+        public string ProductGroupCode { get; set; } = string.Empty;
+        public string ProductGroupDescription { get; set; } = string.Empty;
+        public decimal Qty { get; set; }
+        public decimal UnitPrice { get; set; }
+        public decimal NetAmount { get; set; }
+        public int LineNumber { get; set; }
     }
 }
