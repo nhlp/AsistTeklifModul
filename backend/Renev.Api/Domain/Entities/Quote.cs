@@ -1,5 +1,6 @@
 ﻿using Renev.Api.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Renev.Api.Domain.Entities;
 
@@ -106,6 +107,17 @@ public class Quote
 
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
+
+    // --- Revizyon ---
+    /// <summary>
+    /// Aktif revizyon notu (Draft durumundayken gösterilir)
+    /// </summary>
+    [MaxLength(1000)]
+    public string? RevisionNote { get; set; }
+
+    // --- EşzamanlılıK Kontrolü ---
+    [Timestamp]
+    public byte[]? RowVersion { get; set; }
 
     // --- İLİŞKİLER ---
     public Customer? Customer { get; set; }

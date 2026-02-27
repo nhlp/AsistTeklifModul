@@ -65,6 +65,9 @@ public class CustomerContract
 
     [MaxLength(500)]
     public string? Notes { get; set; }
+    
+    // Revize talebi notu
+    public string? RevisionNote { get; set; }
 
     // --- DURUM YÖNETİMİ ---
     public ContractStatus Status { get; set; } = ContractStatus.Active;
@@ -124,6 +127,10 @@ public class CustomerContract
 
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
+
+    // --- Eşzamanlılık Kontrolü ---
+    [Timestamp]
+    public byte[]? RowVersion { get; set; }
 
     // --- İLİŞKİLER ---
     public Customer? Customer { get; set; }

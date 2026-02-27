@@ -12,4 +12,5 @@ public class User
 
 
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
+    public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 }

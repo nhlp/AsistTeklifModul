@@ -14,6 +14,12 @@ public static class Permissions
         public const string ManageUsers = "Permissions.Auth.ManageUsers"; // Kullanıcı oluştur/ata
     }
 
+    public static class Products // Ürün Yönetimi
+    {
+        public const string Search = "Permissions.Products.Search";
+        public const string ManagePrices = "Permissions.Products.ManagePrices"; // Fiyat Listesi Yönetimi
+    }
+
     public static class Quotes // Teklif Yönetimi
     {
         public const string View = "Permissions.Quotes.View";
@@ -31,6 +37,8 @@ public static class Permissions
         public const string View = "Permissions.Contracts.View";
         public const string Activate = "Permissions.Contracts.Activate"; // Ödeme sonrası aktifleştirme
         public const string ReviseFinancial = "Permissions.Contracts.ReviseFinancial"; // Sadece Finans Müdürü
+        public const string RequestRevision = "Permissions.Contracts.RequestRevision"; // Yönetici revize isteği
+        public const string Edit = "Permissions.Contracts.Edit"; // Sözleşme Düzenleme/Revize Etme
     }
 
     public static class Orders // Sipariş Yönetimi
