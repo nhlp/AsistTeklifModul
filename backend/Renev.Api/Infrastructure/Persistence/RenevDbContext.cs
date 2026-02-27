@@ -14,6 +14,7 @@ public class RenevDbContext : DbContext
     public DbSet<Role> Roles { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
     public DbSet<RolePermission> RolePermissions { get; set; } // YENİ
+    public DbSet<Notification> Notifications { get; set; } // YENİ: Bildirimler
 
     // Domain Sets
     public DbSet<Bank> Bank { get; set; } = null!;
@@ -36,6 +37,8 @@ public class RenevDbContext : DbContext
     public DbSet<PaymentDocument> PaymentDocuments { get; set; }
     public DbSet<PaymentDocumentFile> PaymentDocumentFiles { get; set; }
     public DbSet<PaymentPlanItem> PaymentPlanItems { get; set; }
+    public DbSet<ProductGroupPrice> ProductGroupPrices { get; set; }
+    public DbSet<RevisionHistory> RevisionHistories { get; set; }
     
     // Warehouse / Shipment Sets  
     public DbSet<Waybill> Waybills => Set<Waybill>();
@@ -93,6 +96,19 @@ public class RenevDbContext : DbContext
                   .WithMany(r => r.RolePermissions)
                   .HasForeignKey(rp => rp.RoleId)
                   .OnDelete(DeleteBehavior.Cascade); // Rol silinirse izinleri de silinsin
+        });
+
+        // Notifications
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.HasIndex(n => n.UserId);
+            entity.HasIndex(n => n.IsRead);
+
+            entity.HasOne(n => n.User)
+                  .WithMany(u => u.Notifications)
+                  .HasForeignKey(n => n.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ================= DOMAIN CONFIGURATION =================
@@ -340,6 +356,10 @@ public class RenevDbContext : DbContext
                 .WithOne(c => c.Quote)
                 .HasForeignKey<CustomerContract>(c => c.QuoteId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Optimistic concurrency
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion();
         });
 
         modelBuilder.Entity<QuoteLine>(entity =>
@@ -392,6 +412,18 @@ public class RenevDbContext : DbContext
                 .WithOne(o => o.CustomerContract)
                 .HasForeignKey(o => o.ContractId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Optimistic concurrency
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion();
+        });
+
+        modelBuilder.Entity<RevisionHistory>(entity =>
+        {
+            entity.ToTable("RevisionHistories");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.EntityId, e.EntityType });
+            entity.HasIndex(e => e.CreatedAt);
         });
 
         modelBuilder.Entity<CustomerContractLine>(entity =>
