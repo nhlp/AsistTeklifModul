@@ -30,7 +30,7 @@ public class NebimV3Settings
     [Range(5, 60)]
     public int SessionTimeoutMinutes { get; set; } = 20;
 
-    [Range(1, 10)]
+    [Range(1, 50)]
     public int RetryCount { get; set; } = 3;
 
     [Range(1, 60)]

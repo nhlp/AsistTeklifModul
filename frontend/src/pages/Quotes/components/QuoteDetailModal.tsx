@@ -605,7 +605,7 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                                 justifyContent: 'space-between',
                                                 p: 1.5,
                                                 mt: 1,
-                                                bgcolor: 'primary.dark', // Başlık renginin koyu tonunu kullanıyoruz
+                                                bgcolor: 'primary.dark',
                                                 borderRadius: 1
                                             }}>
                                                 <Typography variant="h5" fontWeight="bold" sx={{ color: 'white', fontSize: isMobile ? '1.2rem' : '1.5rem' }}>
@@ -615,6 +615,42 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                                     {formatPrice(quote.totalAmount)} {quote.currencyCode}
                                                 </Typography>
                                             </Box>
+
+                                            {/* AYLIK BAKIM ÜCRETİ */}
+                                            {quote.monthlyMaintenanceFee != null && quote.monthlyMaintenanceFee > 0 && (
+                                                <Box sx={{
+                                                    display: 'flex',
+                                                    justifyContent: 'space-between',
+                                                    alignItems: 'center',
+                                                    p: 1.5,
+                                                    mt: 1,
+                                                    bgcolor: 'success.dark',
+                                                    borderRadius: 1
+                                                }}>
+                                                    <Box>
+                                                        <Typography variant="body1" fontWeight="bold" sx={{ color: 'white' }}>
+                                                            AYLIK BAKIM ÜCRETİ
+                                                        </Typography>
+                                                        {quote.softwareVersionCode && (
+                                                            <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)' }}>
+                                                                {quote.softwareVersionCode === 'Baslangic' ? 'Başlangıç (%50)' :
+                                                                 quote.softwareVersionCode === 'Standart' ? 'Standart (%35)' :
+                                                                 quote.softwareVersionCode === 'Ileri' ? 'İleri (%24)' :
+                                                                 quote.softwareVersionCode === 'Kurumsal' ? 'Kurumsal (%24)' :
+                                                                 quote.softwareVersionCode}
+                                                            </Typography>
+                                                        )}
+                                                    </Box>
+                                                    <Box sx={{ textAlign: 'right' }}>
+                                                        <Typography variant="h6" fontWeight="bold" sx={{ color: 'white' }}>
+                                                            {formatPrice(quote.monthlyMaintenanceFee)} TRY/ay
+                                                        </Typography>
+                                                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)' }}>
+                                                            Yıllık: {formatPrice(quote.monthlyMaintenanceFee * 12)} TRY
+                                                        </Typography>
+                                                    </Box>
+                                                </Box>
+                                            )}
                                         </Stack>
                                     </CardContent>
                                 </Card>

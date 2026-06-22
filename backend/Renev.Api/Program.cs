@@ -47,8 +47,11 @@ try
         options.AddPolicy("AllowReactApp", policy =>
         {
             policy.WithOrigins(
-                "http://78.135.64.145:3000",
-                "https://78.135.64.145:3000",
+                    "http://78.135.64.145:3000",
+                    "https://78.135.64.145:3000",
+                    "http://78.135.64.138:3000",
+                    "https://78.135.64.138:3000",
+                    "http://78.135.64.138",
                     "http://localhost:3000",
                     "https://localhost:3000",
                     "http://localhost:3001",  
@@ -59,6 +62,7 @@ try
                     "http://localhost:5183",  
                     "https://localhost:7299"  
                     )
+                    .SetIsOriginAllowed(origin => true) // Geliştirme süresince tüm originlere izin ver
                     .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                     .WithHeaders("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With")
                     .AllowCredentials();
@@ -200,8 +204,8 @@ try
     builder.Services.Configure<OutboxProcessingSettings>(builder.Configuration.GetSection(OutboxProcessingSettings.SectionName));
     builder.Services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
     builder.Services.AddHostedService<ProcessOutboxMessagesService>();
-    builder.Services.AddHostedService<NebimStockSyncService>();
-    builder.Services.AddHostedService<NebimBalanceSyncService>();
+    // builder.Services.AddHostedService<NebimStockSyncService>();
+    // builder.Services.AddHostedService<NebimBalanceSyncService>();
 
     // HttpClient & Nebim servis
     builder.Services.AddHttpClient("NebimV3Client", client =>
@@ -213,6 +217,13 @@ try
         client.BaseAddress = new Uri(nebimSettings.BaseUrl);
         client.DefaultRequestHeaders.Add("Accept", "application/json");
         client.Timeout = TimeSpan.FromSeconds(180);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+    {
+        return new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => { return true; }
+        };
     });
     
     builder.Services.AddScoped<INebimV3Service, NebimV3Service>();

@@ -58,6 +58,6 @@ public interface INebimV3Service
     // === Kontrol Metodları ===
     Task<List<string>> CheckOrderLinesExistInNebimAsync(List<string> orderLineIds);
 
-    
-
+    // === Vergi Dairesi Metodları ===
+    Task<List<TaxOfficeDto>> SearchTaxOfficesAsync(string searchTerm);
 }

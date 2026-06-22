@@ -65,7 +65,10 @@ export interface QuoteDetailDto {
   paymentPlan?: PaymentPlanItemDto[];
   currencyCode: string;
   vatRate: string;
-  revisionNote?: string; // Sözleşme revizyon isteğiyle Draft'a döndüğünde dolu gelir
+  revisionNote?: string;
+  softwareVersionCode?: string;    // "Baslangic" | "Standart" | "Ileri" | "Kurumsal"
+  campaignDiscountAmount?: number; // İlk alım kampanya indirimi
+  monthlyMaintenanceFee?: number;  // Hesaplanan aylık bakım ücreti
 }
 
 export interface QuoteLineDto {
@@ -106,6 +109,8 @@ export interface CreateQuoteDto {
   notes?: string;
   quoteLines: CreateQuoteLineDto[];
   paymentPlanItems?: CreatePaymentPlanItemDto[];
+  softwareVersionCode?: string;     // "Baslangic" | "Standart" | "Ileri" | "Kurumsal"
+  campaignDiscountAmount?: number;  // İlk alım kampanya indirimi
 }
 
 export interface CreateQuoteLineDto {

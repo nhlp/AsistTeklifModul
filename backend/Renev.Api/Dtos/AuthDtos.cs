@@ -10,7 +10,7 @@ public record RegisterDto(
 );
 
 public record LoginDto(
-    [Required][EmailAddress] string Email,
+    [Required] string Email,
     [Required] string Password
 );
 

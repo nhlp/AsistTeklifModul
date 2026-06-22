@@ -92,10 +92,9 @@ public record CreateQuoteDto(
     string? Description,
     string? Notes,
     [Required] List<CreateQuoteLineDto> QuoteLines,
- 
-    List<CreatePaymentPlanItemDto>? PaymentPlanItems// Ödeme planı (opsiyonel)
-                                                    // CurrencyCode KALDIRILDI (satır bazında)
-                                                    // TaxTypeCode KALDIRILDI (her zaman dahil)
+    List<CreatePaymentPlanItemDto>? PaymentPlanItems,
+    string? SoftwareVersionCode = null,          // "Baslangic" / "Standart" / "Ileri" / "Kurumsal"
+    decimal CampaignDiscountAmount = 0            // İlk alım kampanya indirimi
 )
 {
     public bool IsValid() => QuoteLines != null && QuoteLines.Count > 0;
@@ -142,10 +141,11 @@ public record QuoteDetailDto(
     DateTime? UpdatedAt,
     string? UpdatedBy,
     List<QuoteLineDto> QuoteLines,
-    List<PaymentPlanItemDto>? PaymentPlan,  // Ödeme planı
-    string? RevisionNote                     // Düzeltme istendiğinde gelen not
-                                             // CurrencyCode KALDIRILDI (satır bazında)
-                                             // TaxTypeCode KALDIRILDI (her zaman dahil)
+    List<PaymentPlanItemDto>? PaymentPlan,
+    string? RevisionNote,
+    string? SoftwareVersionCode,             // "Baslangic" / "Standart" / "Ileri" / "Kurumsal"
+    decimal CampaignDiscountAmount,          // İlk alım kampanya indirimi
+    decimal MonthlyMaintenanceFee            // Hesaplanan aylık bakım ücreti
 );
 
 public record QuoteListItemDto(
@@ -181,8 +181,9 @@ public record UpdateQuoteDto(
     string? Description,
     string? Notes,
     List<CreateQuoteLineDto> QuoteLines,
-  List<CreatePaymentPlanItemDto>? PaymentPlanItems
-
+    List<CreatePaymentPlanItemDto>? PaymentPlanItems,
+    string? SoftwareVersionCode = null,
+    decimal CampaignDiscountAmount = 0
 );
 
 public record ChangeQuoteStatusDto(
@@ -223,6 +224,7 @@ public record QuoteCalculationDto(
     decimal NetAmount,
     decimal VatAmount,
     decimal TotalAmount,
+    decimal MonthlyMaintenanceFee,
     List<QuoteLineCalculationDto> Lines
 );
 

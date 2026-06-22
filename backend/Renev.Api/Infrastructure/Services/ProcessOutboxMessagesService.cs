@@ -82,8 +82,8 @@ public class ProcessOutboxMessagesService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error processing outbox message {MessageId} of type {MessageType}", message.Id, message.Type);
-                message.Error = $"Unhandled Exception: {ex.Message}";
+                var fullError = $"Unhandled Exception: {ex.Message}";
+                message.Error = fullError.Length > 1000 ? fullError.Substring(0, 1000) : fullError;
                 success = false;
             }
 
@@ -239,10 +239,10 @@ public class ProcessOutboxMessagesService : BackgroundService
         else
         {
             var errorMessage = result?.Message ?? "Nebim'den yanıt alınamadı veya yanıt boş.";
-            message.Error = errorMessage;
-            customer.LastNebimSyncError = errorMessage;
+            message.Error = errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage;
+            customer.LastNebimSyncError = message.Error;
             _logger.LogError("Failed to create customer {CustomerId} in Nebim: {Error}",
-                customerId, errorMessage);
+                customerId, message.Error);
             
             // SignalR ile hata bildir
             await _hubContext.Clients.All.SendAsync("CustomerSyncFailed", customerId, errorMessage, cancellationToken: stoppingToken);
@@ -281,9 +281,9 @@ public class ProcessOutboxMessagesService : BackgroundService
         else
         {
             var errorMessage = result?.Message ?? "Nebim'den yanıt alınamadı veya yanıt boş.";
-            message.Error = errorMessage;
-            customer.LastNebimSyncError = errorMessage;
-            _logger.LogError("Failed to update customer {CustomerId} in Nebim: {Error}", customerId, errorMessage);
+            message.Error = errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage;
+            customer.LastNebimSyncError = message.Error;
+            _logger.LogError("Failed to update customer {CustomerId} in Nebim: {Error}", customerId, message.Error);
             return false;
         }
     }
@@ -320,8 +320,8 @@ public class ProcessOutboxMessagesService : BackgroundService
         else
         {
             var errorMessage = result?.Message ?? "Nebim'den pasifleştirme yanıtı alınamadı.";
-            message.Error = errorMessage;
-            _logger.LogError("Failed to deactivate customer {CustomerId} in Nebim V3: {ErrorMessage}", customerId, errorMessage);
+            message.Error = errorMessage.Length > 1000 ? errorMessage.Substring(0, 1000) : errorMessage;
+            _logger.LogError("Failed to deactivate customer {CustomerId} in Nebim V3: {ErrorMessage}", customerId, message.Error);
             return false;
         }
     }

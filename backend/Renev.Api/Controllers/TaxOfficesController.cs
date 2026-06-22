@@ -1,32 +1,31 @@
-﻿// Controllers/TaxOfficesController.cs 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Renev.Api.Dtos; 
-using Renev.Api.Infrastructure.Persistence;
+using Renev.Api.Services;
 
 namespace Renev.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
-[Authorize] // Bu endpoint'e sadece yetkili kullanıcılar erişebilmeli
 public class TaxOfficesController : ControllerBase
 {
-    private readonly RenevDbContext _context;
+    private readonly INebimV3Service _nebimService;
 
-    public TaxOfficesController(RenevDbContext context)
+    public TaxOfficesController(INebimV3Service nebimService)
     {
-        _context = context;
+        _nebimService = nebimService;
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<TaxOfficeDto>>> GetTaxOffices()
+    public async Task<ActionResult<IEnumerable<TaxOfficeDto>>> GetTaxOffices([FromQuery] string? searchTerm)
     {
-    
-        var taxOffices = await _context.TaxOffices 
-            .OrderBy(to => to.TaxOfficeDescription)
-            .Select(to => new TaxOfficeDto(to.TaxOfficeCode, to.TaxOfficeDescription))
-            .ToListAsync();
+        if (string.IsNullOrWhiteSpace(searchTerm) || searchTerm.Length < 3)
+        {
+            return Ok(Enumerable.Empty<TaxOfficeDto>());
+        }
+
+        var taxOffices = await _nebimService.SearchTaxOfficesAsync(searchTerm);
 
         return Ok(taxOffices);
     }

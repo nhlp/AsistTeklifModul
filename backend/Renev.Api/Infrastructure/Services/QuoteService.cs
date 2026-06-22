@@ -31,8 +31,16 @@ public class QuoteService : IQuoteService
     private readonly IContractService _contractService; // ✅ YENİ: Sözleşme işlemleri için servisi enjekte ediyoruz
     private readonly INotificationService _notificationService;
     private readonly ILogger<QuoteService> _logger;
-    // ✅ YENİ: KDV Oranı
     private const decimal VAT_RATE_PERCENT = 20m;
+
+    private static decimal GetMaintenanceRate(string? versionCode) => versionCode?.ToLowerInvariant() switch
+    {
+        "baslangic" => 0.50m,
+        "standart"  => 0.35m,
+        "ileri"     => 0.24m,
+        "kurumsal"  => 0.24m,
+        _           => 0m
+    };
 
     public QuoteService(
       RenevDbContext context,
@@ -113,6 +121,9 @@ public class QuoteService : IQuoteService
             IsDiscountPercentage = dto.IsDiscountPercentage,
             Description = dto.Description,
             Notes = dto.Notes,
+            SoftwareVersionCode = dto.SoftwareVersionCode,
+            CampaignDiscountAmount = dto.CampaignDiscountAmount,
+            MonthlyMaintenanceFee = calculation.MonthlyMaintenanceFee,
             Status = QuoteStatus.Draft,
             CreatedBy = userId,
             CreatedAt = DateTime.UtcNow.AddHours(3)
@@ -245,7 +256,10 @@ public class QuoteService : IQuoteService
                 p.ExchangeRate,
                 p.AmountInTRY
             )).ToList(),
-      quote.RevisionNote
+      quote.RevisionNote,
+      quote.SoftwareVersionCode,
+      quote.CampaignDiscountAmount,
+      quote.MonthlyMaintenanceFee
     );
     }
 
@@ -377,22 +391,24 @@ public class QuoteService : IQuoteService
         // 2. Hesaplamayı yeniden yap
         // UpdateQuoteDto'yu CreateQuoteDto'ya çevir (imzalar aynı)
         var createDto = new CreateQuoteDto(
-      dto.CustomerCode,
-      dto.CustomerName,
-      dto.ProductGroupCode,
-      dto.ProductGroupDescription,
-      dto.ModelCode,
-      dto.ModelDescription,
-      dto.QuoteDate,
-      dto.ValidUntil,
-      dto.DiscountTypeCode,
-      dto.DiscountRate,
-      dto.IsDiscountPercentage,
-      dto.Description,
-      dto.Notes,
-      dto.QuoteLines,
-            dto.PaymentPlanItems // ✅ YENİ
-        );
+            dto.CustomerCode,
+            dto.CustomerName,
+            dto.ProductGroupCode,
+            dto.ProductGroupDescription,
+            dto.ModelCode,
+            dto.ModelDescription,
+            dto.QuoteDate,
+            dto.ValidUntil,
+            dto.DiscountTypeCode,
+            dto.DiscountRate,
+            dto.IsDiscountPercentage,
+            dto.Description,
+            dto.Notes,
+            dto.QuoteLines,
+            dto.PaymentPlanItems,
+            dto.SoftwareVersionCode,
+            dto.CampaignDiscountAmount
+        );
         var calculation = await CalculateQuoteAsync(createDto);
 
         // 3. Header'ı güncelle (Müşteri bilgileri güncellenmez)
@@ -408,12 +424,15 @@ public class QuoteService : IQuoteService
         quote.IsDiscountPercentage = dto.IsDiscountPercentage;
         quote.Description = dto.Description;
         quote.Notes = dto.Notes;
+        quote.SoftwareVersionCode = dto.SoftwareVersionCode;
+        quote.CampaignDiscountAmount = dto.CampaignDiscountAmount;
         // Hesaplanan TRY Toplamları
         quote.GrossAmount = calculation.GrossAmount;
         quote.DiscountAmount = calculation.LineDiscountAmount + calculation.BottomDiscountAmount;
         quote.NetAmount = calculation.NetAmount;
         quote.VatAmount = calculation.VatAmount;
         quote.TotalAmount = calculation.TotalAmount;
+        quote.MonthlyMaintenanceFee = calculation.MonthlyMaintenanceFee;
         quote.UpdatedAt = DateTime.UtcNow.AddHours(3);
         quote.UpdatedBy = userId;
 
@@ -794,15 +813,21 @@ public class QuoteService : IQuoteService
         var finalNetAmountTRY = totalNetAmountTRY - bottomDiscountAmountTRY;
         var finalTotalAmountTRY = finalNetAmountTRY + totalVatAmountTRY;
 
+        // 6. Aylık bakım ücreti
+        var maintenanceRate = GetMaintenanceRate(dto.SoftwareVersionCode);
+        var baseForMaintenance = Math.Max(0m, totalGrossAmountTRY - dto.CampaignDiscountAmount);
+        var monthlyMaintenanceFee = baseForMaintenance * maintenanceRate / 12m;
+
         return new QuoteCalculationDto(
           totalGrossAmountTRY,
           totalLineDiscountAmountTRY,
-          subTotalTRY, // Dip iskonto öncesi net toplam
-                bottomDiscountAmountTRY,
-          finalNetAmountTRY, // Dip iskonto sonrası net toplam
-                totalVatAmountTRY, // KDV Toplamı
-                finalTotalAmountTRY, // Genel Toplam
-                lineCalculations
+          subTotalTRY,
+          bottomDiscountAmountTRY,
+          finalNetAmountTRY,
+          totalVatAmountTRY,
+          finalTotalAmountTRY,
+          monthlyMaintenanceFee,
+          lineCalculations
         );
     }
 

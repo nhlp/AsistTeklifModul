@@ -99,6 +99,10 @@ const QuoteCreatePage: React.FC = () => {
   const [vatAmount, setVatAmount] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0); // Bu bizim "HEDEF" tutarımız
 
+  // Bakım Ücreti
+  const [softwareVersionCode, setSoftwareVersionCode] = useState('');
+  const [campaignDiscountAmount, setCampaignDiscountAmount] = useState<string | number>('');
+
   const [loading, setLoading] = useState(false);
   const [loadingQuote, setLoadingQuote] = useState(isEditMode);
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +156,8 @@ const QuoteCreatePage: React.FC = () => {
       setDescription(quote.description || '');
       setNotes(quote.notes || '');
       setRevisionNote(quote.revisionNote || null);
+      setSoftwareVersionCode(quote.softwareVersionCode || '');
+      setCampaignDiscountAmount(quote.campaignDiscountAmount || '');
 
       const lines: QuoteLine[] = quote.quoteLines
         .slice()
@@ -445,6 +451,20 @@ const QuoteCreatePage: React.FC = () => {
     setTotalAmount(total);
   };
 
+  const MAINTENANCE_RATES: Record<string, number> = {
+    Baslangic: 0.50,
+    Standart: 0.35,
+    Ileri: 0.24,
+    Kurumsal: 0.24,
+  };
+
+  const monthlyMaintenanceFee = useMemo(() => {
+    const rate = MAINTENANCE_RATES[softwareVersionCode] ?? 0;
+    const campaignDisc = Number(campaignDiscountAmount) || 0;
+    const base = Math.max(0, grossAmount - campaignDisc);
+    return (base * rate) / 12;
+  }, [grossAmount, softwareVersionCode, campaignDiscountAmount]);
+
 
   const handleGeneratePaymentPlan = () => {
     if (totalAmount <= 0 || paymentInstallmentCount <= 0) {
@@ -589,6 +609,8 @@ const QuoteCreatePage: React.FC = () => {
           exchangeRate: line.currencyCode === 'TRY' ? undefined : line.exchangeRate,
         })),
         paymentPlanItems: paymentPlanItemsDto,
+        softwareVersionCode: softwareVersionCode || undefined,
+        campaignDiscountAmount: Number(campaignDiscountAmount) || 0,
       };
 
       if (isEditMode && id) {
@@ -1113,6 +1135,37 @@ const QuoteCreatePage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Bakım Ücreti Girdileri */}
+        <div style={{ ...styles.grid2, marginTop: '20px' }}>
+          <div>
+            <label style={styles.label}>Müşteri Sürümü / Paketi</label>
+            <select
+              value={softwareVersionCode}
+              onChange={(e) => setSoftwareVersionCode(e.target.value)}
+              style={styles.input}
+            >
+              <option value="">-- Seçiniz (Bakım ücreti hesabı için) --</option>
+              <option value="Baslangic">Başlangıç Sürümü (%50)</option>
+              <option value="Standart">Standart Sürüm (%35)</option>
+              <option value="Ileri">İleri Sürüm (%24)</option>
+              <option value="Kurumsal">Kurumsal Sürüm (%24)</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={styles.label}>İlk Alım Kampanya İndirimi (TRY)</label>
+            <input
+              type="number"
+              value={campaignDiscountAmount}
+              onChange={(e) => setCampaignDiscountAmount(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              style={styles.input}
+              min="0"
+              placeholder="0.00"
+            />
+          </div>
+        </div>
       </div>
 
       {/* NOTLAR BÖLÜMÜ BURADAN KALDIRILDI VE AŞAĞI TAŞINDI */}
@@ -1393,6 +1446,40 @@ const QuoteCreatePage: React.FC = () => {
                   {formatPrice(totalAmount)} TRY
                 </span>
               </div>
+
+              {/* Aylık Bakım Ücreti - sürüm seçildiyse göster */}
+              {monthlyMaintenanceFee > 0 && (
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '12px',
+                  padding: '12px 16px',
+                  backgroundColor: theme.palette.mode === 'dark' ? '#1a3a2a' : '#e8f5e9',
+                  border: `2px solid ${theme.palette.mode === 'dark' ? '#2e7d52' : '#4caf50'}`,
+                  borderRadius: '8px',
+                }}>
+                  <div>
+                    <div style={{ fontWeight: '600', color: theme.palette.text.primary, fontSize: '15px' }}>
+                      Aylık Bakım Ücreti
+                    </div>
+                    <div style={{ fontSize: '12px', color: theme.palette.text.secondary }}>
+                      {Number(campaignDiscountAmount) > 0
+                        ? `${formatPrice(grossAmount)} − ${formatPrice(Number(campaignDiscountAmount))} (kampanya) = ${formatPrice(Math.max(0, grossAmount - Number(campaignDiscountAmount)))} TRY baz`
+                        : `${formatPrice(grossAmount)} TRY baz`
+                      }
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: '800', color: '#2e7d32', fontSize: '22px' }}>
+                      {formatPrice(monthlyMaintenanceFee)} TRY/ay
+                    </div>
+                    <div style={{ fontSize: '12px', color: theme.palette.text.secondary }}>
+                      Yıllık: {formatPrice(monthlyMaintenanceFee * 12)} TRY
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )

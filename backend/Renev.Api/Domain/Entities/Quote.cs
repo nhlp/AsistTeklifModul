@@ -1,4 +1,4 @@
-﻿using Renev.Api.Domain.Enums;
+using Renev.Api.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -68,6 +68,15 @@ public class Quote
 
     [MaxLength(500)]
     public string? Notes { get; set; }
+
+    // --- BAKIM ÜCRETİ ---
+    // "Baslangic" → %50, "Standart" → %35, "Ileri" / "Kurumsal" → %24
+    [MaxLength(20)]
+    public string? SoftwareVersionCode { get; set; }
+
+    public decimal CampaignDiscountAmount { get; set; } = 0;
+
+    public decimal MonthlyMaintenanceFee { get; set; } = 0;
 
     // --- DURUM YÖNETİMİ ---
     public QuoteStatus Status { get; set; } = QuoteStatus.Draft;
@@ -178,6 +187,13 @@ public class QuoteLine
 
     // --- TL KARŞILIĞI (Nebim için) ---
     public decimal TotalAmountInTRY { get; set; } = 0; // TotalAmount * ExchangeRate (ya da TotalAmount eğer TRY ise)
+
+    // --- EK ALANLAR (Fiyat Listesi İçin) ---
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? PersonHour { get; set; }
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? PersonDay { get; set; }
 
     // NOT: LineDescription KALDIRILDI
 

@@ -177,7 +177,7 @@ export default function LoginPage() {
                 </Slide>
 
                 <Typography variant="h4" sx={{ color: 'white', mb: 1, textShadow: '0 2px 4px rgba(0,0,0,0.3)' }}>
-                  Renev'e Hoşgeldiniz
+                  Hoşgeldiniz
                 </Typography>
                 <Typography variant="h6" sx={{ color: 'rgba(255, 255, 255, 0.9)', fontWeight: 400 }}>
                   Hesabınıza giriş yapın
@@ -270,7 +270,7 @@ export default function LoginPage() {
         {/* Footer */}
         <Box sx={{ mt: 4, textAlign: 'center', zIndex: 2, position: 'relative' }}>
           <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.7)' }}>
-            © 2025 Renev Yönetim Sistemi
+            © 2026 Asist Teklif Yönetim Sistemi
           </Typography>
         </Box>
 

@@ -1458,6 +1458,75 @@ namespace Renev.Api.Migrations
                     b.ToTable("PaymentPlanItems");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PriceListItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("PersonDay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PersonHour")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VersionId");
+
+                    b.ToTable("PriceListItems", (string)null);
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PriceListVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PriceListVersions", (string)null);
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1771,6 +1840,12 @@ namespace Renev.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<decimal>("CampaignDiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MonthlyMaintenanceFee")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("NetAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1829,6 +1904,10 @@ namespace Renev.Api.Migrations
                     b.Property<string>("SalesManagerApprovedBy")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SoftwareVersionCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -1921,6 +2000,12 @@ namespace Renev.Api.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("NetPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PersonDay")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PersonHour")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ProductGroupCode")
@@ -2599,6 +2684,17 @@ namespace Renev.Api.Migrations
                     b.Navigation("Quote");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PriceListItem", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.PriceListVersion", "Version")
+                        .WithMany("Items")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Version");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.ProductVariant", b =>
                 {
                     b.HasOne("Renev.Api.Domain.Entities.Product", "Product")
@@ -2763,6 +2859,11 @@ namespace Renev.Api.Migrations
             modelBuilder.Entity("Renev.Api.Domain.Entities.PaymentDocument", b =>
                 {
                     b.Navigation("Files");
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.PriceListVersion", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.Product", b =>

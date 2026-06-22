@@ -18,8 +18,7 @@ import { useAuth } from '../auth/AuthContext';
 import { HubConnectionBuilder, LogLevel, HubConnectionState } from '@microsoft/signalr';
 import { useNavigate } from 'react-router-dom';
 
-// Note: SignalR connection URL usually matches backend base URL
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+import { API_BASE_URL } from '../api/apiClient';
 
 // Badge sayacını güncel tutmak için polling aralığı
 const POLL_INTERVAL_MS = 30_000; // 30 saniye

@@ -30,23 +30,16 @@ export default function TaxOfficeAutocomplete({
     // Arama fonksiyonu - debounce için setTimeout kullanıyoruz
     useEffect(() => {
         const timeoutId = setTimeout(async () => {
-            if (inputValue.length < 2) {
+            if (inputValue.length < 3) {
                 setOptions([]);
                 return;
             }
 
             setLoading(true);
             try {
-                // Geçici olarak tüm listeyi çekip filtreliyoruz
-                // Daha sonra backend'de search endpoint'i ekleyebilirsiniz
-                const response = await api.get<TaxOffice[]>('/api/TaxOffices');
-                const filtered = response.data.filter(office => 
-                    office.taxOfficeDescription
-                        .toLowerCase()
-                        .includes(inputValue.toLowerCase())
-                ).slice(0, 20); // Sadece ilk 20 sonuç
-                
-                setOptions(filtered);
+                // Backend'den anlık arama yapıyoruz
+                const response = await api.get<TaxOffice[]>(`/api/TaxOffices?searchTerm=${encodeURIComponent(inputValue)}`);
+                setOptions(response.data);
             } catch (error) {
                 console.error('Vergi dairesi arama hatası:', error);
                 setOptions([]);
@@ -66,11 +59,9 @@ export default function TaxOfficeAutocomplete({
         if (value && !selectedOption && !loading) {
             const fetchSelectedOffice = async () => {
                 try {
-                    const response = await api.get<TaxOffice[]>('/api/TaxOffices');
-                    const found = response.data.find(office => office.taxOfficeCode === value);
-                    if (found) {
-                        setOptions(prev => [found, ...prev.filter(o => o.taxOfficeCode !== found.taxOfficeCode)]);
-                    }
+                    // Seçili vergi dairesini bulmak için de aynı endpoint'i kullanabiliriz veya detay endpoint'i eklenebilir
+                    // Şimdilik searchTerm olarak direkt kodu göndererek bulmaya çalışalım (backend destekliyorsa)
+                    // Veya mevcut listede yoksa bile seçimli kalsın
                 } catch (error) {
                     console.error('Seçili vergi dairesi yüklenemedi:', error);
                 }
@@ -119,8 +110,8 @@ export default function TaxOfficeAutocomplete({
                 </li>
             )}
             noOptionsText={
-                inputValue.length < 2 
-                    ? "En az 2 karakter girin" 
+                inputValue.length < 3 
+                    ? "En az 3 karakter girin" 
                     : "Sonuç bulunamadı"
             }
         />

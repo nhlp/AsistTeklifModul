@@ -39,6 +39,8 @@ public class RenevDbContext : DbContext
     public DbSet<PaymentPlanItem> PaymentPlanItems { get; set; }
     public DbSet<ProductGroupPrice> ProductGroupPrices { get; set; }
     public DbSet<RevisionHistory> RevisionHistories { get; set; }
+    public DbSet<PriceListVersion> PriceListVersions { get; set; }
+    public DbSet<PriceListItem> PriceListItems { get; set; }
     
     // Warehouse / Shipment Sets  
     public DbSet<Waybill> Waybills => Set<Waybill>();
@@ -524,6 +526,27 @@ public class RenevDbContext : DbContext
                   .WithOne(i => i.DeliveryShipment)
                   .HasForeignKey(i => i.DeliveryShipmentId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ================= PRICE LIST CONFIGURATION =================
+
+        modelBuilder.Entity<PriceListVersion>(entity =>
+        {
+            entity.ToTable("PriceListVersions");
+            entity.HasKey(e => e.Id);
+            entity.HasMany(e => e.Items)
+                  .WithOne(e => e.Version)
+                  .HasForeignKey(e => e.VersionId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PriceListItem>(entity =>
+        {
+            entity.ToTable("PriceListItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+            entity.Property(e => e.PersonHour).HasPrecision(18, 2);
+            entity.Property(e => e.PersonDay).HasPrecision(18, 2);
         });
     }
 }

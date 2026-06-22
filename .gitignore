@@ -79,3 +79,21 @@ uploads/
 
 # Yedek dosyalar
 *.bak
+
+# Hassas config dosyaları (şifre içerir - repoya eklenmez)
+**/appsettings.Development.json
+**/appsettings.Production.json
+
+# Geçici / debug dosyaları
+temp_log.txt
+temp_old_nebim.cs
+temp_old.cs
+temp_old_utf8.cs
+temp_diff.txt
+temp_history.txt
+backend/temp_old_nebim.cs
+backend/Renev.Api/Infrastructure/Services/NebimV3Service.cs_fix.txt
+fix_nebim_service.ps1
+
+# Installer dosyaları
+*.msi

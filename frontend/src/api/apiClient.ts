@@ -1,10 +1,10 @@
 // src/services/apiClient.ts - DÜZELTİLMİŞ VERSİYON
 import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosResponse } from 'axios';
 
-// DÜZELTME 1: Fallback (Yedek) adresleri kaldırdık.
-// Eğer .env boşsa, boş string ("") kullanır. 
-// Boş string demek "Tarayıcı şu an hangi sitedeyse (http://78.135...) oradan devam et" demektir.
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+// DÜZELTME: IIS Reverse Proxy kullanıldığı için boş baseURL kullanıyoruz.
+// Frontend IIS sitesi (port 3000) /api isteklerini otomatik olarak backend'e (port 8088) yönlendiriyor.
+// Bu sayede hem localhost hem de dış IP üzerinden sorunsuz çalışır.
+export const API_BASE_URL = '';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

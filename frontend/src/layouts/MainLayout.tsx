@@ -89,7 +89,7 @@ const MENU_ITEMS_CONFIG = [
             { text: 'Profil', path: '/profile', icon: <AccountCircle />, permission: '' },
             { text: 'Kullanıcılar', path: '/settings/users', icon: <AccountCircle />, permission: 'Permissions.Auth.ManageUsers' },
             { text: 'Roller', path: '/settings/roles', icon: <Security />, permission: 'Permissions.Auth.ViewRoles' },
-            { text: 'Ürün Grubu Fiyatları', path: '/settings/prices', icon: <AttachMoney />, permission: 'Permissions.Products.ManagePrices' }
+            { text: 'Fiyat Listesi Yükleme', path: '/settings/pricelist-upload', icon: <AttachMoney />, permission: 'Permissions.Products.ManagePrices' }
         ]
     }
 ];
@@ -149,7 +149,7 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
             }}>
                 {open && (
                     <Typography variant="h6" fontWeight="bold" color="primary">
-                        RENEV
+                        ASİST YAZILIM
                     </Typography>
                 )}
                 {!isMobile && (

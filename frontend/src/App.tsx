@@ -37,6 +37,8 @@ import UsersPage from './pages/Settings/UsersPage';
 import PermissionRoute from './auth/PermissionRoute';
 import ProfilePage from './pages/Settings/ProfilePage';
 import ProductGroupPriceListPage from './pages/Settings/ProductGroupPriceListPage';
+import PriceListUploadPage from './pages/Settings/PriceListUploadPage';
+import NewQuoteCreatePage from './pages/Quotes/NewQuoteCreatePage';
 import { TitleWrapper } from './components/TitleWrapper';
 
 export default function App() {
@@ -433,7 +435,19 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MainLayout>
-                  <TitleWrapper title="Teklif Oluştur">
+                  <TitleWrapper title="Yeni Teklif Oluştur">
+                    <NewQuoteCreatePage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/quotes/old/new"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Teklif Oluştur (Eski)">
                     <QuoteCreatePage />
                   </TitleWrapper>
                 </MainLayout>
@@ -597,6 +611,19 @@ export default function App() {
                 <MainLayout>
                   <TitleWrapper title="Ürün Grubu Fiyat Listesi">
                     <ProductGroupPriceListPage />
+                  </TitleWrapper>
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/settings/pricelist-upload"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <TitleWrapper title="Fiyat Listesi Yükleme">
+                    <PriceListUploadPage />
                   </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>

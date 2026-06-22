@@ -94,40 +94,123 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({ onCustomerSelect, initi
   // Eğer müşteri seçiliyse kart görünümü
   if (selected) {
     return (
-      <div className="customer-info-card">
-        <div className="customer-avatar">{selected.currAccDescription.charAt(0)}</div>
-        <div className="customer-details">
-          <h3>{selected.currAccDescription}</h3>
-          <p>📋 {selected.currAccCode}</p>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        padding: '12px 16px',
+        backgroundColor: '#f0f9ff',
+        border: '2px solid #0ea5e9',
+        borderRadius: '10px',
+      }}>
+        <div style={{
+          width: '40px',
+          height: '40px',
+          borderRadius: '50%',
+          backgroundColor: '#0ea5e9',
+          color: 'white',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontWeight: '700',
+          fontSize: '18px',
+          flexShrink: 0,
+        }}>
+          {selected.currAccDescription.charAt(0)}
         </div>
-        <button className="btn btn-secondary change-customer-btn" onClick={handleClear}>🔄 Değiştir</button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: '600', fontSize: '15px', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {selected.currAccDescription}
+          </div>
+          <div style={{ fontSize: '13px', color: '#64748b' }}>📋 {selected.currAccCode}</div>
+        </div>
+        <button
+          onClick={handleClear}
+          style={{
+            padding: '6px 12px',
+            border: '1px solid #cbd5e1',
+            borderRadius: '6px',
+            backgroundColor: 'white',
+            cursor: 'pointer',
+            fontSize: '13px',
+            flexShrink: 0,
+          }}
+        >
+          🔄 Değiştir
+        </button>
       </div>
     );
   }
 
   // Seçili değilse arama inputu
   return (
-    <div className="form-group" ref={dropdownRef}>
-      <label className="form-label">Müşteri Arama</label>
-      <div className="input-loading-wrapper">
+    <div style={{ position: 'relative', marginBottom: '4px' }} ref={dropdownRef}>
+      <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '8px', color: '#64748b' }}>
+        Müşteri Arama
+      </label>
+      <div style={{ position: 'relative' }}>
         <input
           type="text"
-          className="form-input"
+          style={{
+            width: '100%',
+            padding: '12px 14px',
+            fontSize: '15px',
+            border: '2px solid #e5e7eb',
+            borderRadius: '8px',
+            outline: 'none',
+            boxSizing: 'border-box',
+          }}
           placeholder="🔍 Müşteri Kodu veya Adı..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {loading && <div className="spinner input-loading-icon"></div>}
+        {loading && (
+          <div style={{
+            position: 'absolute',
+            right: '12px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            width: '18px',
+            height: '18px',
+            border: '3px solid #e5e7eb',
+            borderTopColor: '#0ea5e9',
+            borderRadius: '50%',
+            animation: 'spin 0.7s linear infinite',
+          }} />
+        )}
       </div>
 
       {showDropdown && suggestions.length > 0 && (
-        <div className="search-dropdown">
+        <div style={{
+          position: 'absolute',
+          top: '100%',
+          left: 0,
+          right: 0,
+          marginTop: '4px',
+          backgroundColor: 'white',
+          border: '1px solid #e5e7eb',
+          borderRadius: '8px',
+          boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+          maxHeight: '300px',
+          overflowY: 'auto',
+          zIndex: 9999,
+        }}>
           {suggestions.map(c => (
-            <div key={c.id} className="search-item" onClick={() => handleSelect(c)}>
-              <div className="search-item-title">{c.currAccCode || c.id}</div>
-              <div className="search-item-subtitle">{c.currAccDescription}</div>
+            <div
+              key={c.id}
+              onClick={() => handleSelect(c)}
+              style={{
+                padding: '12px 16px',
+                borderBottom: '1px solid #f3f4f6',
+                cursor: 'pointer',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f0f9ff')}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>{c.currAccCode || c.id}</div>
+              <div style={{ fontSize: '13px', color: '#64748b' }}>{c.currAccDescription}</div>
               {c.creditLimit > 0 && (
-                <div className="search-item-meta">
+                <div style={{ fontSize: '12px', color: '#0ea5e9', marginTop: '2px' }}>
                   💳 Limit: {new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2 }).format(c.creditLimit)}
                 </div>
               )}
