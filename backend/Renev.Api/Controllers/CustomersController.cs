@@ -104,7 +104,9 @@ public class CustomersController : ControllerBase
                     c.Communications.Select(comm => new CustomerCommunicationDto(
                         comm.CommAddress,
                         comm.CommunicationType
-                    )).ToList()
+                    )).ToList(),
+                    c.Surum, // YENİ
+                    c.LeadStatus // YENİ
                 ))
                 .ToListAsync();
 
@@ -157,6 +159,7 @@ public class CustomersController : ControllerBase
         var customer = await _context.Customers
             .Include(c => c.Communications)
             .Include(c => c.Addresses)
+            .Include(c => c.Contacts)
             .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (customer == null)
@@ -195,7 +198,14 @@ public class CustomersController : ControllerBase
                 a.CountryCode,
                 a.StateCode,
                 a.DistrictCode
-            )).ToList()
+            )).ToList(),
+            customer.Contacts.Select(c => new CustomerContactDto(
+                c.Name,
+                c.Role,
+                c.Phone,
+                c.Email
+            )).ToList(),
+            customer.Surum // YENİ
         );
 
         return dto;
@@ -225,6 +235,7 @@ public class CustomersController : ControllerBase
                 MersisNum = dto.MersisNum?.Trim(),
                 CreditLimit = dto.CreditLimit,
                 IsProspect = dto.IsProspect, // YENİ
+                Surum = dto.Surum?.Trim(), // YENİ
                 Addresses = dto.Addresses?.Select(a => new CustomerAddress
                 {
                     Address = a.Address?.Trim(),
@@ -239,6 +250,13 @@ public class CustomersController : ControllerBase
                     CommAddress = c.CommAddress?.Trim(),
                     CommunicationType = c.CommunicationType
                 }).ToList() ?? new List<CustomerCommunication>(),
+                Contacts = dto.Contacts?.Select(c => new CustomerContact
+                {
+                    Name = c.Name?.Trim(),
+                    Role = c.Role?.Trim(),
+                    Phone = c.Phone?.Trim(),
+                    Email = c.Email?.Trim()
+                }).ToList() ?? new List<CustomerContact>(),
                 IsDeleted = false
             };
 
@@ -284,7 +302,8 @@ public class CustomersController : ControllerBase
                 customer.Communications.Select(comm => new CustomerCommunicationDto(
                     comm.CommAddress,
                     comm.CommunicationType
-                )).ToList()
+                )).ToList(),
+                customer.Surum // YENİ
             );
 
             return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, customerDto);
@@ -307,6 +326,7 @@ public class CustomersController : ControllerBase
         var customerInDb = await _context.Customers
             .Include(c => c.Addresses)
             .Include(c => c.Communications)
+            .Include(c => c.Contacts)
             .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
         if (customerInDb == null)
@@ -332,13 +352,15 @@ public class CustomersController : ControllerBase
             customerInDb.CreditLimit = dto.CreditLimit;
             customerInDb.UpdatedAt = DateTime.UtcNow.AddHours(3);
             customerInDb.IsProspect = dto.IsProspect; // YENİ
+            customerInDb.Surum = dto.Surum?.Trim(); // YENİ
 
             customerInDb.Email = dto.Communications
                 .FirstOrDefault(c => c.CommunicationType == CommunicationTypeCode.EPosta)?.CommAddress ?? string.Empty;
 
-            // İletişim ve adres bilgilerini güncelle
+            // İletişim, adres ve kişi bilgilerini güncelle
             _context.CustomerAddresses.RemoveRange(customerInDb.Addresses);
             _context.CustomerCommunications.RemoveRange(customerInDb.Communications);
+            _context.CustomerContacts.RemoveRange(customerInDb.Contacts);
 
             var newAddresses = dto.Addresses.Select(a => new CustomerAddress
             {
@@ -358,8 +380,20 @@ public class CustomersController : ControllerBase
                 CommunicationType = c.CommunicationType
             }).ToList();
 
+            var newContacts = (dto.Contacts ?? new List<CustomerContactDto>())
+                .Where(c => !string.IsNullOrWhiteSpace(c.Name) || !string.IsNullOrWhiteSpace(c.Phone) || !string.IsNullOrWhiteSpace(c.Email))
+                .Select(c => new CustomerContact
+                {
+                    CustomerId = id,
+                    Name = c.Name?.Trim(),
+                    Role = c.Role?.Trim(),
+                    Phone = c.Phone?.Trim(),
+                    Email = c.Email?.Trim()
+                }).ToList();
+
             await _context.CustomerAddresses.AddRangeAsync(newAddresses);
             await _context.CustomerCommunications.AddRangeAsync(newCommunications);
+            await _context.CustomerContacts.AddRangeAsync(newContacts);
 
             // Sadece gerçek müşteriler için Nebim güncelleme
             if (!customerInDb.IsProspect && !string.IsNullOrEmpty(customerInDb.CurrAccCode))
@@ -408,8 +442,9 @@ public class CustomersController : ControllerBase
             return NotFound("Müşteri bulunamadı veya zaten silinmiş.");
         }
 
-        // KURAL: Nebim'de kayıtlı müşteriler silinemez
-        if (!string.IsNullOrEmpty(customer.CurrAccCode))
+        // KURAL: Nebim ile senkronize edilmiş müşteriler silinemez.
+        // (Excel'den kodla içe aktarılan ama henüz gönderilmemiş kayıtlar silinebilir.)
+        if (customer.IsSyncedWithNebim)
         {
             return BadRequest(new
             {
@@ -554,7 +589,7 @@ public class CustomersController : ControllerBase
             return StatusCode(500, new
             {
                 message = "Dönüştürme işlemi sırasında hata oluştu.",
-                detail = ex.Message
+                detail = ex.InnerException?.Message ?? ex.Message
             });
         }
     }

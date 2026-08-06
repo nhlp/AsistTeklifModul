@@ -760,9 +760,9 @@ public class NebimV3Service : INebimV3Service
             WholeSalePriceGroupCode = string.IsNullOrEmpty(defaults.WholeSalePriceGroupCode) ? null : defaults.WholeSalePriceGroupCode,
             CreditLimit = 0, // Kredi limitini sıfırla
             CurrencyCode = defaults.CurrencyCode,
-            CustomerTypeCode = (int)customer.CustomerType,
+            CurrAccTypeCode = (int)customer.CustomerType,
             TaxNumber = customer.TaxNumber,
-            TaxOfficeCode = "001105", // Mevcut kod
+            TaxOfficeCode = customer.TaxOffice,
             MersisNum = customer.MersisNum,
 
             PostalAddresses = customer.Addresses.Select(a => new
@@ -795,16 +795,13 @@ public class NebimV3Service : INebimV3Service
 
         payload["ModelType"] = isRetail ? 3 : 2;
 
-        if (!isRetail)
+        // CurrAccCode varsa her durumda gönderilir:
+        // - Güncelleme: mevcut kod zorunlu.
+        // - Yeni müşteri (Excel içe aktarım): kod dışarıdan geldiyse Nebim'in üretmesi beklenmez, aynı kodla açılır.
+        // Kod yoksa gönderilmez — Nebim kendi numaralama sistemine göre atar ve response'ta döner.
+        if (!string.IsNullOrEmpty(customer.CurrAccCode))
         {
-            if (isUpdate && !string.IsNullOrEmpty(customer.CurrAccCode))
-            {
-                payload["CurrAccCode"] = customer.CurrAccCode;
-            }
-            else if (!isUpdate && !string.IsNullOrEmpty(customer.CurrAccCode))
-            {
-                payload["CurrAccCode"] = customer.CurrAccCode;
-            }
+            payload["CurrAccCode"] = customer.CurrAccCode;
         }
 
         // Ortak alanlar
@@ -823,7 +820,7 @@ public class NebimV3Service : INebimV3Service
         else
         {
             payload["CurrAccDescription"] = customer.CurrAccDescription;
-            payload["CustomerTypeCode"] = (int)customer.CustomerType;
+            payload["CurrAccTypeCode"] = (int)customer.CustomerType;
             payload["TaxOfficeCode"] = customer.TaxOffice;
             payload["TaxNumber"] = customer.TaxNumber;
             payload["MersisNum"] = customer.MersisNum;
@@ -1024,11 +1021,26 @@ public class NebimV3Service : INebimV3Service
             }
         }
 
+        // {"ModelType":0,"ExceptionMessage":"..."} formatındaki hata yanıtları
+        if (jsonResponse.TryGetProperty("ExceptionMessage", out var exceptionElement))
+        {
+            var exceptionMsg = exceptionElement.GetString();
+            if (!string.IsNullOrEmpty(exceptionMsg))
+            {
+                _logger.LogError("Nebim ExceptionMessage: {Error}", exceptionMsg);
+                return new NebimApiResponse<CustomerActionResponse>
+                {
+                    Success = false,
+                    Message = exceptionMsg
+                };
+            }
+        }
+
         _logger.LogWarning("No success indicators found (CurrAccCode or StatusCode 400). Raw: {Raw}", responseContent.Substring(0, Math.Min(200, responseContent.Length)));
         return new NebimApiResponse<CustomerActionResponse>
         {
             Success = false,
-            Message = $"Beklenmeyen Nebim response formatı."
+            Message = $"Beklenmeyen Nebim response formatı: {responseContent.Substring(0, Math.Min(100, responseContent.Length))}"
         };
     }
 

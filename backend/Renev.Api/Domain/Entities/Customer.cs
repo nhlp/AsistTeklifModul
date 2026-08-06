@@ -42,11 +42,39 @@ public class Customer
     [EmailAddress]
     [MaxLength(100)]
     public string Email { get; set; } = string.Empty; // Nebim'de Communications altında, biz kolay erişim için burada da tutabiliriz.
+
+    // YENİ: Sürüm bilgisi (Excel toplu aktarımdan gelir, uygulamaya özel)
+    [MaxLength(100)]
+    public string? Surum { get; set; }
     // YENİ: Müşteri Adayı mı yoksa müşteri mi?
     public bool IsProspect { get; set; } = false;
     // YENİ: Müşteri adayı için özel kod (PC-XXXXX formatında)
     [MaxLength(20)]
     public string? ProspectCode { get; set; }
+
+    // --- MÜŞTERİ ADAYI TAKİP SÜRECİ ---
+    public LeadStatus? LeadStatus { get; set; }
+    public DateTime? AdayOnayTarihi { get; set; } // Onaylandı -> 15 günlük sayacın başlangıcı
+    public DateTime? FirsatAcilisTarihi { get; set; } // Fırsat girildi -> 120 günlük sayacın başlangıcı
+    [MaxLength(2000)]
+    public string? Not { get; set; }
+    public Guid? SorumluKullaniciId { get; set; } // Bildirimlerin gideceği kullanıcı
+    public User? SorumluKullanici { get; set; }
+    public DateTime? LeadReminderSentAt { get; set; } // Süre dolmadan hatırlatma bildiriminin en son gönderildiği an (tekrar spam olmasın diye)
+
+    // Excel toplu aktarımdan gelen, adayla ilgili serbest metin alanlar
+    [MaxLength(200)]
+    public string? Kaynak { get; set; } // Adayın kaynağı (TELEMARKETİNG, NEBİM PARTNER, kişi adı vb.)
+    [MaxLength(100)]
+    public string? OnayDurumu { get; set; } // Excel'deki onay durumu metni (ONAY / RED / ...)
+    [MaxLength(100)]
+    public string? SonDurum { get; set; } // Excel'deki son durum metni, sistemin LeadStatus akışından bağımsız, serbest metin
+
+    // Excel'deki sayaç sütunlarının birebir kopyası (sistemin kendi hesapladığı KalanGun'dan bağımsız,
+    // salt-okunur — sadece içe aktarılan Excel'de ne yazıyorsa onu göstermek için)
+    public DateTime? ExcelKalanSureTarihi { get; set; } // Excel "Kalan Süre" sütunu (tarih)
+    public int? ExcelKalanGun { get; set; } // Excel "Kalan Süre/Gün" sütunu (sayı, negatif olabilir)
+    public DateTime? ExcelFirsatGecerlilikTarihi { get; set; } // Excel "Fırsat Geçerlilik Tarihi" sütunu
 
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -64,4 +92,5 @@ public class Customer
     // --- İLİŞKİLER ---
     public ICollection<CustomerAddress> Addresses { get; set; } = new List<CustomerAddress>();
     public ICollection<CustomerCommunication> Communications { get; set; } = new List<CustomerCommunication>();
+    public ICollection<CustomerContact> Contacts { get; set; } = new List<CustomerContact>();
 }

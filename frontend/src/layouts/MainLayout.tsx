@@ -12,7 +12,7 @@ import {
     Assignment, Description, Settings, AccountCircle, Security,
     LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft,
     LocalShipping, AccountBalance, CreditCard, Assessment,
-    Inventory, Search, AttachMoney
+    Inventory, Search, AttachMoney, TrackChanges
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -31,6 +31,13 @@ const MENU_ITEMS_CONFIG = [
             { text: 'Müşteri Listesi', path: '/customers', icon: <Group />, permission: 'Permissions.Customers.View' },
             { text: 'Yeni Müşteri', path: '/customers/create', icon: <PersonAdd />, permission: 'Permissions.Customers.Create' },
             { text: 'Yeni Müşteri Adayı', path: '/customers/prospects/create', icon: <PersonAdd />, permission: 'Permissions.Customers.Create' }
+        ]
+    },
+    {
+        text: 'Müşteri Adayları', icon: <TrackChanges />, permission: 'Permissions.Customers.View',
+        subItems: [
+            { text: 'Aday Listesi', path: '/leads', icon: <TrackChanges />, permission: 'Permissions.Customers.View' },
+            { text: 'Yeni Aday', path: '/leads/create', icon: <PersonAdd />, permission: 'Permissions.Customers.PospectsCreate' }
         ]
     },
     {
@@ -59,30 +66,30 @@ const MENU_ITEMS_CONFIG = [
             { text: 'Sipariş Oluştur', path: '/orders/new', icon: <ShoppingCart />, permission: 'Permissions.Orders.Create' },
         ]
     },
-    {
-        text: 'İrsaliye', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create',
-        subItems: [
-            { text: 'Tüm İrsaliyeler', path: '/waybills/all', icon: <ListAltIcon />, permission: 'Permissions.Waybills.View' },
-            { text: 'İrsaliye Oluştur', path: '/waybills/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
-            { text: 'Toptan İrsaliye', path: '/waybills/wholesale/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
-        ]
-    },
-    {
-        text: 'Sevkiyat', icon: <LocalShipping />, permission: '', // TODO: Add specific permission if needed
-        subItems: [
-            { text: 'Yönetim Paneli', path: '/delivery/admin', icon: <Assignment />, permission: 'Permissions.Delivery.Admin' },
-            { text: 'Kurye Ekranı', path: '/courier', icon: <LocalShipping />, permission: 'Permissions.Delivery.CourierScreen' },
-        ]
-    },
-    {
-        text: 'Finans', icon: <AccountBalance />, permission: 'Permissions.Finance.EnterPayment',
-        subItems: [
-            { text: 'Finans Paneli', path: '/finance', icon: <Dashboard />, permission: 'Permissions.Finance.EnterPayment' },
-            { text: 'Ödeme Girişi', path: '/finance/payments/new', icon: <CreditCard />, permission: 'Permissions.Finance.EnterPayment' },
-            { text: 'Ödeme Listesi', path: '/finance/payments', icon: <ListAltIcon />, permission: 'Permissions.Finance.EnterPayment' },
-            { text: 'Raporlar', path: '/finance/reports', icon: <Assessment />, permission: 'Permissions.Finance.EnterPayment' } // Permission updated to match available ones for now
-        ]
-    },
+    // {
+    //     text: 'İrsaliye', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create',
+    //     subItems: [
+    //         { text: 'Tüm İrsaliyeler', path: '/waybills/all', icon: <ListAltIcon />, permission: 'Permissions.Waybills.View' },
+    //         { text: 'İrsaliye Oluştur', path: '/waybills/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
+    //         { text: 'Toptan İrsaliye', path: '/waybills/wholesale/create', icon: <LocalShipping />, permission: 'Permissions.Waybills.Create' },
+    //     ]
+    // },
+    // {
+    //     text: 'Sevkiyat', icon: <LocalShipping />, permission: '',
+    //     subItems: [
+    //         { text: 'Yönetim Paneli', path: '/delivery/admin', icon: <Assignment />, permission: 'Permissions.Delivery.Admin' },
+    //         { text: 'Kurye Ekranı', path: '/courier', icon: <LocalShipping />, permission: 'Permissions.Delivery.CourierScreen' },
+    //     ]
+    // },
+    // {
+    //     text: 'Finans', icon: <AccountBalance />, permission: 'Permissions.Finance.EnterPayment',
+    //     subItems: [
+    //         { text: 'Finans Paneli', path: '/finance', icon: <Dashboard />, permission: 'Permissions.Finance.EnterPayment' },
+    //         { text: 'Ödeme Girişi', path: '/finance/payments/new', icon: <CreditCard />, permission: 'Permissions.Finance.EnterPayment' },
+    //         { text: 'Ödeme Listesi', path: '/finance/payments', icon: <ListAltIcon />, permission: 'Permissions.Finance.EnterPayment' },
+    //         { text: 'Raporlar', path: '/finance/reports', icon: <Assessment />, permission: 'Permissions.Finance.EnterPayment' }
+    //     ]
+    // },
     {
         text: 'Ayarlar', icon: <Settings />, permission: 'Permissions.Auth.ViewRoles',
         subItems: [
@@ -262,7 +269,7 @@ export default function MainLayout({ children }: { children?: React.ReactNode })
                     )}
 
                     <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-                        Yönetim Paneli
+                        Teklif Yönetim Sistemi
                     </Typography>
 
                     {/* SAĞ ÜST İŞLEVLER */}

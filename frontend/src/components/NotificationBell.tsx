@@ -10,7 +10,9 @@ import {
     Box,
     Button,
     Divider,
-    CircularProgress
+    CircularProgress,
+    Snackbar,
+    Alert
 } from '@mui/material';
 import { Notifications as NotificationsIcon, OpenInNew as OpenInNewIcon } from '@mui/icons-material';
 import { notificationApi, NotificationDto } from '../api/notificationApi';
@@ -32,6 +34,7 @@ export default function NotificationBell() {
     const [unreadCount, setUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const connectionRef = useRef<ReturnType<typeof HubConnectionBuilder.prototype.build> | null>(null);
+    const [syncSnackbar, setSyncSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
     // Token localStorage'dan okunur (AuthContext'te saklanmıyor)
     const getToken = () => localStorage.getItem('access_token') ?? '';
 
@@ -108,6 +111,14 @@ export default function NotificationBell() {
             .build();
 
         connectionRef.current = newConnection;
+
+        newConnection.on('CustomerSyncFailed', (_customerId: string, errorMsg: string) => {
+            setSyncSnackbar({ open: true, message: `Nebim aktarım hatası: ${errorMsg}`, severity: 'error' });
+        });
+
+        newConnection.on('CustomerSynced', (_customerId: string, currAccCode: string) => {
+            setSyncSnackbar({ open: true, message: `Müşteri Nebim'e aktarıldı (Kod: ${currAccCode})`, severity: 'success' });
+        });
 
         newConnection.on('ReceiveNotification', (notification: NotificationDto) => {
             console.log('[SignalR] Yeni bildirim:', notification);
@@ -295,6 +306,21 @@ export default function NotificationBell() {
                     )}
                 </List>
             </Popover>
+
+            <Snackbar
+                open={syncSnackbar.open}
+                autoHideDuration={8000}
+                onClose={() => setSyncSnackbar(prev => ({ ...prev, open: false }))}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            >
+                <Alert
+                    severity={syncSnackbar.severity}
+                    onClose={() => setSyncSnackbar(prev => ({ ...prev, open: false }))}
+                    sx={{ maxWidth: 480 }}
+                >
+                    {syncSnackbar.message}
+                </Alert>
+            </Snackbar>
         </React.Fragment>
     );
 }

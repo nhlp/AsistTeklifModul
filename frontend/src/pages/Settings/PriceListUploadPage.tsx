@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-    Box, Typography, Paper, Button, CircularProgress,
-    Alert, Table, TableBody, TableCell, TableContainer,
-    TableHead, TableRow, Card, CardContent, Grid,
-    IconButton, List, ListItem, ListItemIcon, ListItemText, Divider
+    Box, Typography, Button, CircularProgress,
+    Alert, Card, CardContent, Grid,
+    IconButton, List, ListItem, ListItemIcon, ListItemText, Divider,
+    Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions
 } from '@mui/material';
 import {
     CloudUpload as CloudUploadIcon,
@@ -26,6 +26,8 @@ const PriceListUploadPage: React.FC = () => {
     const [uploading, setUploading] = useState(false);
     const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
     const [versions, setVersions] = useState<PriceListVersion[]>([]);
+    const [deleteTarget, setDeleteTarget] = useState<PriceListVersion | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     useEffect(() => {
         fetchVersions();
@@ -76,7 +78,37 @@ const PriceListUploadPage: React.FC = () => {
         }
     };
 
+    const handleDeleteConfirm = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
+        try {
+            await apiClient.delete(`/api/pricelist/versions/${deleteTarget.id}`);
+            setMessage({ type: 'success', text: `'${deleteTarget.name}' başarıyla silindi.` });
+            fetchVersions();
+        } catch (err: any) {
+            setMessage({ type: 'error', text: err.response?.data || 'Silme işlemi başarısız.' });
+        } finally {
+            setDeleting(false);
+            setDeleteTarget(null);
+        }
+    };
+
+    const handleDeleteAll = async () => {
+        setDeleting(true);
+        try {
+            await Promise.all(versions.map(v => apiClient.delete(`/api/pricelist/versions/${v.id}`)));
+            setMessage({ type: 'success', text: 'Tüm fiyat listeleri silindi.' });
+            fetchVersions();
+        } catch (err: any) {
+            setMessage({ type: 'error', text: 'Bazı listeler silinemedi.' });
+        } finally {
+            setDeleting(false);
+            setDeleteTarget(null);
+        }
+    };
+
     return (
+        <>
         <Box sx={{ p: 4, maxWidth: 1200, margin: '0 auto' }}>
             <Typography variant="h4" fontWeight="bold" gutterBottom sx={{ mb: 4, color: 'primary.main' }}>
                 Fiyat Listesi Yönetimi
@@ -195,9 +227,19 @@ const PriceListUploadPage: React.FC = () => {
                         <CardContent>
                             <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
                                 <HistoryIcon sx={{ mr: 1, color: 'primary.main' }} />
-                                <Typography variant="h6" fontWeight="600">
+                                <Typography variant="h6" fontWeight="600" sx={{ flexGrow: 1 }}>
                                     Yüklü Listeler
                                 </Typography>
+                                {versions.length > 1 && (
+                                    <Button
+                                        size="small"
+                                        color="error"
+                                        startIcon={<DeleteIcon />}
+                                        onClick={() => setDeleteTarget({ id: 'all', name: 'Tümü', createdAt: '' })}
+                                    >
+                                        Tümünü Sil
+                                    </Button>
+                                )}
                             </Box>
 
                             {loading ? (
@@ -214,6 +256,16 @@ const PriceListUploadPage: React.FC = () => {
                                                     borderRadius: 2,
                                                     '&:hover': { bgcolor: 'rgba(0,0,0,0.02)' }
                                                 }}
+                                                secondaryAction={
+                                                    <IconButton
+                                                        edge="end"
+                                                        color="error"
+                                                        size="small"
+                                                        onClick={() => setDeleteTarget(v)}
+                                                    >
+                                                        <DeleteIcon fontSize="small" />
+                                                    </IconButton>
+                                                }
                                             >
                                                 <ListItemIcon>
                                                     <CheckCircleIcon color="success" />
@@ -241,6 +293,34 @@ const PriceListUploadPage: React.FC = () => {
                 </Grid>
             </Grid>
         </Box>
+
+            <Dialog open={!!deleteTarget} onClose={() => !deleting && setDeleteTarget(null)}>
+                <DialogTitle>
+                    {deleteTarget?.id === 'all' ? 'Tüm Listeleri Sil' : 'Fiyat Listesini Sil'}
+                </DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        {deleteTarget?.id === 'all'
+                            ? `Tüm ${versions.length} fiyat listesi kalıcı olarak silinecek. Bu işlem geri alınamaz.`
+                            : `"${deleteTarget?.name}" listesi kalıcı olarak silinecek. Bu işlem geri alınamaz.`}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>
+                        İptal
+                    </Button>
+                    <Button
+                        color="error"
+                        variant="contained"
+                        onClick={deleteTarget?.id === 'all' ? handleDeleteAll : handleDeleteConfirm}
+                        disabled={deleting}
+                        startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : <DeleteIcon />}
+                    >
+                        {deleting ? 'Siliniyor...' : 'Sil'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        </>
     );
 };
 

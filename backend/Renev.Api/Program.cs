@@ -86,7 +86,6 @@ try
     builder.Services.AddHttpContextAccessor();
     // PDF
     builder.Services.AddScoped<IPdfService, PdfService>();
-    builder.Services.AddScoped<IEmailService, EmailService>();
 
     // Swagger + Bearer güvenliği
     builder.Services.AddSwaggerGen(options =>
@@ -204,6 +203,7 @@ try
     builder.Services.Configure<OutboxProcessingSettings>(builder.Configuration.GetSection(OutboxProcessingSettings.SectionName));
     builder.Services.AddSingleton<IValidateOptions<NebimV3Settings>, NebimSettingsValidator>();
     builder.Services.AddHostedService<ProcessOutboxMessagesService>();
+    builder.Services.AddHostedService<LeadExpiryService>();
     // builder.Services.AddHostedService<NebimStockSyncService>();
     // builder.Services.AddHostedService<NebimBalanceSyncService>();
 

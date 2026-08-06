@@ -10,6 +10,7 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import ContactMailIcon from '@mui/icons-material/ContactMail';
+import PeopleIcon from '@mui/icons-material/People';
 import SaveIcon from '@mui/icons-material/Save';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import api from '../../api/apiClient';
@@ -21,12 +22,11 @@ interface CustomerFormPageProps {
 }
 
 const CustomerType = {
-    ToptanMusteri: 0,
-    Bayi: 1,
-    KonsinyeBayi: 2,
-    YurtDisiMusteri: 3,
-    YurtDisiBayi: 4,
-    PerakendeMusteri: 100,
+    Tedarikci: 1,
+    MusteriAdayi: 2,
+    ToptanMusteri: 3,
+    PerakendeMusteri: 4,
+    Magaza: 5,
 } as const;
 
 const CommunicationType = {
@@ -38,12 +38,11 @@ const AddressType = {
 } as const;
 
 const CustomerTypeLabels = {
-    [CustomerType.ToptanMusteri]: 'Toptan Müşteri (Firma)',
-    [CustomerType.Bayi]: 'Bayi',
-    [CustomerType.KonsinyeBayi]: 'Konsinye Bayi',
-    [CustomerType.YurtDisiMusteri]: 'Yurt Dışı Müşteri',
-    [CustomerType.YurtDisiBayi]: 'Yurt Dışı Bayi',
+    [CustomerType.Tedarikci]: 'Tedarikçi',
+    [CustomerType.MusteriAdayi]: 'Müşteri Adayı',
+    [CustomerType.ToptanMusteri]: 'Toptan Müşteri',
     [CustomerType.PerakendeMusteri]: 'Perakende Müşteri',
+    [CustomerType.Magaza]: 'Mağaza',
 } as const;
 
 const AddressTypeLabels = {
@@ -67,6 +66,13 @@ interface FormCommunication {
     communicationType: number;
 }
 
+interface FormContact {
+    name: string;
+    role: string;
+    phone: string;
+    email: string;
+}
+
 interface FormAddress {
     address: string;
     addressTypeCode: string;
@@ -86,8 +92,10 @@ interface CustomerFormData {
     taxNumber: string;
     mersisNum: string;
     creditLimit: number;
+    surum: string;
     communications: FormCommunication[];
     addresses: FormAddress[];
+    contacts: FormContact[];
     isProspect: boolean;
 }
 
@@ -102,7 +110,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
 
     const initialForm: CustomerFormData = {
         currAccDescription: '',
-        customerType: CustomerType.ToptanMusteri,
+        customerType: CustomerType.ToptanMusteri, // varsayılan: Toptan Müşteri (3)
         firstName: '',
         lastName: '',
         identityNum: '',
@@ -110,8 +118,13 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
         taxNumber: '',
         mersisNum: '',
         creditLimit: 0,
-        communications: [{ commAddress: '', communicationType: CommunicationType.EPosta }],
+        surum: '',
+        communications: [
+            { commAddress: '', communicationType: CommunicationType.OzelMobilTelefonu },
+            { commAddress: '', communicationType: CommunicationType.EPosta },
+        ],
         addresses: [{ address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '' }],
+        contacts: [],
         isProspect: isProspectCreateMode,
     };
 
@@ -153,12 +166,19 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                     taxNumber: customer.taxNumber || '',
                     mersisNum: customer.mersisNum || '',
                     creditLimit: customer.creditLimit || 0,
+                    surum: customer.surum || '',
                     isProspect: customer.isProspect || false,
                     communications: customer.communications?.length > 0 ? customer.communications.map((c: any) => ({
                         ...c,
                         communicationType: (typeof c.communicationType === 'string' ? CommunicationType[c.communicationType as keyof typeof CommunicationType] : c.communicationType) ?? CommunicationType.EPosta
                     })) : [{ commAddress: '', communicationType: CommunicationType.EPosta }],
                     addresses: customer.addresses?.length > 0 ? customer.addresses : [{ address: '', addressTypeCode: AddressType.IsAdresi, cityCode: '' }],
+                    contacts: customer.contacts?.map((c: any) => ({
+                        name: c.name || '',
+                        role: c.role || '',
+                        phone: c.phone || '',
+                        email: c.email || '',
+                    })) || [],
                 });
             } catch (err: any) {
                 setError('Müşteri bilgileri yüklenemedi.');
@@ -197,6 +217,19 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
         if (formData.communications.length > 1) {
             setFormData(prev => ({ ...prev, communications: prev.communications.filter((_, i) => i !== index) }));
         }
+    };
+
+    // --- İletişim Kişisi Fonksiyonları ---
+    const handleContactChange = (index: number, field: keyof FormContact, value: string) => {
+        const updated = [...formData.contacts];
+        updated[index] = { ...updated[index], [field]: value };
+        setFormData(prev => ({ ...prev, contacts: updated }));
+    };
+    const handleAddContact = () => {
+        setFormData(prev => ({ ...prev, contacts: [...prev.contacts, { name: '', role: '', phone: '', email: '' }] }));
+    };
+    const handleRemoveContact = (index: number) => {
+        setFormData(prev => ({ ...prev, contacts: prev.contacts.filter((_, i) => i !== index) }));
     };
 
     // --- Adres Fonksiyonları ---
@@ -244,6 +277,7 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                 ...formData,
                 addresses: formData.addresses.filter(addr => addr.address.trim()).map(addr => ({ ...addr, address: addr.address.trim() })),
                 communications: formData.communications.filter(comm => comm.commAddress.trim()).map(comm => ({ ...comm, commAddress: comm.commAddress.trim() })),
+                contacts: formData.contacts.filter(c => c.name.trim() || c.phone.trim() || c.email.trim()),
             };
 
             // Perakende Müşteri için Unvan oluştur (Backend de yapıyor ama garanti olsun)
@@ -312,7 +346,6 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                             onChange={handleSelectChange}
                                         >
                                             {Object.entries(CustomerTypeLabels)
-                                                .filter(([value]) => Number(value) !== CustomerType.PerakendeMusteri) // YORUMA ALINDI: .filter(([value]) => true)
                                                 .map(([value, label]) => (
                                                     <MenuItem key={value} value={Number(value)}>{label}</MenuItem>
                                                 ))}
@@ -351,6 +384,16 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                             multiline maxRows={2}
                                         />
                                     )}
+
+                                    <TextField
+                                        name="surum"
+                                        label="Sürüm"
+                                        value={formData.surum}
+                                        onChange={handleInputChange}
+                                        fullWidth
+                                        inputProps={{ maxLength: 100 }}
+                                    />
+
 
                                     {!isProspect && (
                                         <>
@@ -442,6 +485,80 @@ export default function CustomerFormPage({ isProspectCreateMode = false }: Custo
                                                             <RemoveCircleOutlineIcon />
                                                         </IconButton>
                                                     )}
+                                                </Grid>
+                                            </Grid>
+                                        </Box>
+                                    ))}
+                                </CardContent>
+                            </Card>
+
+                            {/* İletişim Kişileri Kartı */}
+                            <Card elevation={2} sx={{ borderRadius: 3 }}>
+                                <CardContent>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                                        <Stack direction="row" alignItems="center" spacing={1}>
+                                            <PeopleIcon color="primary" />
+                                            <Typography variant="h6">İletişim Kişileri</Typography>
+                                        </Stack>
+                                        <Button startIcon={<AddCircleOutlineIcon />} onClick={handleAddContact} size="small">
+                                            Kişi Ekle
+                                        </Button>
+                                    </Box>
+
+                                    {formData.contacts.length === 0 && (
+                                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 2 }}>
+                                            Henüz iletişim kişisi eklenmedi.
+                                        </Typography>
+                                    )}
+
+                                    {formData.contacts.map((contact, index) => (
+                                        <Box key={index} sx={{ mb: 2, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                                            <Grid container spacing={2}>
+                                                <Grid item xs={12} sm={6}>
+                                                    <TextField
+                                                        label="Ad Soyad"
+                                                        value={contact.name}
+                                                        onChange={(e) => handleContactChange(index, 'name', e.target.value)}
+                                                        fullWidth size="small"
+                                                        placeholder="Ahmet Yılmaz"
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={12} sm={6}>
+                                                    <TextField
+                                                        label="Görevi / Ünvanı"
+                                                        value={contact.role}
+                                                        onChange={(e) => handleContactChange(index, 'role', e.target.value)}
+                                                        fullWidth size="small"
+                                                        placeholder="Satın Alma Müdürü"
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={12} sm={6}>
+                                                    <TextField
+                                                        label="Telefon"
+                                                        value={contact.phone}
+                                                        onChange={(e) => handleContactChange(index, 'phone', e.target.value)}
+                                                        fullWidth size="small"
+                                                        placeholder="555 123 45 67"
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={12} sm={6}>
+                                                    <TextField
+                                                        label="E-Posta"
+                                                        value={contact.email}
+                                                        onChange={(e) => handleContactChange(index, 'email', e.target.value)}
+                                                        fullWidth size="small"
+                                                        placeholder="ahmet@firma.com"
+                                                        type="email"
+                                                    />
+                                                </Grid>
+                                                <Grid item xs={12} sx={{ textAlign: 'right' }}>
+                                                    <Button
+                                                        startIcon={<RemoveCircleOutlineIcon />}
+                                                        onClick={() => handleRemoveContact(index)}
+                                                        color="error" size="small"
+                                                    >
+                                                        Kişiyi Sil
+                                                    </Button>
                                                 </Grid>
                                             </Grid>
                                         </Box>

@@ -174,6 +174,9 @@ namespace Renev.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("AdayOnayTarihi")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("Balance")
                         .HasColumnType("decimal(18,2)");
 
@@ -205,6 +208,18 @@ namespace Renev.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime?>("ExcelFirsatGecerlilikTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ExcelKalanGun")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ExcelKalanSureTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FirsatAcilisTarihi")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("FirstName")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
@@ -225,6 +240,10 @@ namespace Renev.Api.Migrations
                     b.Property<bool>("IsSyncedWithNebim")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Kaynak")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("LastName")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
@@ -235,13 +254,38 @@ namespace Renev.Api.Migrations
                     b.Property<string>("LastNebimSyncError")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("LeadReminderSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LeadStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("MersisNum")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Not")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("OnayDurumu")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("ProspectCode")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SonDurum")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("SorumluKullaniciId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Surum")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(20)
@@ -261,6 +305,10 @@ namespace Renev.Api.Migrations
                         .HasFilter("[CurrAccCode] IS NOT NULL");
 
                     b.HasIndex("Email");
+
+                    b.HasIndex("LeadStatus");
+
+                    b.HasIndex("SorumluKullaniciId");
 
                     b.HasIndex("TaxNumber")
                         .HasFilter("[TaxNumber] IS NOT NULL");
@@ -347,6 +395,38 @@ namespace Renev.Api.Migrations
                     b.HasIndex("CustomerId", "CommunicationType");
 
                     b.ToTable("CustomerCommunications", (string)null);
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.CustomerContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("CustomerContacts");
                 });
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.CustomerContract", b =>
@@ -1764,6 +1844,9 @@ namespace Renev.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("CampaignDiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<Guid?>("ContractId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1839,9 +1922,6 @@ namespace Renev.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
-
-                    b.Property<decimal>("CampaignDiscountAmount")
-                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("MonthlyMaintenanceFee")
                         .HasColumnType("decimal(18,2)");
@@ -2515,6 +2595,16 @@ namespace Renev.Api.Migrations
                     b.Navigation("Bank");
                 });
 
+            modelBuilder.Entity("Renev.Api.Domain.Entities.Customer", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.User", "SorumluKullanici")
+                        .WithMany()
+                        .HasForeignKey("SorumluKullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("SorumluKullanici");
+                });
+
             modelBuilder.Entity("Renev.Api.Domain.Entities.CustomerAddress", b =>
                 {
                     b.HasOne("Renev.Api.Domain.Entities.Customer", "Customer")
@@ -2530,6 +2620,17 @@ namespace Renev.Api.Migrations
                 {
                     b.HasOne("Renev.Api.Domain.Entities.Customer", "Customer")
                         .WithMany("Communications")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("Renev.Api.Domain.Entities.CustomerContact", b =>
+                {
+                    b.HasOne("Renev.Api.Domain.Entities.Customer", "Customer")
+                        .WithMany("Contacts")
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2830,6 +2931,8 @@ namespace Renev.Api.Migrations
                     b.Navigation("Addresses");
 
                     b.Navigation("Communications");
+
+                    b.Navigation("Contacts");
                 });
 
             modelBuilder.Entity("Renev.Api.Domain.Entities.CustomerContract", b =>

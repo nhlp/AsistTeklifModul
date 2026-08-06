@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Renev.Api.Dtos; 
-using Renev.Api.Services;
+using Microsoft.EntityFrameworkCore;
+using Renev.Api.Dtos;
+using Renev.Api.Infrastructure.Persistence;
 
 namespace Renev.Api.Controllers;
 
@@ -10,11 +11,11 @@ namespace Renev.Api.Controllers;
 [Route("api/[controller]")]
 public class TaxOfficesController : ControllerBase
 {
-    private readonly INebimV3Service _nebimService;
+    private readonly RenevDbContext _db;
 
-    public TaxOfficesController(INebimV3Service nebimService)
+    public TaxOfficesController(RenevDbContext db)
     {
-        _nebimService = nebimService;
+        _db = db;
     }
 
     [HttpGet]
@@ -25,7 +26,12 @@ public class TaxOfficesController : ControllerBase
             return Ok(Enumerable.Empty<TaxOfficeDto>());
         }
 
-        var taxOffices = await _nebimService.SearchTaxOfficesAsync(searchTerm);
+        var taxOffices = await _db.TaxOffices
+            .Where(t => t.TaxOfficeDescription.Contains(searchTerm) || t.TaxOfficeCode.Contains(searchTerm))
+            .OrderBy(t => t.TaxOfficeDescription)
+            .Take(50)
+            .Select(t => new TaxOfficeDto(t.TaxOfficeCode, t.TaxOfficeDescription))
+            .ToListAsync();
 
         return Ok(taxOffices);
     }

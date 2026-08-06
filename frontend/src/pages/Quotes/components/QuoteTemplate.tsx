@@ -1,27 +1,30 @@
 import React from 'react';
-import { Box, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Divider } from '@mui/material';
+import { Box, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Divider } from '@mui/material';
+
+interface ExtraDiscount {
+    name: string;
+    type: 'percent' | 'amount';
+    value: number;
+}
 
 interface QuoteTemplateProps {
     customer: any;
     items: any[];
     totals: {
         listTotal: number;
-        discountAmount: number;
-        netTotal: number;
+        extraDiscountResults: Array<{ amount: number; afterTotal: number }>;
         finalTotal: number;
     };
-    specialDiscount: number;
-    discountRate: number;
     versionName: string;
+    extraDiscounts: ExtraDiscount[];
 }
 
 const QuoteTemplate: React.FC<QuoteTemplateProps> = ({
     customer,
     items,
     totals,
-    specialDiscount,
-    discountRate,
-    versionName
+    versionName,
+    extraDiscounts,
 }) => {
     const today = new Date().toLocaleDateString('tr-TR');
 
@@ -42,12 +45,12 @@ const QuoteTemplate: React.FC<QuoteTemplateProps> = ({
             <Box sx={{ mb: 4 }}>
                 <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>{customer?.currAccDescription || 'Sayın Yetkili'}</Typography>
                 <Typography variant="subtitle1" fontWeight="bold" gutterBottom>Nebim V3 Lisans, Uyarlama, Bakım ve Destek Teklifi</Typography>
-                
+
                 <Typography variant="body2" sx={{ mt: 2, textAlign: 'justify', lineHeight: 1.6 }}>
                     Sayın Yetkili,
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 1, textAlign: 'justify', lineHeight: 1.6 }}>
-                    Sizinle gerçekleştirdiğimiz görüşmeler neticesinde <strong>{customer?.currAccDescription}</strong> “Nebim V3”
+                    Sizinle gerçekleştirdiğimiz görüşmeler neticesinde <strong>{customer?.currAccDescription}</strong> "Nebim V3"
                     çözümünü sunma fırsatının tanınmış olmasından dolayı büyük bir memnuniyet duymaktayız.
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 1, textAlign: 'justify', lineHeight: 1.6 }}>
@@ -57,7 +60,7 @@ const QuoteTemplate: React.FC<QuoteTemplateProps> = ({
                     geçmenizi rica ederiz.
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 1, textAlign: 'justify', lineHeight: 1.6 }}>
-                    Nebim Çözüm Ortağı Asist Yazılım’ a göstermiş olduğunuz güvene teşekkür ederiz.
+                    Nebim Çözüm Ortağı Asist Yazılım' a göstermiş olduğunuz güvene teşekkür ederiz.
                 </Typography>
 
                 <Box sx={{ mt: 3 }}>
@@ -81,8 +84,8 @@ const QuoteTemplate: React.FC<QuoteTemplateProps> = ({
             {/* 1. Lisans ve Uyarlama Section */}
             <Typography variant="subtitle1" fontWeight="bold" sx={{ mb: 1 }}>1. Lisans ve Uyarlama Projesi</Typography>
             <Typography variant="body2" sx={{ mb: 2, fontSize: '0.8rem', fontStyle: 'italic' }}>
-                Aşağıda, Nebim Asist Yazılım’ın {customer?.currAccDescription} için önerdiği yazılım lisansının kapsamı, bu
-                kapsamdaki lisansların kullanım hakkının ve ilgili uyarlama projesi hizmetlerinin, Nebim ’in “{versionName}” fiyat listesine göre bedelleri ve Nebim ‘in {customer?.currAccDescription} ‘ye özel
+                Aşağıda, Nebim Asist Yazılım'ın {customer?.currAccDescription} için önerdiği yazılım lisansının kapsamı, bu
+                kapsamdaki lisansların kullanım hakkının ve ilgili uyarlama projesi hizmetlerinin, Nebim 'in "{versionName}" fiyat listesine göre bedelleri ve Nebim 'in {customer?.currAccDescription} 'ye özel
                 olarak bu teklifte sunduğu indirim uygulanmış bedelleri belirtilmiştir.
             </Typography>
 
@@ -108,23 +111,34 @@ const QuoteTemplate: React.FC<QuoteTemplateProps> = ({
                                 <TableCell align="right" sx={{ border: '1px solid #ddd', py: 0.5 }}>{item.total.toLocaleString('tr-TR')} TL</TableCell>
                             </TableRow>
                         ))}
-                        {/* Totals Rows */}
+
+                        {/* Liste Toplamı */}
                         <TableRow>
                             <TableCell colSpan={3} align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd' }}>Liste fiyatına göre toplam bedel:</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd' }}>{totals.listTotal.toLocaleString('tr-TR')} TL</TableCell>
                         </TableRow>
-                        <TableRow>
-                            <TableCell colSpan={3} align="right" sx={{ border: '1px solid #ddd' }}>İlk alım kampanya indirimi ({discountRate}%):</TableCell>
-                            <TableCell align="right" sx={{ border: '1px solid #ddd', color: 'error.main' }}>-{totals.discountAmount.toLocaleString('tr-TR')} TL</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell colSpan={3} align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd' }}>İndirimli teklif bedeli:</TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd' }}>{totals.netTotal.toLocaleString('tr-TR')} TL</TableCell>
-                        </TableRow>
+
+                        {/* Dinamik indirim satırları */}
+                        {extraDiscounts.map((discount, index) => {
+                            const result = totals.extraDiscountResults[index];
+                            if (!result || result.amount <= 0) return null;
+                            return (
+                                <TableRow key={index}>
+                                    <TableCell colSpan={3} align="right" sx={{ border: '1px solid #ddd' }}>
+                                        {discount.name}{discount.type === 'percent' ? ` (%${discount.value})` : ''}:
+                                    </TableCell>
+                                    <TableCell align="right" sx={{ border: '1px solid #ddd', color: 'error.main' }}>
+                                        -{result.amount.toLocaleString('tr-TR')} TL
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+
+                        {/* Özel İndirimli Teklif Bedeli */}
                         <TableRow sx={{ bgcolor: 'primary.light', color: 'white' }}>
                             <TableCell colSpan={3} align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd', color: 'inherit' }}>Özel İndirimli Teklif Bedeli:</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold', border: '1px solid #ddd', fontSize: '1.1rem', color: 'inherit' }}>
-                                {(specialDiscount > 0 ? specialDiscount : totals.netTotal).toLocaleString('tr-TR')} TL
+                                {totals.finalTotal.toLocaleString('tr-TR')} TL
                             </TableCell>
                         </TableRow>
                     </TableBody>

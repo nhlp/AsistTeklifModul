@@ -22,6 +22,7 @@ public class RenevDbContext : DbContext
     public DbSet<Customer> Customers { get; set; }
     public DbSet<CustomerAddress> CustomerAddresses { get; set; }
     public DbSet<CustomerCommunication> CustomerCommunications { get; set; }
+    public DbSet<CustomerContact> CustomerContacts { get; set; }
     public DbSet<OutboxMessage> OutboxMessages { get; set; }
     public DbSet<TaxOffice> TaxOffices { get; set; }
     public DbSet<Product> Products { get; set; }
@@ -158,6 +159,13 @@ public class RenevDbContext : DbContext
                   .WithOne(c => c.Customer)
                   .HasForeignKey(c => c.CustomerId)
                   .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.LeadStatus);
+
+            entity.HasOne(e => e.SorumluKullanici)
+                  .WithMany()
+                  .HasForeignKey(e => e.SorumluKullaniciId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CustomerAddress>(entity =>

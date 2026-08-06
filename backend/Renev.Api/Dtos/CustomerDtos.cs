@@ -4,6 +4,14 @@ using Renev.Api.Domain.Enums;
 
 namespace Renev.Api.Dtos;
 
+// İletişim Kişisi DTO
+public record CustomerContactDto(
+    string? Name,
+    string? Role,
+    string? Phone,
+    string? Email
+);
+
 // Adres ve İletişim DTOs
 public record CustomerAddressDto(
     string Address,
@@ -40,7 +48,9 @@ public record CustomerDetailDto(
     bool IsSyncedWithNebim, // YENİ - SignalR için
     string? LastNebimSyncError, // YENİ - Hata gösterimi için
     List<CustomerCommunicationDto> Communications,
-    List<CustomerAddressDto> Addresses
+    List<CustomerAddressDto> Addresses,
+    List<CustomerContactDto> Contacts,
+    string? Surum = null // YENİ
 );
 
 // Müşteri Listesi DTO - Prospect bilgisi eklendi
@@ -57,7 +67,9 @@ public record CustomerDto(
     DateTime CreatedAt, // YENİ
     bool IsSyncedWithNebim, // YENİ - SignalR için
     string? LastNebimSyncError, // YENİ - Hata gösterimi için
-    List<CustomerCommunicationDto> Communications
+    List<CustomerCommunicationDto> Communications,
+    string? Surum = null, // YENİ
+    LeadStatus? LeadStatus = null // YENİ - aday takip sürecinden dönüşen kayıtları ayırt etmek için
 );
 
 // Müşteri/Müşteri Adayı Oluşturma DTO
@@ -73,7 +85,9 @@ public record CreateCustomerDto(
     decimal CreditLimit,
     bool IsProspect, // YENİ - Frontend'den gelecek
     List<CustomerAddressDto> Addresses,
-    List<CustomerCommunicationDto> Communications
+    List<CustomerCommunicationDto> Communications,
+    List<CustomerContactDto>? Contacts,
+    string? Surum = null // YENİ
 );
 
 // Müşteri/Müşteri Adayı Güncelleme DTO
@@ -91,7 +105,9 @@ public record UpdateCustomerDto(
     bool IsProspect, // YENİ
     List<CustomerAddressDto> Addresses,
     List<CustomerCommunicationDto> Communications,
-    bool IsActive
+    bool IsActive,
+    List<CustomerContactDto>? Contacts,
+    string? Surum = null // YENİ
 );
 
 // YENİ: Müşteri Adayını Müşteriye Dönüştürme DTO

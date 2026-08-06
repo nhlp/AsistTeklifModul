@@ -9,6 +9,8 @@ import DashboardPage from './pages/DashboardPage';
 import CustomerListPage from './pages/Customers/CustomerListPage';
 import ProspectCreatePage from './pages/Customers/ProspectCreatePage';
 import CustomerFormPage from './pages/Customers/CustomerFormPage';
+import LeadListPage from './pages/Customers/LeadListPage';
+import LeadFormPage from './pages/Customers/LeadFormPage';
 import ProductSearchPage from './pages/Products/ProductSearchPage';
 import AuditLogsPage from './pages/AuditLogsPage';
 import OrderCreatePage from './pages/Orders/OrderCreatePage';
@@ -353,6 +355,48 @@ export default function App() {
             }
           />
           <Route
+            path="/leads"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Customers.View">
+                  <MainLayout>
+                    <TitleWrapper title="Müşteri Adayları">
+                      <LeadListPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/leads/create"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Customers.PospectsCreate">
+                  <MainLayout>
+                    <TitleWrapper title="Yeni Müşteri Adayı">
+                      <LeadFormPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/leads/edit/:id"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.Customers.Edit">
+                  <MainLayout>
+                    <TitleWrapper title="Müşteri Adayını Düzenle">
+                      <LeadFormPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/customers/profiles"
             element={
               <ProtectedRoute>
@@ -460,7 +504,7 @@ export default function App() {
               <ProtectedRoute>
                 <MainLayout>
                   <TitleWrapper title="Teklif Düzenle">
-                    <QuoteCreatePage />
+                    <NewQuoteCreatePage />
                   </TitleWrapper>
                 </MainLayout>
               </ProtectedRoute>

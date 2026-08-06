@@ -329,6 +329,30 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                         </Typography>
                                         <Divider sx={{ my: 1 }} />
                                         <List dense disablePadding>
+                                            {quote.description && (
+                                                <ListItem sx={{ px: 0 }}>
+                                                    <ListItemText
+                                                        primary={<Typography variant="body2" color="text.secondary">Fiyat Listesi</Typography>}
+                                                        secondary={<Typography variant="body1" fontWeight="600" color="text.primary">{quote.description}</Typography>}
+                                                    />
+                                                </ListItem>
+                                            )}
+                                            {quote.softwareVersionCode && (
+                                                <ListItem sx={{ px: 0 }}>
+                                                    <ListItemText
+                                                        primary={<Typography variant="body2" color="text.secondary">Yazılım Sürümü</Typography>}
+                                                        secondary={
+                                                            <Typography variant="body1" fontWeight="600" color="text.primary">
+                                                                {quote.softwareVersionCode === 'Baslangic' ? 'Başlangıç Sürümü' :
+                                                                 quote.softwareVersionCode === 'Standart' ? 'Standart Sürüm' :
+                                                                 quote.softwareVersionCode === 'Ileri' ? 'İleri Sürüm' :
+                                                                 quote.softwareVersionCode === 'Kurumsal' ? 'Kurumsal Sürüm' :
+                                                                 quote.softwareVersionCode}
+                                                            </Typography>
+                                                        }
+                                                    />
+                                                </ListItem>
+                                            )}
                                             <ListItem sx={{ px: 0 }}>
                                                 <ListItemText
                                                     primary={<Typography variant="body2" color="text.secondary">Teklif Tarihi</Typography>}
@@ -476,83 +500,67 @@ const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                                             />
                                         </Box>
 
-                                        <TableContainer sx={{ maxHeight: '250px', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                                        <TableContainer sx={{ maxHeight: '300px', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                                             <Table stickyHeader size="small">
                                                 <TableHead>
                                                     <TableRow>
-                                                        {/* ✨ Dark Mode Uyumlu Tablo Başlıkları */}
-                                                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>#</TableCell>
-                                                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Ürün Grubu</TableCell>
-                                                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Model</TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Miktar</TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Birim </TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Net </TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>İsk %</TableCell>
+                                                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Ürün Adı</TableCell>
+                                                        <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Birim Fiyat</TableCell>
+                                                        <TableCell align="center" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary', width: 70 }}>Adet</TableCell>
                                                         <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: 'action.hover', color: 'text.primary' }}>Toplam</TableCell>
                                                     </TableRow>
                                                 </TableHead>
                                                 <TableBody>
-                                                    {quote.quoteLines
-                                                        .slice()
-                                                        .sort((a, b) => a.lineNumber - b.lineNumber)
-                                                        .map((line) => (
-                                                            <TableRow
-                                                                key={line.id}
-                                                                sx={{
-                                                                    // ✨ Dark Mode Uyumlu Satır Renkleri
-                                                                    '&:nth-of-type(odd)': { bgcolor: 'background.default' },
-                                                                    '&:hover': { bgcolor: 'action.hover' }
-                                                                }}
-                                                            >
-                                                                <TableCell>
-                                                                    <Chip label={line.lineNumber} size="small" color="default" />
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Typography variant="body2" fontWeight="600" color="text.primary">
-                                                                        {line.productGroupDescription || '-'}
-                                                                    </Typography>
-                                                                    <Typography variant="caption" color="text.secondary">
-                                                                        ({line.productGroupCode})
-                                                                    </Typography>
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Typography variant="body2" fontWeight="600" color="text.primary">
-                                                                        {line.modelDescription || '-'}
-                                                                    </Typography>
-                                                                    <Typography variant="caption" color="text.secondary">
-                                                                        ({line.modelCode})
-                                                                    </Typography>
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    <Typography variant="body2" fontWeight="bold" color="text.primary">
-                                                                        {line.qty}
-                                                                    </Typography>
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    <Typography variant="body2" color="text.primary">
-                                                                        {formatPrice(line.unitPrice)}
-                                                                    </Typography>
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    <Typography variant="body2" color="text.primary">
-                                                                        {formatPrice(line.netPrice)}
-                                                                    </Typography>
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    <Chip
-                                                                        label={`${line.discountRate}%`}
-                                                                        size="small"
-                                                                        color={line.discountRate > 0 ? 'error' : 'default'}
-                                                                        variant="outlined"
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    <Typography variant="body2" fontWeight="bold" color="success.main">
-                                                                        {formatPrice(line.totalAmount)} {line.currencyCode}
-                                                                    </Typography>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        ))}
+                                                    {(() => {
+                                                        const sorted = quote.quoteLines
+                                                            .slice()
+                                                            .sort((a, b) => a.lineNumber - b.lineNumber);
+                                                        const groups: Record<string, typeof sorted> = {};
+                                                        sorted.forEach(line => {
+                                                            const cat = line.productGroupDescription || 'Diğer';
+                                                            if (!groups[cat]) groups[cat] = [];
+                                                            groups[cat].push(line);
+                                                        });
+                                                        return Object.entries(groups).map(([category, lines]) => (
+                                                            <React.Fragment key={category}>
+                                                                <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(144,202,249,0.08)' : 'rgba(25,118,210,0.05)' }}>
+                                                                    <TableCell colSpan={4} sx={{ fontWeight: 'bold', color: 'primary.main', py: 1, fontSize: '0.85rem' }}>
+                                                                        {category}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                                {lines.map(line => (
+                                                                    <TableRow
+                                                                        key={line.id}
+                                                                        sx={{ '&:hover': { bgcolor: 'action.hover' } }}
+                                                                    >
+                                                                        <TableCell>
+                                                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                                                                {line.productGroupCode}
+                                                                            </Typography>
+                                                                            <Typography variant="body2" fontWeight="600" color="text.primary">
+                                                                                {line.modelDescription || '-'}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                        <TableCell align="right">
+                                                                            <Typography variant="body2" color="text.primary">
+                                                                                {formatPrice(line.unitPrice)} {line.currencyCode}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                        <TableCell align="center">
+                                                                            <Typography variant="body2" fontWeight="bold" color="text.primary">
+                                                                                {line.qty}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                        <TableCell align="right">
+                                                                            <Typography variant="body2" fontWeight="bold" color="success.main">
+                                                                                {formatPrice(line.totalAmount)} {line.currencyCode}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                ))}
+                                                            </React.Fragment>
+                                                        ));
+                                                    })()}
                                                 </TableBody>
                                             </Table>
                                         </TableContainer>

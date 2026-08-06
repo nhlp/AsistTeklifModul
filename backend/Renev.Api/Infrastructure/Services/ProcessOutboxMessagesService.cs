@@ -154,6 +154,14 @@ public class ProcessOutboxMessagesService : BackgroundService
             return true;
         }
 
+        // İdempotency: müşteri zaten Nebim'e kaydedildiyse (retry senaryosu) tekrar gönderme
+        if (!string.IsNullOrEmpty(customer.CurrAccCode) && customer.IsSyncedWithNebim)
+        {
+            _logger.LogInformation("Customer {CustomerId} already synced with Nebim (CurrAccCode: {CurrAccCode}). Skipping duplicate create.",
+                customerId, customer.CurrAccCode);
+            return true;
+        }
+
         // 1. Müşteriyi Nebim'e gönder
         var result = await nebimService.CreateCustomerAsync(customer);
 

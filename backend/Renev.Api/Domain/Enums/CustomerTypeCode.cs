@@ -1,13 +1,11 @@
 namespace Renev.Api.Domain.Enums;
 
-// Bu enum, Nebim dökümanındaki müşteri tiplerini temsil eder.
-// Değerler, dökümandaki sayılarla aynıdır.
+// Nebim CurrAccTypeCode değerleri — "Şirket Parametreleri > Kodlar" tablosundan alınmıştır.
 public enum CustomerTypeCode
 {
-    ToptanMusteri = 0,
-    Bayi = 1,
-    KonsinyeBayi = 2,
-    YurtDisiMusteri = 3,
-    YurtDisiBayi = 4,
-    PerakendeMusteri = 100 // Perakende için ayrı bir numara verelim (Nebim'in model type'ı ile karışmasın)
+    Tedarikci = 1,
+    MusteriAdayi = 2,
+    ToptanMusteri = 3,
+    PerakendeMusteri = 4,
+    Magaza = 5
 }

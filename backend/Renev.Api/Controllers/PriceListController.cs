@@ -81,8 +81,7 @@ public class PriceListController : ControllerBase
                 string itemCode = row.Cell(1).Value.ToString().Trim();
                 string itemName = row.Cell(2).Value.ToString().Trim();
                 string unitPriceStr = row.Cell(3).Value.ToString().Replace("TL", "").Replace(".", "").Trim();
-                string personHourStr = row.Cell(6).Value.ToString().Trim();
-                string personDayStr = row.Cell(7).Value.ToString().Trim();
+                string personHourStr = row.Cell(8).Value.ToString().Trim();
 
                 if (string.IsNullOrEmpty(itemName)) continue;
 
@@ -99,8 +98,8 @@ public class PriceListController : ControllerBase
                 decimal? personHour = null;
                 if (decimal.TryParse(personHourStr, out var ph)) personHour = ph;
 
+                // Kişi/Gün arayüzde hesaplanır: Kişi/Saat × Adet / 8
                 decimal? personDay = null;
-                if (decimal.TryParse(personDayStr, out var pd)) personDay = pd;
 
                 var item = new PriceListItem
                 {
@@ -145,5 +144,22 @@ public class PriceListController : ControllerBase
             .OrderBy(i => i.DisplayOrder)
             .ToListAsync();
         return Ok(items);
+    }
+
+    [HttpDelete("versions/{versionId}")]
+    public async Task<IActionResult> DeleteVersion(Guid versionId)
+    {
+        var version = await _context.PriceListVersions
+            .Include(v => v.Items)
+            .FirstOrDefaultAsync(v => v.Id == versionId);
+
+        if (version == null)
+            return NotFound("Versiyon bulunamadı.");
+
+        _context.PriceListItems.RemoveRange(version.Items);
+        _context.PriceListVersions.Remove(version);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = $"'{version.Name}' başarıyla silindi." });
     }
 }

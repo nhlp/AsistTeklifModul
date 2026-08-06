@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     Box, Typography, Paper, Grid, TextField, Button,
@@ -20,6 +20,7 @@ import {
 } from '@mui/icons-material';
 import CustomerSelect, { Customer } from '../../components/CustomerSelect';
 import apiClient from '../../api/apiClient';
+import { quoteApi, QuoteDetailDto, QuoteLineDto } from '../../api/quoteApi';
 import QuoteTemplate from './components/QuoteTemplate'; // Şablon bileşeni
 
 interface PriceListVersion {
@@ -44,17 +45,27 @@ interface QuoteLine extends PriceListItem {
     isCustom?: boolean;
 }
 
+interface ExtraDiscount {
+    name: string;
+    type: 'percent' | 'amount';
+    value: number;
+}
+
 const NewQuoteCreatePage: React.FC = () => {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
     
+    const isEditMode = Boolean(id);
+    const pendingPrefillRef = useRef<QuoteLineDto[] | null>(null);
+
     // --- State ---
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
-    
+
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+    const [existingQuote, setExistingQuote] = useState<QuoteDetailDto | null>(null);
     const [versions, setVersions] = useState<PriceListVersion[]>([]);
     const [selectedVersionId, setSelectedVersionId] = useState<string>('');
     const [items, setItems] = useState<QuoteLine[]>([]);
@@ -63,10 +74,11 @@ const NewQuoteCreatePage: React.FC = () => {
     const [validUntil, setValidUntil] = useState<string>(
         new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     );
-    const [discountRate, setDiscountRate] = useState<number>(25); // Varsayılan kampanya indirimi
-    const [specialDiscount, setSpecialDiscount] = useState<number>(0);
+    const [extraDiscounts, setExtraDiscounts] = useState<ExtraDiscount[]>([
+        { name: 'İndirim 1', type: 'percent', value: 0 },
+        { name: 'İndirim 2', type: 'percent', value: 0 },
+    ]);
     const [softwareVersionCode, setSoftwareVersionCode] = useState<string>('');
-    const [campaignDiscountAmount, setCampaignDiscountAmount] = useState<number>(0);
     
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -76,31 +88,120 @@ const NewQuoteCreatePage: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (id) {
+            loadExistingQuote(id);
+        }
+    }, [id]);
+
+    useEffect(() => {
         if (selectedVersionId) {
             fetchItems(selectedVersionId);
         }
     }, [selectedVersionId]);
 
+    // Hem versions hem de existingQuote yüklendikten sonra versiyon eşleştir ve öğeleri doldur
+    useEffect(() => {
+        if (!existingQuote || versions.length === 0) return;
+
+        const matchedVersion = versions.find(v =>
+            existingQuote.description === `${v.name} teklifi`
+        );
+
+        if (matchedVersion) {
+            pendingPrefillRef.current = existingQuote.quoteLines;
+            setSelectedVersionId(matchedVersion.id);
+        } else {
+            // Versiyon bulunamadı - mevcut satırları özel satır olarak göster
+            const customItems: QuoteLine[] = existingQuote.quoteLines.map(line => ({
+                id: `custom-${line.id}`,
+                category: line.productGroupDescription || 'Özel Satırlar',
+                itemCode: line.productGroupCode,
+                itemName: line.modelDescription,
+                unitPrice: line.unitPrice,
+                currencyCode: line.currencyCode,
+                personHour: null,
+                personDay: null,
+                qty: line.qty,
+                total: line.qty * line.unitPrice,
+                isCustom: true,
+            }));
+            setItems(customItems);
+        }
+    }, [existingQuote, versions]);
+
     const fetchVersions = async () => {
         try {
             const response = await apiClient.get('/api/pricelist/versions');
             setVersions(response.data);
-            // Otomatik seçim yapılmaz, kullanıcı "Seçiniz" ile başlar
         } catch (err) {
             console.error('Versiyonlar yüklenemedi:', err);
         }
     };
 
-    const fetchItems = async (versionId: string) => {
+    const loadExistingQuote = async (quoteId: string) => {
         setLoading(true);
         try {
+            const quote = await quoteApi.getById(quoteId);
+            setExistingQuote(quote);
+            setQuoteDate(quote.quoteDate.split('T')[0]);
+            if (quote.validUntil) setValidUntil(quote.validUntil.split('T')[0]);
+            if (quote.softwareVersionCode) setSoftwareVersionCode(quote.softwareVersionCode);
+            setSelectedCustomer({
+                id: quote.customerCode,
+                currAccCode: quote.customerCode,
+                currAccDescription: quote.customerName,
+                customerType: 0,
+                creditLimit: 0,
+            });
+        } catch {
+            setError('Teklif yüklenemedi.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchItems = async (versionId: string) => {
+        setLoading(true);
+        const prefill = pendingPrefillRef.current;
+        pendingPrefillRef.current = null;
+        try {
             const response = await apiClient.get(`/api/pricelist/items/${versionId}`);
-            const data = response.data.map((item: any) => ({
+            const data: QuoteLine[] = response.data.map((item: any) => ({
                 ...item,
-                qty: 0, // Varsayılan adet 0
+                qty: 0,
                 total: 0
             }));
-            setItems(data);
+
+            if (prefill) {
+                const prefilled = data.map(item => {
+                    const existing = prefill.find(l => l.productGroupCode === item.itemCode);
+                    if (existing) {
+                        const personDay = item.personHour != null
+                            ? parseFloat((item.personHour * existing.qty / 8).toFixed(2))
+                            : null;
+                        return { ...item, qty: existing.qty, unitPrice: existing.unitPrice, total: existing.qty * existing.unitPrice, personDay };
+                    }
+                    return item;
+                });
+                const customLines: QuoteLine[] = prefill
+                    .filter(l => !data.some(item => item.itemCode === l.productGroupCode))
+                    .map(l => ({
+                        id: `custom-${l.id}`,
+                        category: 'Özel Satırlar',
+                        itemCode: l.productGroupCode,
+                        itemName: l.modelDescription,
+                        unitPrice: l.unitPrice,
+                        currencyCode: l.currencyCode,
+                        personHour: null,
+                        personDay: null,
+                        qty: l.qty,
+                        total: l.qty * l.unitPrice,
+                        isCustom: true,
+                    }));
+                setItems([...prefilled, ...customLines]);
+            } else {
+                setItems(data);
+            }
         } catch (err) {
             console.error('Öğeler yüklenemedi:', err);
         } finally {
@@ -113,7 +214,8 @@ const NewQuoteCreatePage: React.FC = () => {
         const qty = parseInt(val) || 0;
         setItems(prev => prev.map(item => {
             if (item.id === itemId) {
-                return { ...item, qty, total: qty * item.unitPrice };
+                const personDay = item.personHour != null ? parseFloat((item.personHour * qty / 8).toFixed(2)) : null;
+                return { ...item, qty, total: qty * item.unitPrice, personDay };
             }
             return item;
         }));
@@ -165,22 +267,29 @@ const NewQuoteCreatePage: React.FC = () => {
 
     const totals = useMemo(() => {
         const listTotal = items.reduce((sum, item) => sum + item.total, 0);
-        const discountAmount = (listTotal * discountRate) / 100;
-        const netTotal = listTotal - discountAmount;
-        const finalTotal = specialDiscount > 0 ? specialDiscount : netTotal;
+
+        let currentBase = listTotal;
+        const extraDiscountResults = extraDiscounts.map(d => {
+            const amount = d.value > 0
+                ? (d.type === 'percent' ? (currentBase * d.value) / 100 : d.value)
+                : 0;
+            const afterTotal = Math.max(0, currentBase - amount);
+            currentBase = afterTotal;
+            return { amount, afterTotal };
+        });
+
+        const finalTotal = currentBase;
 
         const maintenanceRate = MAINTENANCE_RATES[softwareVersionCode] ?? 0;
-        const maintenanceBase = Math.max(0, listTotal - campaignDiscountAmount);
-        const monthlyMaintenanceFee = (maintenanceBase * maintenanceRate) / 12;
+        const monthlyMaintenanceFee = (listTotal * maintenanceRate) / 12;
 
         return {
             listTotal,
-            discountAmount,
-            netTotal,
+            extraDiscountResults,
             finalTotal,
             monthlyMaintenanceFee,
         };
-    }, [items, discountRate, specialDiscount, softwareVersionCode, campaignDiscountAmount]);
+    }, [items, extraDiscounts, softwareVersionCode]);
 
     const customRows = useMemo(() => items.filter(item => item.isCustom), [items]);
 
@@ -210,31 +319,42 @@ const NewQuoteCreatePage: React.FC = () => {
 
         try {
             const selectedVersion = versions.find(v => v.id === selectedVersionId);
-            
+
+            const firstLine = activeLines[0];
             const payload = {
-                customerId: selectedCustomer.id,
                 customerCode: selectedCustomer.currAccCode || selectedCustomer.prospectCode,
                 customerName: selectedCustomer.currAccDescription,
+                productGroupCode: firstLine?.itemCode || 'GENEL',
+                productGroupDescription: firstLine?.category || '',
+                modelCode: firstLine?.itemCode || 'GENEL',
+                modelDescription: firstLine?.itemName || '',
                 quoteDate: quoteDate + 'T12:00:00Z',
                 validUntil: validUntil + 'T12:00:00Z',
-                description: `${selectedVersion?.name} teklifi`,
-                softwareVersionCode: softwareVersionCode || undefined,
-                campaignDiscountAmount: campaignDiscountAmount || 0,
+                discountRate: 0,
+                isDiscountPercentage: true,
+                description: selectedVersion
+                    ? `${selectedVersion.name} teklifi`
+                    : (existingQuote?.description || ''),
+                softwareVersionCode: softwareVersionCode || null,
                 quoteLines: activeLines.map(line => ({
-                    productGroupCode: line.itemCode || 'EXCEL',
+                    productGroupCode: line.itemCode || 'GENEL',
                     productGroupDescription: line.category,
-                    modelCode: line.itemCode || 'EXCEL',
+                    modelCode: line.itemCode || 'GENEL',
                     modelDescription: line.itemName,
                     qty: line.qty,
                     unitPrice: line.unitPrice,
-                    netPrice: line.unitPrice * (1 - discountRate / 100),
+                    netPrice: line.unitPrice,
+                    vatRate: 0,
                     currencyCode: line.currencyCode,
-                    personHour: line.personHour,
-                    personDay: line.personDay
+                    exchangeRate: null
                 }))
             };
 
-            await apiClient.post('/api/quotes', payload);
+            if (isEditMode && id) {
+                await quoteApi.update(id, { ...payload, id });
+            } else {
+                await apiClient.post('/api/quotes', payload);
+            }
             setSuccess(true);
             setTimeout(() => navigate('/quotes'), 2000);
         } catch (err: any) {
@@ -249,10 +369,12 @@ const NewQuoteCreatePage: React.FC = () => {
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
                 <Box>
                     <Typography variant="h4" fontWeight="800" color="primary.main" sx={{ letterSpacing: '-0.5px' }}>
-                        Yeni Teklif Oluştur
+                        {isEditMode ? 'Teklifi Düzenle' : 'Yeni Teklif Oluştur'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Fiyat listesi üzerinden hızlı ve dinamik teklif hazırlama.
+                        {isEditMode
+                            ? `${existingQuote?.quoteNumber || ''} numaralı teklifi düzenliyorsunuz.`
+                            : 'Fiyat listesi üzerinden hızlı ve dinamik teklif hazırlama.'}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 2 }}>
@@ -271,13 +393,17 @@ const NewQuoteCreatePage: React.FC = () => {
                         disabled={saving}
                         sx={{ borderRadius: 2, px: 4, boxShadow: '0 4px 12px rgba(25, 118, 210, 0.3)' }}
                     >
-                        {saving ? 'Kaydediliyor...' : 'Teklifi Kaydet'}
+                        {saving ? 'Kaydediliyor...' : (isEditMode ? 'Değişiklikleri Kaydet' : 'Teklifi Kaydet')}
                     </Button>
                 </Box>
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{error}</Alert>}
-            {success && <Alert severity="success" sx={{ mb: 3, borderRadius: 2 }}>Teklif başarıyla oluşturuldu!</Alert>}
+            {success && (
+                <Alert severity="success" sx={{ mb: 3, borderRadius: 2 }}>
+                    {isEditMode ? 'Teklif başarıyla güncellendi!' : 'Teklif başarıyla oluşturuldu!'}
+                </Alert>
+            )}
 
             <Grid container spacing={3}>
                 {/* Sol Sütun: Müşteri ve Bilgiler */}
@@ -288,7 +414,11 @@ const NewQuoteCreatePage: React.FC = () => {
                                 <PersonIcon sx={{ mr: 1, color: 'primary.main' }} />
                                 <Typography variant="h6" fontWeight="bold">Müşteri Seçimi</Typography>
                             </Box>
-                            <CustomerSelect onCustomerSelect={setSelectedCustomer} />
+                            <CustomerSelect
+                                key={isEditMode ? (selectedCustomer?.currAccCode || 'edit-loading') : 'new'}
+                                onCustomerSelect={setSelectedCustomer}
+                                initialCustomer={selectedCustomer}
+                            />
                             {selectedCustomer && (
                                 <Box sx={{ mt: 2, p: 2, bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(144, 202, 249, 0.12)' : 'rgba(25, 118, 210, 0.08)', borderRadius: 2 }}>
                                     <Typography variant="subtitle2">Seçili Müşteri:</Typography>
@@ -368,16 +498,6 @@ const NewQuoteCreatePage: React.FC = () => {
                                 <MenuItem value="Kurumsal">Kurumsal Sürüm (%24)</MenuItem>
                             </TextField>
 
-                            <TextField
-                                fullWidth
-                                label="İlk Alım Kampanya İndirimi"
-                                type="number"
-                                value={campaignDiscountAmount || ''}
-                                onChange={(e) => setCampaignDiscountAmount(parseFloat(e.target.value) || 0)}
-                                InputProps={{ endAdornment: <InputAdornment position="end">TL</InputAdornment> }}
-                                sx={{ mb: 2 }}
-                            />
-
                             {totals.monthlyMaintenanceFee > 0 && (
                                 <Box sx={{
                                     p: 2,
@@ -406,36 +526,92 @@ const NewQuoteCreatePage: React.FC = () => {
                                 <Typography variant="h6" fontWeight="bold">Özet ve İndirim</Typography>
                             </Box>
 
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                                 <Typography color="text.secondary">Liste Toplamı:</Typography>
                                 <Typography fontWeight="bold">{totals.listTotal.toLocaleString('tr-TR')} TL</Typography>
                             </Box>
 
-                            <TextField
-                                fullWidth
-                                label="Liste İndirimi (%)"
-                                type="number"
-                                value={discountRate}
-                                onChange={(e) => setDiscountRate(parseFloat(e.target.value) || 0)}
-                                InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
-                                sx={{ mb: 2, mt: 1 }}
-                            />
+                            {/* Dinamik Ek İndirimler */}
+                            <Box sx={{ mb: 1 }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                                    <Typography variant="caption" fontWeight="bold" color="text.secondary">
+                                        EK İNDİRİMLER
+                                    </Typography>
+                                    <Button
+                                        size="small"
+                                        startIcon={<AddIcon />}
+                                        onClick={() => setExtraDiscounts(prev => [...prev, { name: `İndirim ${prev.length + 1}`, type: 'percent', value: 0 }])}
+                                        sx={{ fontSize: '0.72rem', py: 0.25 }}
+                                    >
+                                        Ekle
+                                    </Button>
+                                </Box>
 
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2, p: 1, bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)', borderRadius: 1 }}>
-                                <Typography color="text.secondary">İndirimli Tutar:</Typography>
-                                <Typography color="primary.main" fontWeight="bold">{totals.netTotal.toLocaleString('tr-TR')} TL</Typography>
+                                {extraDiscounts.map((discount, index) => (
+                                    <Box key={index} sx={{ mb: 1.5, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                                            <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                                                İNDİRİM {index + 1}
+                                            </Typography>
+                                            {extraDiscounts.length > 1 && (
+                                                <IconButton
+                                                    size="small"
+                                                    color="error"
+                                                    onClick={() => setExtraDiscounts(prev => prev.filter((_, i) => i !== index))}
+                                                    sx={{ p: 0.25 }}
+                                                >
+                                                    <DeleteIcon sx={{ fontSize: 16 }} />
+                                                </IconButton>
+                                            )}
+                                        </Box>
+                                        <TextField
+                                            fullWidth
+                                            label="İndirim Adı"
+                                            value={discount.name}
+                                            onChange={(e) => setExtraDiscounts(prev => prev.map((d, i) => i === index ? { ...d, name: e.target.value } : d))}
+                                            size="small"
+                                            sx={{ mb: 1 }}
+                                        />
+                                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                                            <TextField
+                                                fullWidth
+                                                label="Değer"
+                                                type="number"
+                                                value={discount.value || ''}
+                                                onChange={(e) => setExtraDiscounts(prev => prev.map((d, i) => i === index ? { ...d, value: parseFloat(e.target.value) || 0 } : d))}
+                                                size="small"
+                                                InputProps={{
+                                                    endAdornment: <InputAdornment position="end">{discount.type === 'percent' ? '%' : 'TL'}</InputAdornment>
+                                                }}
+                                            />
+                                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, flexShrink: 0 }}>
+                                                <Button
+                                                    size="small"
+                                                    variant={discount.type === 'percent' ? 'contained' : 'outlined'}
+                                                    onClick={() => setExtraDiscounts(prev => prev.map((d, i) => i === index ? { ...d, type: 'percent' } : d))}
+                                                    sx={{ minWidth: 40, px: 1, py: 0.4, fontSize: '0.72rem' }}
+                                                >%</Button>
+                                                <Button
+                                                    size="small"
+                                                    variant={discount.type === 'amount' ? 'contained' : 'outlined'}
+                                                    onClick={() => setExtraDiscounts(prev => prev.map((d, i) => i === index ? { ...d, type: 'amount' } : d))}
+                                                    sx={{ minWidth: 40, px: 1, py: 0.4, fontSize: '0.72rem' }}
+                                                >TL</Button>
+                                            </Box>
+                                        </Box>
+                                        {(totals.extraDiscountResults[index]?.amount ?? 0) > 0 && (
+                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                                                <Typography variant="body2" color="text.secondary">
+                                                    {discount.name}{discount.type === 'percent' ? ` (%${discount.value})` : ''}:
+                                                </Typography>
+                                                <Typography variant="body2" color="error.main" fontWeight="bold">
+                                                    -{totals.extraDiscountResults[index].amount.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL
+                                                </Typography>
+                                            </Box>
+                                        )}
+                                    </Box>
+                                ))}
                             </Box>
-
-                            <TextField
-                                fullWidth
-                                label="Özel İndirimli Net Bedel"
-                                type="number"
-                                value={specialDiscount}
-                                onChange={(e) => setSpecialDiscount(parseFloat(e.target.value) || 0)}
-                                helperText="Boş bırakılırsa indirimli tutar kullanılır."
-                                InputProps={{ endAdornment: <InputAdornment position="end">TL</InputAdornment> }}
-                                sx={{ mb: 2 }}
-                            />
 
                             <Box sx={{
                                 p: 2,
@@ -447,7 +623,7 @@ const NewQuoteCreatePage: React.FC = () => {
                             }}>
                                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block', mb: 0.5 }}>Özel İndirimli Teklif Bedeli</Typography>
                                 <Typography variant="h6" fontWeight="800">
-                                    {(specialDiscount > 0 ? specialDiscount : totals.netTotal).toLocaleString('tr-TR')} TL
+                                    {totals.finalTotal.toLocaleString('tr-TR')} TL
                                 </Typography>
                             </Box>
                         </CardContent>
@@ -528,11 +704,14 @@ const NewQuoteCreatePage: React.FC = () => {
                                                             {item.total.toLocaleString('tr-TR')} TL
                                                         </TableCell>
                                                         <TableCell align="center">
-                                                            <Tooltip title="Kişi/Saat | Kişi/Gün">
+                                                            <Tooltip title="Kişi/Saat | Kişi/Gün (Kişi/Saat × Adet / 8)">
                                                                 <Chip
-                                                                    label={`${item.personHour || 0} | ${item.personDay || 0}`}
+                                                                    label={item.personHour != null
+                                                                        ? `${item.personHour}s | ${item.personDay ?? 0}g`
+                                                                        : '-'}
                                                                     size="small"
                                                                     variant="outlined"
+                                                                    color={item.qty > 0 && item.personDay != null ? 'primary' : 'default'}
                                                                     sx={{ fontSize: '0.7rem' }}
                                                                 />
                                                             </Tooltip>
@@ -645,13 +824,12 @@ const NewQuoteCreatePage: React.FC = () => {
             >
                 <DialogTitle sx={{ borderBottom: 1, borderColor: 'divider' }}>Teklif Önizleme</DialogTitle>
                 <DialogContent sx={{ p: 0 }}>
-                    <QuoteTemplate 
+                    <QuoteTemplate
                         customer={selectedCustomer}
                         items={items.filter(i => i.qty > 0)}
                         totals={totals}
-                        specialDiscount={specialDiscount}
-                        discountRate={discountRate}
                         versionName={versions.find(v => v.id === selectedVersionId)?.name || ''}
+                        extraDiscounts={extraDiscounts}
                     />
                 </DialogContent>
                 <DialogActions>

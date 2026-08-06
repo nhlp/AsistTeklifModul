@@ -11,7 +11,7 @@ namespace Renev.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-// [Authorize] // TEMPORARY DEBUG: Disabled auth
+[Authorize]
 public class CustomerSearchController : ControllerBase
 {
     private readonly RenevDbContext _context;
@@ -28,40 +28,24 @@ public class CustomerSearchController : ControllerBase
         _logger = logger;
     }
 
-    [HttpGet("test-debug")]
-    public async Task<IActionResult> TestDebug()
-    {
-        try {
-            var results = await _nebimService.SearchNebimCustomersAsync("");
-            return Ok(new { Count = results.Count, Sample = results.Take(5) });
-        } catch (Exception ex) {
-            return BadRequest(new { Error = ex.Message, Stack = ex.StackTrace });
-        }
-    }
-
     /// <summary>
-    /// Hibrit Müşteri Arama (Local DB + Nebim V3)
+    /// Local DB'den müşteri listesi (varsayılan sayfa yüklemesi)
     /// </summary>
     [HttpGet("hybrid")]
     public async Task<ActionResult<CustomerSearchResultDto>> SearchHybrid(
         [FromQuery] string? search,
-        [FromQuery] bool? isProspect = null,
         [FromQuery] CustomerTypeCode? customerType = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 50,
         [FromQuery] string sortField = "date",
         [FromQuery] string sortOrder = "desc")
     {
-        // 1. Validasyon - Boş arama varsa tüm yerel müşterileri getir (Nebim hariç)
         var term = search?.ToLower().Trim() ?? "";
 
-        var mergedList = new List<CustomerDto>();
+        // Bu uç nokta yalnızca gerçek müşteriler içindir — müşteri adayları (Leads) hiçbir zaman
+        // burada dönmemeli. Aday listesi/yönetimi için /api/leads kullanılır.
+        var localQuery = _context.Customers.Where(c => !c.IsDeleted && !c.IsProspect);
 
-        // 2. Local DB Arama (Paginated)
-        var localQuery = _context.Customers
-            .Where(c => !c.IsDeleted);
-
-        // Eğer arama terimi varsa filtrele
         if (!string.IsNullOrEmpty(term))
         {
             localQuery = localQuery.Where(c =>
@@ -74,120 +58,104 @@ public class CustomerSearchController : ControllerBase
                 c.Communications.Any(cm => cm.CommAddress != null && cm.CommAddress.ToLower().Contains(term))
             );
         }
-        
-        if (isProspect.HasValue)
-            localQuery = localQuery.Where(c => c.IsProspect == isProspect.Value);
-            
+
         if (customerType.HasValue)
             localQuery = localQuery.Where(c => c.CustomerType == customerType.Value);
 
-        var localTotalCount = await localQuery.CountAsync();
+        var totalCount = await localQuery.CountAsync();
 
-        // SORTING LOGIC
         localQuery = sortField switch
         {
             "name" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CurrAccDescription) : localQuery.OrderByDescending(c => c.CurrAccDescription),
             "type" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CustomerType) : localQuery.OrderByDescending(c => c.CustomerType),
             "status" => sortOrder == "asc" ? localQuery.OrderBy(c => c.CurrAccCode) : localQuery.OrderByDescending(c => c.CurrAccCode),
-            _ => sortOrder == "asc" ? localQuery.OrderBy(c => c.CreatedAt) : localQuery.OrderByDescending(c => c.CreatedAt) // Default: Newest first
+            _ => sortOrder == "asc" ? localQuery.OrderBy(c => c.CreatedAt) : localQuery.OrderByDescending(c => c.CreatedAt)
         };
 
+        var results = await localQuery
+            .Skip(skip)
+            .Take(take)
+            .Select(c => new CustomerDto(
+                c.Id,
+                c.CurrAccCode,
+                c.ProspectCode,
+                c.CurrAccDescription ?? string.Empty,
+                c.CustomerType,
+                c.FirstName,
+                c.LastName,
+                c.Email,
+                c.IsProspect,
+                c.CreatedAt,
+                c.IsSyncedWithNebim,
+                c.LastNebimSyncError,
+                c.Communications.Select(comm => new CustomerCommunicationDto(
+                    comm.CommAddress ?? "",
+                    comm.CommunicationType
+                )).ToList(),
+                c.Surum, // YENİ
+                c.LeadStatus // YENİ
+            ))
+            .ToListAsync();
+
+        return Ok(new CustomerSearchResultDto(results, totalCount));
+    }
+
+    /// <summary>
+    /// Nebim'de müşteri arama (sadece butona basıldığında)
+    /// </summary>
+    [HttpGet("nebim")]
+    public async Task<ActionResult<IEnumerable<CustomerDto>>> SearchNebim([FromQuery] string search)
+    {
+        if (string.IsNullOrWhiteSpace(search) || search.Length < 2)
+            return Ok(Enumerable.Empty<CustomerDto>());
+
         try
         {
-            var localResults = await localQuery
-                .Skip(skip)
-                .Take(take)
-                .Select(c => new CustomerDto(
-                    c.Id,
-                    c.CurrAccCode,
-                    c.ProspectCode,
-                    c.CurrAccDescription ?? string.Empty,
-                    c.CustomerType,
-                    c.FirstName,
-                    c.LastName,
-                    c.Email,
-                    c.IsProspect,
-                    c.CreatedAt,
-                    c.IsSyncedWithNebim, // YENİ
-                    c.LastNebimSyncError, // YENİ
-                    c.Communications.Select(comm => new CustomerCommunicationDto(
-                        comm.CommAddress ?? "",
-                        comm.CommunicationType
-                    )).ToList()
-                ))
+            var nebimResults = await _nebimService.SearchNebimCustomersAsync(search.Trim());
+
+            if (nebimResults == null || !nebimResults.Any())
+                return Ok(Enumerable.Empty<CustomerDto>());
+
+            var nebimCodes = nebimResults
+                .Where(n => !string.IsNullOrEmpty(n.CurrAccCode))
+                .Select(n => n.CurrAccCode!)
+                .ToList();
+
+            var existingCodesList = await _context.Customers
+                .Where(c => nebimCodes.Contains(c.CurrAccCode!) && !c.IsDeleted)
+                .Select(c => c.CurrAccCode!)
                 .ToListAsync();
+            var existingCodes = existingCodesList.ToHashSet();
 
-            mergedList.AddRange(localResults);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Local customer search failed for term: {Term}", term);
-        }
-
-        // 3. Nebim Arama (Her sayfada çağırılabilir hale getirildi)
-        try
-        {
-            var nebimResults = await _nebimService.SearchNebimCustomersAsync(term);
-            
-            // Not: SP şu an TOP 50 dönüyor. Gerçek sayfalama için SP'nin parametre alması gerekir.
-            
-            if (nebimResults != null && nebimResults.Any())
-            {
-                var localCodes = mergedList
-                    .Where(c => !string.IsNullOrEmpty(c.CurrAccCode))
-                    .Select(c => c.CurrAccCode!.ToUpperInvariant()) 
-                    .ToHashSet();
-                
-                var newNebimCustomers = new List<CustomerDto>();
-
-                foreach (var nebimC in nebimResults)
-                {
-                    // Local listede ZATEN VARSA ekleme
-                    if (!string.IsNullOrEmpty(nebimC.CurrAccCode) && 
-                        !localCodes.Contains(nebimC.CurrAccCode.ToUpperInvariant()))
+            var dtos = nebimResults
+                .Where(n => !string.IsNullOrEmpty(n.CurrAccCode) && !existingCodes.Contains(n.CurrAccCode!))
+                .Select(n => new CustomerDto(
+                    Guid.Empty,
+                    n.CurrAccCode,
+                    null,
+                    n.CurrAccDescription ?? string.Empty,
+                    CustomerTypeCode.ToptanMusteri,
+                    null,
+                    null,
+                    n.Email,
+                    false,
+                    DateTime.UtcNow,
+                    true,
+                    null,
+                    new List<CustomerCommunicationDto>
                     {
-                        // DB'de (daha önce eklenmiş ama bu sayfada görünmeyen) var mı diye kontrol
-                         var existsInDb = await _context.Customers
-                            .AnyAsync(c => c.CurrAccCode == nebimC.CurrAccCode && !c.IsDeleted);
-                        
-                         if (!existsInDb)
-                         {
-                             newNebimCustomers.Add(new CustomerDto(
-                                 Guid.Empty,
-                                 nebimC.CurrAccCode,
-                                 null,
-                                 nebimC.CurrAccDescription,
-                                 CustomerTypeCode.ToptanMusteri,
-                                 null,
-                                 null,
-                                 nebimC.Email,
-                                 false,
-                                 DateTime.UtcNow.AddHours(3),
-                                 true, // IsSyncedWithNebim (Nebimden geldiği için evet)
-                                 null, // LastNebimSyncError
-                                 new List<CustomerCommunicationDto> {
-                                     new CustomerCommunicationDto(nebimC.Email ?? "", (CommunicationTypeCode)3), // 3 = Email
-                                     new CustomerCommunicationDto(nebimC.Phone ?? "", (CommunicationTypeCode)1)  // 1 = Phone (İş/Gsm)
-                                 }
-                              ));
-                         }
+                        new CustomerCommunicationDto(n.Email ?? "", (CommunicationTypeCode)3),
+                        new CustomerCommunicationDto(n.Phone ?? "", (CommunicationTypeCode)1)
                     }
-                }
-                
-                // Nebim sonuçlarını ekle
-                mergedList.AddRange(newNebimCustomers);
-                // Total count'u Nebimden gelen kadar artır 
-                // (Tam doğru olmaz ama kullanıcı "daha fazlası var" gibisinden hissetmesi için)
-                localTotalCount += newNebimCustomers.Count;
-            }
+                ))
+                .ToList();
+
+            return Ok(dtos);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Nebim customer search failed for term: {Term}", term);
+            _logger.LogError(ex, "Nebim customer search failed for term: {Term}", search);
+            return StatusCode(500, "Nebim'de arama sırasında hata oluştu.");
         }
-
-        
-        // Eğer Nebim sonuçları eklendiyse ve Take sınırını aştıysak bile, hepsini dönüyoruz (search context)
-        return Ok(new CustomerSearchResultDto(mergedList, localTotalCount));
     }
 }
