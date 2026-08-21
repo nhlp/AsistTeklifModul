@@ -72,6 +72,13 @@ public static class Permissions
         public const string PospectsCreate = "Permissions.Customers.PospectsCreate";
     }
 
+    public static class SalesOpportunities // Satış Fırsatları (Excel "Satış Fırsat Raporu" karşılığı, Müşteri Adayı Takip Süreci'nden bağımsız)
+    {
+        public const string View = "Permissions.SalesOpportunities.View";
+        public const string Create = "Permissions.SalesOpportunities.Create";
+        public const string Edit = "Permissions.SalesOpportunities.Edit";
+    }
+
     public static class Waybills // İrsaliye
     {
         public const string View = "Permissions.Waybills.View";

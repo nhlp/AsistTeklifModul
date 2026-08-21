@@ -12,7 +12,7 @@ import {
     Assignment, Description, Settings, AccountCircle, Security,
     LightMode, DarkMode, ListAlt as ListAltIcon, ChevronLeft,
     LocalShipping, AccountBalance, CreditCard, Assessment,
-    Inventory, Search, AttachMoney, TrackChanges
+    Inventory, Search, AttachMoney, TrackChanges, TrendingUp
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -38,6 +38,13 @@ const MENU_ITEMS_CONFIG = [
         subItems: [
             { text: 'Aday Listesi', path: '/leads', icon: <TrackChanges />, permission: 'Permissions.Customers.View' },
             { text: 'Yeni Aday', path: '/leads/create', icon: <PersonAdd />, permission: 'Permissions.Customers.PospectsCreate' }
+        ]
+    },
+    {
+        text: 'Satış Fırsatları', icon: <TrendingUp />, permission: 'Permissions.SalesOpportunities.View',
+        subItems: [
+            { text: 'Güncel Müşteri Fırsatları', path: '/sales-opportunities/current', icon: <TrendingUp />, permission: 'Permissions.SalesOpportunities.View' },
+            { text: 'Müşteri Adayı Fırsatları', path: '/sales-opportunities/prospects', icon: <TrendingUp />, permission: 'Permissions.SalesOpportunities.View' }
         ]
     },
     {

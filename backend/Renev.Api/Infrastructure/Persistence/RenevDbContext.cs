@@ -20,6 +20,7 @@ public class RenevDbContext : DbContext
     public DbSet<Bank> Bank { get; set; } = null!;
     public DbSet<BankBranch> BankBranch { get; set; } = null!;
     public DbSet<Customer> Customers { get; set; }
+    public DbSet<SalesOpportunity> SalesOpportunities => Set<SalesOpportunity>();
     public DbSet<CustomerAddress> CustomerAddresses { get; set; }
     public DbSet<CustomerCommunication> CustomerCommunications { get; set; }
     public DbSet<CustomerContact> CustomerContacts { get; set; }
@@ -166,6 +167,28 @@ public class RenevDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.SorumluKullaniciId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SalesOpportunity>(entity =>
+        {
+            entity.ToTable("SalesOpportunities");
+            entity.HasKey(e => e.Id);
+
+            entity.HasIndex(e => e.Category);
+
+            entity.Property(e => e.IlkTeklifBedeli).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.NebimExtraBedeli).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.SonTeklifBedeli).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.SonNebimExtraBedeli).HasColumnType("decimal(18,2)");
+
+            entity.HasQueryFilter(e => !e.IsDeleted);
+
+            // Müşteri silinirse (hard delete durumunda) fırsat kaydı kalır, sadece bağlantısı düşer —
+            // isim MusteriAdi alanında zaten anlık kopyalandığı için görüntü bozulmaz.
+            entity.HasOne(e => e.Customer)
+                  .WithMany()
+                  .HasForeignKey(e => e.CustomerId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<CustomerAddress>(entity =>

@@ -11,6 +11,8 @@ import ProspectCreatePage from './pages/Customers/ProspectCreatePage';
 import CustomerFormPage from './pages/Customers/CustomerFormPage';
 import LeadListPage from './pages/Customers/LeadListPage';
 import LeadFormPage from './pages/Customers/LeadFormPage';
+import CurrentCustomerOpportunityListPage from './pages/SalesOpportunities/CurrentCustomerOpportunityListPage';
+import ProspectOpportunityListPage from './pages/SalesOpportunities/ProspectOpportunityListPage';
 import ProductSearchPage from './pages/Products/ProductSearchPage';
 import AuditLogsPage from './pages/AuditLogsPage';
 import OrderCreatePage from './pages/Orders/OrderCreatePage';
@@ -390,6 +392,34 @@ export default function App() {
                   <MainLayout>
                     <TitleWrapper title="Müşteri Adayını Düzenle">
                       <LeadFormPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sales-opportunities/current"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.SalesOpportunities.View">
+                  <MainLayout>
+                    <TitleWrapper title="Güncel Müşteri Fırsatları">
+                      <CurrentCustomerOpportunityListPage />
+                    </TitleWrapper>
+                  </MainLayout>
+                </PermissionRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sales-opportunities/prospects"
+            element={
+              <ProtectedRoute>
+                <PermissionRoute requiredPermission="Permissions.SalesOpportunities.View">
+                  <MainLayout>
+                    <TitleWrapper title="Müşteri Adayı Fırsatları">
+                      <ProspectOpportunityListPage />
                     </TitleWrapper>
                   </MainLayout>
                 </PermissionRoute>
