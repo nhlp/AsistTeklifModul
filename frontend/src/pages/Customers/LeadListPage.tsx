@@ -5,7 +5,7 @@ import {
     TableHead, TableBody, TableRow, TableCell, IconButton, Button, TextField,
     Chip, Tooltip, Stack, FormControl, InputLabel, Select, MenuItem,
     Dialog, DialogTitle, DialogContent, DialogActions, Snackbar, Alert, Checkbox,
-    Popover, FormGroup, FormControlLabel, InputAdornment
+    Popover, FormGroup, FormControlLabel, InputAdornment, TableSortLabel, Divider
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
@@ -15,7 +15,7 @@ import {
     Search as SearchIcon
 } from '@mui/icons-material';
 import { leadApi, Lead, LeadStatus, LeadStatusLabels, LeadStatusColors } from '../../api/leadApi';
-import { formatDateShort, getTodayLocalDate } from '../../utils/dateUtils';
+import { formatDateShort, getTodayLocalDate, toLocalDateString } from '../../utils/dateUtils';
 import LeadBulkImportModal from './components/LeadBulkImportModal';
 
 // Kazanıldığında adayın dönüşeceği gerçek müşteri tipleri (Nebim CurrAccTypeCode)
@@ -45,6 +45,31 @@ type RowUrgency = 'cancelled' | 'expired' | 'warning' | 'normal';
 // dolu) o değer öncelikli, aksi halde (henüz "Aday" durumundaysa) Excel'deki değer gösterilir.
 const getEffectiveKalanGun = (lead: Lead): number | null =>
     lead.kalanGun ?? lead.excelKalanGun ?? null;
+
+// Arka planda çalışan süre kontrolü periyodik olsun diye (6 saatte bir), Onaylandı/Fırsat Girildi
+// kayıtları backend'de anında "Süresi Doldu"ya geçmeyebilir. Kalan gün eksiye düştüğünde ekranda
+// gösterilen durum, gerçek işlem kaydı gelene kadar burada anında "Süresi Doldu" olarak zorlanır.
+const getEffectiveLeadStatus = (lead: Lead): number => {
+    if (lead.leadStatus === LeadStatus.Onaylandi || lead.leadStatus === LeadStatus.FirsatGirildi) {
+        const kalanGun = getEffectiveKalanGun(lead);
+        if (kalanGun !== null && kalanGun < 0) return LeadStatus.SuresiDoldu;
+    }
+    return lead.leadStatus;
+};
+
+// Sütun sıralaması için tip bazlı karşılaştırma: boş değerler sıralama yönünden bağımsız hep en
+// sona düşer, metinler Türkçe alfabetik, tarih/sayılar sayısal olarak karşılaştırılır.
+type ColumnType = 'string' | 'date' | 'number';
+const compareColumnValues = (av: unknown, bv: unknown, type: ColumnType, direction: 'asc' | 'desc'): number => {
+    const dir = direction === 'asc' ? 1 : -1;
+    const aEmpty = av === null || av === undefined || av === '';
+    const bEmpty = bv === null || bv === undefined || bv === '';
+    if (aEmpty && bEmpty) return 0;
+    if (aEmpty) return 1;
+    if (bEmpty) return -1;
+    if (type === 'string') return dir * String(av).localeCompare(String(bv), 'tr-TR', { sensitivity: 'base' });
+    return dir * ((av as number) - (bv as number));
+};
 
 // Satır rengini belirleyen aciliyet durumu: önce Excel'deki "Son Durum" iptal mi diye bakar,
 // yoksa etkin kalan gün sayısına göre karar verir.
@@ -81,6 +106,131 @@ const getSearchableText = (lead: Lead): string => normalizeTr([
     getAddressText(lead),
 ].filter(Boolean).join(' '));
 
+interface LeadColumnDef {
+    key: string;
+    label: string;
+    type: ColumnType;
+    // Sütunlar menüsünden kapatılamaz, her zaman görünür (Firma Adı gibi kimlik sütunu için)
+    always?: boolean;
+    // Yeni açılan listede varsayılan olarak görünsün mü (Sütunlar menüsünden sonradan açılabilir)
+    defaultVisible?: boolean;
+    getValue: (lead: Lead) => string | number | null;
+    render: (lead: Lead) => React.ReactNode;
+}
+
+const leadColumns: LeadColumnDef[] = [
+    {
+        key: 'firma', label: 'Firma Adı', type: 'string', always: true,
+        getValue: (l) => l.currAccDescription || '',
+        render: (l) => (
+            <>
+                <Typography variant="body2" fontWeight="medium">{l.currAccDescription}</Typography>
+                <Typography variant="caption" color="text.secondary">{l.prospectCode}</Typography>
+            </>
+        ),
+    },
+    {
+        key: 'adayAcilis', label: 'Aday Açılış', type: 'date', defaultVisible: true,
+        getValue: (l) => l.createdAt ? new Date(l.createdAt).getTime() : null,
+        render: (l) => formatDateShort(l.createdAt),
+    },
+    {
+        key: 'kalanSure', label: 'Kalan Süre', type: 'date', defaultVisible: true,
+        getValue: (l) => l.excelKalanSureTarihi ? new Date(l.excelKalanSureTarihi).getTime() : null,
+        render: (l) => l.excelKalanSureTarihi ? formatDateShort(l.excelKalanSureTarihi) : '-',
+    },
+    {
+        key: 'il', label: 'İl', type: 'string', defaultVisible: true,
+        getValue: (l) => { const v = getCityText(l); return v === '-' ? '' : v; },
+        render: (l) => <Typography variant="body2">{getCityText(l)}</Typography>,
+    },
+    {
+        key: 'onayDurumu', label: 'Onay Durumu', type: 'string', defaultVisible: false,
+        getValue: (l) => l.onayDurumu || '',
+        render: (l) => <Typography variant="body2">{l.onayDurumu || '-'}</Typography>,
+    },
+    {
+        key: 'kaynak', label: 'Kaynak', type: 'string', defaultVisible: false,
+        getValue: (l) => l.kaynak || '',
+        render: (l) => <Typography variant="body2">{l.kaynak || '-'}</Typography>,
+    },
+    {
+        key: 'not', label: 'Not', type: 'string', defaultVisible: false,
+        getValue: (l) => l.not || '',
+        render: (l) => (
+            <Tooltip title={l.not || ''}>
+                <Typography variant="caption" sx={{ maxWidth: 150, display: 'block' }} noWrap>{l.not || '-'}</Typography>
+            </Tooltip>
+        ),
+    },
+    {
+        key: 'firsatAcilis', label: 'Fırsat Açılış', type: 'date', defaultVisible: false,
+        getValue: (l) => l.firsatAcilisTarihi ? new Date(l.firsatAcilisTarihi).getTime() : null,
+        render: (l) => formatDateShort(l.firsatAcilisTarihi),
+    },
+    {
+        key: 'firsatGecerlilik', label: 'Fırsat Geçerlilik', type: 'date', defaultVisible: false,
+        getValue: (l) => l.excelFirsatGecerlilikTarihi ? new Date(l.excelFirsatGecerlilikTarihi).getTime() : null,
+        render: (l) => l.excelFirsatGecerlilikTarihi ? formatDateShort(l.excelFirsatGecerlilikTarihi) : '-',
+    },
+    {
+        key: 'sonDurum', label: 'Son Durum', type: 'string', defaultVisible: true,
+        getValue: (l) => l.sonDurum || '',
+        render: (l) => (
+            <Tooltip title={l.sonDurum || ''}>
+                <Typography variant="body2" sx={{ maxWidth: 160 }} noWrap>{l.sonDurum || '-'}</Typography>
+            </Tooltip>
+        ),
+    },
+    {
+        key: 'durum', label: 'Durum', type: 'string', defaultVisible: true,
+        getValue: (l) => LeadStatusLabels[getEffectiveLeadStatus(l)] || '',
+        render: (l) => {
+            const effectiveStatus = getEffectiveLeadStatus(l);
+            return <Chip label={LeadStatusLabels[effectiveStatus]} size="small" color={LeadStatusColors[effectiveStatus]} />;
+        },
+    },
+    {
+        key: 'onayTarihi', label: 'Onay Tarihi', type: 'date', defaultVisible: false,
+        getValue: (l) => l.adayOnayTarihi ? new Date(l.adayOnayTarihi).getTime() : null,
+        render: (l) => l.adayOnayTarihi ? formatDateShort(l.adayOnayTarihi) : '-',
+    },
+    {
+        key: 'kalanGun', label: 'Kalan Gün', type: 'number', defaultVisible: true,
+        getValue: (l) => getEffectiveKalanGun(l),
+        render: (l) => {
+            const kalanGun = getEffectiveKalanGun(l);
+            return kalanGun !== null ? <Chip label={`${kalanGun} gün`} size="small" color={kalanGunColor(kalanGun)} /> : '-';
+        },
+    },
+    {
+        key: 'kontak', label: 'Kontak / Telefon', type: 'string', defaultVisible: false,
+        getValue: (l) => { const v = getContactText(l); return v === '-' ? '' : v; },
+        render: (l) => <Typography variant="body2">{getContactText(l)}</Typography>,
+    },
+    {
+        key: 'email', label: 'E-Posta', type: 'string', defaultVisible: false,
+        getValue: (l) => l.email || '',
+        render: (l) => <Typography variant="body2">{l.email || '-'}</Typography>,
+    },
+    {
+        key: 'adres', label: 'Adres', type: 'string', defaultVisible: false,
+        getValue: (l) => { const v = getAddressText(l); return v === '-' ? '' : v; },
+        render: (l) => (
+            <Tooltip title={getAddressText(l)}>
+                <Typography variant="body2" sx={{ maxWidth: 180 }} noWrap>{getAddressText(l)}</Typography>
+            </Tooltip>
+        ),
+    },
+];
+
+const defaultVisibleColumns: Record<string, boolean> = Object.fromEntries(
+    leadColumns.filter(c => !c.always).map(c => [c.key, !!c.defaultVisible])
+);
+
+// Tarih filtresinde seçilebilecek sütunlar: listedeki tüm tarih tipli sütunlar
+const dateColumns = leadColumns.filter(c => c.type === 'date');
+
 export default function LeadListPage() {
     const navigate = useNavigate();
     const theme = useTheme();
@@ -89,6 +239,11 @@ export default function LeadListPage() {
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState<number | 'all'>('all');
     const [searchQuery, setSearchQuery] = useState('');
+    // Tarih aralığı filtresi: hangi tarih sütununa göre filtrelenecek + aralığın başlangıç/bitişi
+    const [dateFilterColumn, setDateFilterColumn] = useState<string>('');
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+    const clearDateFilter = () => { setDateFilterColumn(''); setDateFrom(''); setDateTo(''); };
     const [importModalOpen, setImportModalOpen] = useState(false);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' }>({ open: false, message: '', severity: 'info' });
 
@@ -101,9 +256,19 @@ export default function LeadListPage() {
     const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; lead: Lead | null }>({ open: false, lead: null });
     const [deleting, setDeleting] = useState(false);
 
-    // Adres / Kontak / E-Posta sütunları varsayılan olarak gizli
-    const [visibleExtraColumns, setVisibleExtraColumns] = useState({ contact: false, email: false, address: false });
+    // Firma Adı ve İşlemler dışındaki tüm sütunlar Sütunlar menüsünden açılıp kapatılabilir
+    const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(defaultVisibleColumns);
     const [columnMenuAnchor, setColumnMenuAnchor] = useState<HTMLElement | null>(null);
+    const toggleColumn = (key: string) => setVisibleColumns(prev => ({ ...prev, [key]: !prev[key] }));
+
+    const [sortConfig, setSortConfig] = useState<{ key: string | null; direction: 'asc' | 'desc' }>({ key: null, direction: 'asc' });
+    const handleSort = (key: string) => {
+        setSortConfig(prev => prev.key === key
+            ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+            : { key, direction: 'asc' });
+    };
+
+    const displayedColumns = useMemo(() => leadColumns.filter(c => c.always || visibleColumns[c.key]), [visibleColumns]);
 
     const fetchLeads = async () => {
         try {
@@ -120,15 +285,37 @@ export default function LeadListPage() {
     useEffect(() => { fetchLeads(); }, []);
 
     const filteredLeads = useMemo(() => {
-        let result = statusFilter === 'all' ? leads : leads.filter(l => l.leadStatus === statusFilter);
+        // Durum filtresi, ekranda gösterilen (kalan günü eksiye düşünce "Süresi Doldu"ya
+        // zorlanan) etkin duruma göre çalışır — aksi halde filtrede görünenle listedeki uyuşmaz
+        let result = statusFilter === 'all' ? leads : leads.filter(l => getEffectiveLeadStatus(l) === statusFilter);
         const q = normalizeTr(searchQuery.trim());
         if (q) result = result.filter(l => getSearchableText(l).includes(q));
+        if (dateFilterColumn && (dateFrom || dateTo)) {
+            const col = leadColumns.find(c => c.key === dateFilterColumn);
+            if (col) {
+                result = result.filter(l => {
+                    const raw = col.getValue(l);
+                    if (raw === null || raw === '') return false;
+                    const dateStr = toLocalDateString(new Date(raw as number));
+                    if (dateFrom && dateStr < dateFrom) return false;
+                    if (dateTo && dateStr > dateTo) return false;
+                    return true;
+                });
+            }
+        }
         return result;
-    }, [leads, statusFilter, searchQuery]);
+    }, [leads, statusFilter, searchQuery, dateFilterColumn, dateFrom, dateTo]);
 
-    // Varsayılan sıralama: kalan süresi en az olan (en acil / en çok süresi geçmiş) en üstte.
-    // Kalan gün bilgisi olmayan kayıtlar en sona düşer.
+    // Bir sütun başlığına tıklanınca o sütuna göre sıralanır; hiçbir başlık seçili değilse
+    // varsayılan sıralama kullanılır: kalan süresi en az olan (en acil / en çok süresi geçmiş) en
+    // üstte, kalan gün bilgisi olmayan kayıtlar en sona düşer.
     const sortedLeads = useMemo(() => {
+        if (sortConfig.key) {
+            const col = leadColumns.find(c => c.key === sortConfig.key);
+            if (col) {
+                return [...filteredLeads].sort((a, b) => compareColumnValues(col.getValue(a), col.getValue(b), col.type, sortConfig.direction));
+            }
+        }
         return [...filteredLeads].sort((a, b) => {
             const av = getEffectiveKalanGun(a);
             const bv = getEffectiveKalanGun(b);
@@ -137,7 +324,7 @@ export default function LeadListPage() {
             if (bv === null) return -1;
             return av - bv;
         });
-    }, [filteredLeads]);
+    }, [filteredLeads, sortConfig]);
 
     // Filtre değişince, artık listede görünmeyen kayıtların seçimini de temizle
     useEffect(() => {
@@ -268,6 +455,14 @@ export default function LeadListPage() {
     };
     // Sabit (sticky) başlığın altta kayan satır yazılarıyla karışmaması için tam opak bir zemin gerekir
     const headerBg = theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[100];
+    // Sağda sabitlenen "İşlemler" sütunu, yatayda kayan diğer hücrelerin altından görünmemesi için
+    // satırın gerçek arka planıyla birebir aynı (ve her zaman opak) bir renge sahip olmalı
+    const getStickyCellBg = (lead: Lead, index: number): string => {
+        if (selectedIds.has(lead.id)) return theme.palette.action.selected;
+        const bg = getRowBg(lead);
+        if (bg) return bg;
+        return index % 2 === 1 ? theme.palette.action.hover : theme.palette.background.paper;
+    };
 
     if (loading) return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '400px' }}><CircularProgress /></Box>;
 
@@ -331,6 +526,47 @@ export default function LeadListPage() {
                         </Stack>
                     )}
                 </Stack>
+
+                <Divider sx={{ my: 1.5 }} />
+
+                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+                    <FormControl size="small" sx={{ minWidth: 200 }}>
+                        <InputLabel>Tarih Sütunu</InputLabel>
+                        <Select
+                            value={dateFilterColumn}
+                            label="Tarih Sütunu"
+                            onChange={(e) => setDateFilterColumn(e.target.value)}
+                        >
+                            <MenuItem value="">Tarihe göre filtreleme yok</MenuItem>
+                            {dateColumns.map(col => (
+                                <MenuItem key={col.key} value={col.key}>{col.label}</MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                    <TextField
+                        size="small"
+                        type="date"
+                        label="Başlangıç"
+                        value={dateFrom}
+                        onChange={(e) => setDateFrom(e.target.value)}
+                        disabled={!dateFilterColumn}
+                        InputLabelProps={{ shrink: true }}
+                        sx={{ minWidth: 170 }}
+                    />
+                    <TextField
+                        size="small"
+                        type="date"
+                        label="Bitiş"
+                        value={dateTo}
+                        onChange={(e) => setDateTo(e.target.value)}
+                        disabled={!dateFilterColumn}
+                        InputLabelProps={{ shrink: true }}
+                        sx={{ minWidth: 170 }}
+                    />
+                    {(dateFilterColumn || dateFrom || dateTo) && (
+                        <Button size="small" onClick={clearDateFilter}>Tarih Filtresini Temizle</Button>
+                    )}
+                </Stack>
             </Paper>
 
             <Popover
@@ -340,21 +576,23 @@ export default function LeadListPage() {
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             >
-                <Box sx={{ p: 2, minWidth: 220 }}>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Gösterilecek Sütunlar</Typography>
+                <Box sx={{ p: 2, minWidth: 240 }}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+                        <Typography variant="subtitle2">Gösterilecek Sütunlar</Typography>
+                        <Stack direction="row" spacing={1}>
+                            <Button size="small" onClick={() => setVisibleColumns(Object.fromEntries(leadColumns.filter(c => !c.always).map(c => [c.key, true])))}>Tümü</Button>
+                            <Button size="small" onClick={() => setVisibleColumns(Object.fromEntries(leadColumns.filter(c => !c.always).map(c => [c.key, false])))}>Hiçbiri</Button>
+                        </Stack>
+                    </Stack>
+                    <Divider sx={{ mb: 1 }} />
                     <FormGroup>
-                        <FormControlLabel
-                            control={<Checkbox size="small" checked={visibleExtraColumns.contact} onChange={(e) => setVisibleExtraColumns(prev => ({ ...prev, contact: e.target.checked }))} />}
-                            label="Kontak / Telefon"
-                        />
-                        <FormControlLabel
-                            control={<Checkbox size="small" checked={visibleExtraColumns.email} onChange={(e) => setVisibleExtraColumns(prev => ({ ...prev, email: e.target.checked }))} />}
-                            label="E-Posta"
-                        />
-                        <FormControlLabel
-                            control={<Checkbox size="small" checked={visibleExtraColumns.address} onChange={(e) => setVisibleExtraColumns(prev => ({ ...prev, address: e.target.checked }))} />}
-                            label="Adres"
-                        />
+                        {leadColumns.filter(c => !c.always).map(col => (
+                            <FormControlLabel
+                                key={col.key}
+                                control={<Checkbox size="small" checked={!!visibleColumns[col.key]} onChange={() => toggleColumn(col.key)} />}
+                                label={col.label}
+                            />
+                        ))}
                     </FormGroup>
                 </Box>
             </Popover>
@@ -392,27 +630,35 @@ export default function LeadListPage() {
                                         onChange={toggleSelectAll}
                                     />
                                 </TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Firma Adı</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Aday Açılış</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Kalan Süre</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>İl</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Onay Durumu</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Kaynak</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Not</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Fırsat Açılış</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Fırsat Geçerlilik</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Son Durum</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Durum</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Onay Tarihi</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Kalan Gün</TableCell>
-                                {visibleExtraColumns.contact && <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Kontak / Telefon</TableCell>}
-                                {visibleExtraColumns.email && <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>E-Posta</TableCell>}
-                                {visibleExtraColumns.address && <TableCell sx={{ fontWeight: 'bold', bgcolor: headerBg }}>Adres</TableCell>}
-                                <TableCell align="right" sx={{ fontWeight: 'bold', bgcolor: headerBg }}>İşlemler</TableCell>
+                                {displayedColumns.map(col => (
+                                    <TableCell
+                                        key={col.key}
+                                        sortDirection={sortConfig.key === col.key ? sortConfig.direction : false}
+                                        sx={{ fontWeight: 'bold', bgcolor: headerBg, whiteSpace: 'nowrap' }}
+                                    >
+                                        <TableSortLabel
+                                            active={sortConfig.key === col.key}
+                                            direction={sortConfig.key === col.key ? sortConfig.direction : 'asc'}
+                                            onClick={() => handleSort(col.key)}
+                                        >
+                                            {col.label}
+                                        </TableSortLabel>
+                                    </TableCell>
+                                ))}
+                                <TableCell
+                                    align="right"
+                                    sx={{
+                                        fontWeight: 'bold', bgcolor: headerBg,
+                                        position: 'sticky', right: 0, zIndex: 3,
+                                        boxShadow: '-2px 0 4px rgba(0,0,0,0.12)',
+                                    }}
+                                >
+                                    İşlemler
+                                </TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {sortedLeads.map((lead) => (
+                            {sortedLeads.map((lead, index) => (
                                 <TableRow
                                     key={lead.id}
                                     hover
@@ -422,46 +668,17 @@ export default function LeadListPage() {
                                     <TableCell padding="checkbox">
                                         <Checkbox size="small" checked={selectedIds.has(lead.id)} onChange={() => toggleSelectOne(lead.id)} />
                                     </TableCell>
-                                    <TableCell>
-                                        <Typography variant="body2" fontWeight="medium">{lead.currAccDescription}</Typography>
-                                        <Typography variant="caption" color="text.secondary">{lead.prospectCode}</Typography>
-                                    </TableCell>
-                                    <TableCell>{formatDateShort(lead.createdAt)}</TableCell>
-                                    <TableCell>{lead.excelKalanSureTarihi ? formatDateShort(lead.excelKalanSureTarihi) : '-'}</TableCell>
-                                    <TableCell><Typography variant="body2">{getCityText(lead)}</Typography></TableCell>
-                                    <TableCell><Typography variant="body2">{lead.onayDurumu || '-'}</Typography></TableCell>
-                                    <TableCell><Typography variant="body2">{lead.kaynak || '-'}</Typography></TableCell>
-                                    <TableCell>
-                                        <Tooltip title={lead.not || ''}>
-                                            <Typography variant="caption" sx={{ maxWidth: 150, display: 'block' }} noWrap>{lead.not || '-'}</Typography>
-                                        </Tooltip>
-                                    </TableCell>
-                                    <TableCell>{formatDateShort(lead.firsatAcilisTarihi)}</TableCell>
-                                    <TableCell>{lead.excelFirsatGecerlilikTarihi ? formatDateShort(lead.excelFirsatGecerlilikTarihi) : '-'}</TableCell>
-                                    <TableCell>
-                                        <Tooltip title={lead.sonDurum || ''}>
-                                            <Typography variant="body2" sx={{ maxWidth: 160 }} noWrap>{lead.sonDurum || '-'}</Typography>
-                                        </Tooltip>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Chip label={LeadStatusLabels[lead.leadStatus]} size="small" color={LeadStatusColors[lead.leadStatus]} />
-                                    </TableCell>
-                                    <TableCell>{lead.adayOnayTarihi ? formatDateShort(lead.adayOnayTarihi) : '-'}</TableCell>
-                                    <TableCell>
-                                        {getEffectiveKalanGun(lead) !== null ? (
-                                            <Chip label={`${getEffectiveKalanGun(lead)} gün`} size="small" color={kalanGunColor(getEffectiveKalanGun(lead))} />
-                                        ) : '-'}
-                                    </TableCell>
-                                    {visibleExtraColumns.contact && <TableCell><Typography variant="body2">{getContactText(lead)}</Typography></TableCell>}
-                                    {visibleExtraColumns.email && <TableCell><Typography variant="body2">{lead.email || '-'}</Typography></TableCell>}
-                                    {visibleExtraColumns.address && (
-                                        <TableCell>
-                                            <Tooltip title={getAddressText(lead)}>
-                                                <Typography variant="body2" sx={{ maxWidth: 180 }} noWrap>{getAddressText(lead)}</Typography>
-                                            </Tooltip>
-                                        </TableCell>
-                                    )}
-                                    <TableCell align="right">
+                                    {displayedColumns.map(col => (
+                                        <TableCell key={col.key}>{col.render(lead)}</TableCell>
+                                    ))}
+                                    <TableCell
+                                        align="right"
+                                        sx={{
+                                            position: 'sticky', right: 0, zIndex: 1,
+                                            bgcolor: getStickyCellBg(lead, index),
+                                            boxShadow: '-2px 0 4px rgba(0,0,0,0.12)',
+                                        }}
+                                    >
                                         <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                                             {lead.leadStatus === LeadStatus.Aday && (
                                                 <Tooltip title="Onayla">
